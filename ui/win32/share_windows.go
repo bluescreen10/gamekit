@@ -1,8 +1,11 @@
 package win32
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"sync/atomic"
+	"time"
 	"unicode/utf16"
 	"unsafe"
 
@@ -302,4 +305,28 @@ func (share *shareSession) step() (string, bool) {
 
 func (share *shareSession) end() {
 	share.close()
+}
+
+// Share shows the share sheet of Windows for the window of the view, and
+// returns the name of the application that the user chooses. The paths of
+// the files must be absolute. Closing the sheet without a choice returns
+// ui.ErrCancelled.
+func (view *nativeView) Share(ctx context.Context, items []ui.ShareItem) (string, error) {
+	picker := beginShare(view, items)
+	if picker == nil {
+		return "", errors.New("ui/win32: the share picker needs a visible window")
+	}
+	defer picker.end()
+	for {
+		if name, done := picker.step(); done {
+			if name == "" {
+				return "", ui.ErrCancelled
+			}
+			return name, nil
+		}
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		time.Sleep(time.Millisecond)
+	}
 }

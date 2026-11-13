@@ -12,6 +12,7 @@ import (
 	"unsafe"
 
 	"github.com/bluescreen10/gamekit/ui"
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // ---- Clipboard ----
@@ -39,11 +40,11 @@ func pngFormat() uint32 {
 	return pngFormatValue
 }
 
-func clipboardChangeCount() int {
+func (platform) ClipboardChangeCount() int {
 	return int(win32GetClipboardSequenceNumber())
 }
 
-func clearClipboard() {
+func (platform) ClearClipboard() {
 	if openClipboard() {
 		win32EmptyClipboard()
 		win32CloseClipboard()
@@ -60,13 +61,13 @@ func globalCopy(data []byte) hglobal {
 	return memory
 }
 
-// writeClipboard replaces the content of the clipboard. It reports false when
+// WriteClipboard replaces the content of the clipboard. It reports false when
 // another program holds the clipboard.
-func writeClipboard(content ui.ClipboardContent) bool {
+func (platform) WriteClipboard(content ui.ClipboardContent) bool {
 	var pixels, png []byte
 	var width, height int
 	if content.Image != nil && !content.Image.Bounds().Empty() {
-		pixels, width, height = rgbaPixels(content.Image)
+		pixels, width, height = component.RGBAPixels(content.Image)
 		png = encodePNG(pixels, width, height)
 	}
 	if !openClipboard() {
@@ -147,10 +148,10 @@ func clipboardBytes(format uint32) ([]byte, bool) {
 	return bytes, true
 }
 
-// readClipboard returns the content of the clipboard. An image is the PNG or,
+// ReadClipboard returns the content of the clipboard. An image is the PNG or,
 // without one, the DIB on the clipboard. Data in other formats is there by the
 // MIME type that names the format.
-func readClipboard() ui.ClipboardContent {
+func (platform) ReadClipboard() ui.ClipboardContent {
 	var content ui.ClipboardContent
 	if !openClipboard() {
 		return content
@@ -211,7 +212,7 @@ func clipboardBytesOf(format uint32) ([]byte, bool) {
 	return clipboardBytes(format)
 }
 
-func clipboardFormats() []string {
+func (platform) ClipboardFormats() []string {
 	if !openClipboard() {
 		return nil
 	}
@@ -241,7 +242,7 @@ func clipboardFormats() []string {
 
 // ---- File manager and documents ----
 
-func revealFile(path string, selectFile bool) bool {
+func (platform) RevealFile(path string, selectFile bool) bool {
 	if path == "" {
 		return false
 	}
@@ -304,7 +305,7 @@ func recentWrite(paths []string) {
 	os.WriteFile(recentFile(), []byte(data.String()), 0o644)
 }
 
-func addRecentDocument(path string) {
+func (platform) AddRecentDocument(path string) {
 	if path == "" {
 		return
 	}
@@ -317,22 +318,22 @@ func addRecentDocument(path string) {
 	win32SHAddToRecentDocs(shardPathW, path)
 }
 
-func removeRecentDocument(path string) {
+func (platform) RemoveRecentDocument(path string) {
 	if path == "" {
 		return
 	}
 	recentWrite(slices.DeleteFunc(recentRead(), func(other string) bool { return other == path }))
 }
 
-func readRecentDocuments() []string {
+func (platform) ReadRecentDocuments() []string {
 	return recentRead()
 }
 
-func clearRecentDocuments() {
+func (platform) ClearRecentDocuments() {
 	recentWrite(nil)
 }
 
-func defaultApplication(extension string) string {
+func (platform) DefaultApplication(extension string) string {
 	if extension == "" {
 		return ""
 	}
@@ -356,11 +357,12 @@ func defaultApplication(extension string) string {
 // printDC is the device context of the page being printed.
 var printDC hdc
 
-// printPages prints the pages that page draws and returns how many it
+// PrintPages prints the pages that page draws and returns how many it
 // printed, or -1 when the user cancels or printing fails. pageCount returns
 // the number of pages, and page draws one in a size in points and reports
 // whether it succeeded.
-func printPages(title string, showDialog bool, win *nativeWindow, pageCount func() int, page func(index int, width, height float64) bool) int {
+func (platform) PrintPages(title string, showDialog bool, winValue component.NativeWindow, pageCount func() int, page func(index int, width, height float64) bool) int {
+	win, _ := winValue.(*nativeWindow)
 	setup := printDlgEx{
 		flags:      pdReturnDC | pdNoPageNums | pdNoSelection | pdNoCurrentPage | pdUseDevModeCopiesAndCollate,
 		nStartPage: startPageGeneral,
@@ -417,7 +419,7 @@ func printPages(title string, showDialog bool, win *nativeWindow, pageCount func
 	return pages
 }
 
-func printImage(pixels []byte, width int, height int, x float64, y float64, w float64, h float64) {
+func (platform) PrintImage(pixels []byte, width int, height int, x float64, y float64, w float64, h float64) {
 	if printDC == 0 || len(pixels) < width*height*4 || width <= 0 || height <= 0 {
 		return
 	}
@@ -447,9 +449,9 @@ func printImage(pixels []byte, width int, height int, x float64, y float64, w fl
 		srcCopy)
 }
 
-// printText draws text on the page and returns false when its font
+// PrintText draws text on the page and returns false when its font
 // family is not installed.
-func printText(text string, x float64, y float64, family string, size float64, weight int, italic bool) bool {
+func (platform) PrintText(text string, x float64, y float64, family string, size float64, weight int, italic bool) bool {
 	if !fontFamilyInstalled(family) {
 		return false
 	}

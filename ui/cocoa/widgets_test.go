@@ -60,6 +60,7 @@ func TestMain(m *testing.M) {
 		err = checkBorderlessKeyWindows(backend, win)
 	}
 	cocoaWidgets.err = err
+	visual.err = takeSnapshots(backend)
 	cocoaTestWindow, cocoaTestWindowError = cocoa.CreateWindow("gamekit test", 320, 200, &cocoa.WindowOptions{Hidden: true, Resizable: true})
 
 	code := m.Run()

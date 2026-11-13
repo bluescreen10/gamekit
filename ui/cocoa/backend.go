@@ -7,7 +7,7 @@ type Backend struct{}
 
 // CreateWindow creates an AppKit application or utility window.
 func (b *Backend) CreateWindow(options ui.WindowOptions) (ui.Window, error) {
-	return createWindow(options)
+	return newWindow(options)
 }
 
 var _ ui.Backend = (*Backend)(nil)

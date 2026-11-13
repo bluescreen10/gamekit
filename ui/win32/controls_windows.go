@@ -1,6 +1,7 @@
 package win32
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -12,13 +13,8 @@ import (
 	"unsafe"
 
 	"github.com/bluescreen10/gamekit/ui"
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
-
-func (view *nativeView) disconnect() {
-	if view.live() {
-		view.receiver = nil
-	}
-}
 
 // viewNative creates a view with an extension for a native control.
 func viewNative(window *nativeWindow, class, text string, style uint32, kind int, ext extension) *nativeView {
@@ -48,7 +44,7 @@ func (toggleExtension) command(view *nativeView, from hwnd, code int) bool {
 	if code != bnClicked {
 		return false
 	}
-	view.report(changeEvent{})
+	view.report(component.ChangeEvent{})
 	return true
 }
 
@@ -60,17 +56,17 @@ func (toggleExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return buttonPreferred(view), true
 }
 
-func (win *nativeWindow) newToggleButton(text string, icon *iconImage, checked bool, toolbar bool) *nativeView {
+func (win *nativeWindow) NewToggleButton(text string, source ui.IconSource, checked bool, toolbar bool) component.NativeView {
 	view := viewNative(win, wcButton, text, bsAutoCheckBox|bsPushLike|wsTabStop, kindToggle, toggleExtension{})
 	if view == nil {
 		return nil
 	}
 	view.text = text
 	win32SendMessage(view.outer, bmSetCheck, buttonCheck(checked), 0)
-	if icon != nil {
-		view.configureButton(icon, 0, 0, "", 0)
+	if !source.IsZero() {
+		view.ConfigureButton(source, 0, 0, ui.Shortcut{})
 	}
-	return view
+	return componentView(view)
 }
 
 // ---- Switch ----
@@ -140,7 +136,7 @@ func (s *switchExtension) command(view *nativeView, from hwnd, code int) bool {
 	}
 	view.accessibleValue = s.stateLabel(s.checked(view))
 	win32InvalidateRect(view.outer, nil, false)
-	view.report(changeEvent{})
+	view.report(component.ChangeEvent{})
 	return true
 }
 
@@ -248,7 +244,7 @@ func (s *switchExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: width, height: height}, true
 }
 
-func (win *nativeWindow) newSwitch(text string, onLabel string, offLabel string, checked bool, size int) *nativeView {
+func (win *nativeWindow) NewSwitch(text string, onLabel string, offLabel string, checked bool, size int) component.NativeView {
 	state := &switchExtension{on: onLabel, off: offLabel}
 	state.setSize(size)
 	view := viewNative(win, wcButton, text, bsAutoCheckBox|wsTabStop, kindSwitch, state)
@@ -258,14 +254,14 @@ func (win *nativeWindow) newSwitch(text string, onLabel string, offLabel string,
 	view.text = text
 	win32SendMessage(view.outer, bmSetCheck, buttonCheck(checked), 0)
 	view.accessibleValue = state.stateLabel(checked)
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) isSwitchOn() bool {
+func (view *nativeView) IsSwitchOn() bool {
 	return view.live() && view.kind == kindSwitch && win32SendMessage(view.outer, bmGetCheck, 0, 0) == bstChecked
 }
 
-func (view *nativeView) configureSwitch(text string, checked bool) {
+func (view *nativeView) ConfigureSwitch(text string, checked bool) {
 	if !view.live() || view.kind != kindSwitch {
 		return
 	}
@@ -382,7 +378,7 @@ func (p *passwordExtension) themeChanged(view *nativeView) {
 	}
 }
 
-func (win *nativeWindow) newPasswordField(placeholder string, reveal bool) *nativeView {
+func (win *nativeWindow) NewPasswordField(placeholder string, reveal bool) component.NativeView {
 	field := &passwordExtension{}
 	view := createField(win, kindPassword, esAutoHScroll|esPassword, field)
 	win32SendMessage(field.edit, emSetPasswordChar, passwordCharacter, 0)
@@ -402,17 +398,17 @@ func (win *nativeWindow) newPasswordField(placeholder string, reveal bool) *nati
 		applyThemeTo(field.reveal, view.theme(), "")
 		field.layout(view)
 	}
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) passwordText() string {
+func (view *nativeView) PasswordText() string {
 	if field := fieldOf(view); field != nil {
 		return windowText(field.edit)
 	}
 	return ""
 }
 
-func (view *nativeView) setPassword(text string, placeholder string, revealed bool) {
+func (view *nativeView) SetPassword(text string, placeholder string, revealed bool) {
 	if !view.live() {
 		return
 	}
@@ -515,7 +511,7 @@ func (s *searchExtension) free() {
 	}
 }
 
-func (win *nativeWindow) newSearchField(text string, placeholder string) *nativeView {
+func (win *nativeWindow) NewSearchField(text string, placeholder string) component.NativeView {
 	field := &searchExtension{}
 	view := createField(win, kindSearch, esAutoHScroll, field)
 	view.placeholder = placeholder
@@ -528,10 +524,10 @@ func (win *nativeWindow) newSearchField(text string, placeholder string) *native
 		win32AutoCompleteInit(field.complete, field.edit, field.suggestions.com(), "", "")
 		win32AutoComplete2SetOptions(field.complete, acoAutoSuggest|acoUpDownKeyDropsList)
 	}
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) setSuggestions(items []string) {
+func (view *nativeView) SetSuggestions(items []string) {
 	if !view.live() {
 		return
 	}
@@ -591,7 +587,7 @@ func (n *numberExtension) set(view *nativeView, value float64) {
 	view.value = value
 	n.show(view)
 	if changed {
-		view.report(changeEvent{})
+		view.report(component.ChangeEvent{})
 	}
 }
 
@@ -631,7 +627,7 @@ func (n *numberExtension) message(view *nativeView, h hwnd, message uint32, wpar
 	return n.fieldExtension.message(view, h, message, wparam, lparam, result)
 }
 
-func (win *nativeWindow) newNumberField(minimum float64, maximum float64, value float64, step float64, decimals int) *nativeView {
+func (win *nativeWindow) NewNumberField(minimum float64, maximum float64, value float64, step float64, decimals int) component.NativeView {
 	field := &numberExtension{minimum: minimum, maximum: max(maximum, minimum), step: step, decimals: max(decimals, 0)}
 	if step <= 0 {
 		field.step = 1
@@ -646,17 +642,17 @@ func (win *nativeWindow) newNumberField(minimum float64, maximum float64, value 
 	view.maximum = field.maximum
 	field.show(view)
 	field.layout(view)
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) numberFieldValue() float64 {
+func (view *nativeView) NumberFieldValue() float64 {
 	if view.live() && view.kind == kindNumber {
 		return view.value
 	}
 	return 0
 }
 
-func (view *nativeView) setNumberFieldValue(value float64) {
+func (view *nativeView) SetNumberFieldValue(value float64) {
 	if !view.live() {
 		return
 	}
@@ -676,17 +672,17 @@ func comboFill(combo hwnd, items []string) {
 	}
 }
 
-func (win *nativeWindow) newComboBox(text string, items []string) *nativeView {
+func (win *nativeWindow) NewComboBox(text string, items []string) component.NativeView {
 	view := newSelectView(win, kindCombo, cbsDropDown|cbsAutoHScroll)
 	combo := selectCombo(view)
 	view.suppress++
 	comboFill(combo, items)
 	win32SetWindowText(combo, text)
 	view.suppress--
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) setComboItems(items []string) {
+func (view *nativeView) SetComboItems(items []string) {
 	if !view.live() || view.kind != kindCombo {
 		return
 	}
@@ -789,7 +785,7 @@ func (s *segmentsExtension) command(view *nativeView, from hwnd, code int) bool 
 				win32SendMessage(otherItem.button, bmSetCheck, buttonCheck(other == i), 0)
 			}
 		}
-		view.report(changeEvent{})
+		view.report(component.ChangeEvent{})
 		return true
 	}
 	return false
@@ -823,7 +819,7 @@ func segmentsOf(view *nativeView) *segmentsExtension {
 	return segments
 }
 
-func (win *nativeWindow) newSegmentedControl(items []ui.Segment, mode ui.SelectionMode) *nativeView {
+func (win *nativeWindow) NewSegmentedControl(items []ui.Segment, mode ui.SelectionMode) component.NativeView {
 	host := newLayout(parking())
 	view := newView(host, 0, kindSegmented, win)
 	segments := &segmentsExtension{mode: mode, clicked: -1}
@@ -850,7 +846,7 @@ func (win *nativeWindow) newSegmentedControl(items []ui.Segment, mode ui.Selecti
 			icon: newIcon(item.Icon, 0)})
 		segments.applyIcon(view, &segments.segments[i])
 	}
-	return view
+	return componentView(view)
 }
 
 func segmentItems(view *nativeView) []accessibleItem {
@@ -867,7 +863,7 @@ func segmentItems(view *nativeView) []accessibleItem {
 	return items
 }
 
-func (view *nativeView) isSegmentSelected(index int) bool {
+func (view *nativeView) IsSegmentSelected(index int) bool {
 	segments := segmentsOf(view)
 	if segments == nil || index < 0 || index >= len(segments.segments) || segments.mode == ui.SelectionNone {
 		return false
@@ -875,14 +871,14 @@ func (view *nativeView) isSegmentSelected(index int) bool {
 	return win32SendMessage(segments.segments[index].button, bmGetCheck, 0, 0) == bstChecked
 }
 
-func (view *nativeView) clickedSegment() int {
+func (view *nativeView) ClickedSegment() int {
 	if segments := segmentsOf(view); segments != nil {
 		return segments.clicked
 	}
 	return -1
 }
 
-func (view *nativeView) setSegmentSelected(index int, selected bool) {
+func (view *nativeView) SetSegmentSelected(index int, selected bool) {
 	segments := segmentsOf(view)
 	if segments == nil || index < 0 || index >= len(segments.segments) || segments.mode == ui.SelectionNone {
 		return
@@ -926,9 +922,9 @@ func (s *valueState) report(view *nativeView) {
 	}
 	win32InvalidateRect(view.outer, nil, false)
 	if view.kind == kindRange {
-		view.report(rangeChangeEvent{lower: s.value, upper: s.upper})
+		view.report(component.RangeChangeEvent{Lower: s.value, Upper: s.upper})
 	} else {
-		view.report(changeEvent{})
+		view.report(component.ChangeEvent{})
 	}
 }
 
@@ -989,7 +985,7 @@ func (s *stepperExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: 18, height: float32(measureGDI("Ag", bodyFont(), 0, 0).cy + 8)}, true
 }
 
-func (win *nativeWindow) newStepper(minimum float64, maximum float64, value float64, step float64, wraps bool) *nativeView {
+func (win *nativeWindow) NewStepper(minimum float64, maximum float64, value float64, step float64, wraps bool) component.NativeView {
 	state := &stepperExtension{}
 	state.minimum = minimum
 	state.maximum = max(maximum, minimum)
@@ -1002,7 +998,7 @@ func (win *nativeWindow) newStepper(minimum float64, maximum float64, value floa
 	}
 	win32SendMessage(view.outer, udmSetRange32, signExtend(0xfff0bdc0), 1000000)
 	view.value = state.value
-	return view
+	return componentView(view)
 }
 
 // dialExtension is a knob that Windows has no control for. A dial is at its
@@ -1123,7 +1119,7 @@ func (d *dialExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: 48, height: 48}, true
 }
 
-func (win *nativeWindow) newDial(minimum float64, maximum float64, value float64, step float64, wraps bool) *nativeView {
+func (win *nativeWindow) NewDial(minimum float64, maximum float64, value float64, step float64, wraps bool) component.NativeView {
 	dial := &dialExtension{start: 120 * math.Pi / 180, sweep: 300 * math.Pi / 180}
 	dial.minimum = minimum
 	dial.maximum = max(maximum, minimum)
@@ -1136,17 +1132,17 @@ func (win *nativeWindow) newDial(minimum float64, maximum float64, value float64
 	}
 	view := createDrawn(win, kindDial, dial, true)
 	view.value = dial.value
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) controlValue() float64 {
+func (view *nativeView) ControlValue() float64 {
 	if state := valueOf(view); state != nil {
 		return state.value
 	}
 	return 0
 }
 
-func (view *nativeView) setControlValue(value float64) {
+func (view *nativeView) SetControlValue(value float64) {
 	state := valueOf(view)
 	if state == nil {
 		return
@@ -1330,24 +1326,24 @@ func (r *rangeExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: 160, height: 26}, true
 }
 
-func (win *nativeWindow) newRangeSlider(minimum float64, maximum float64, lower float64, upper float64, step float64) *nativeView {
+func (win *nativeWindow) NewRangeSlider(minimum float64, maximum float64, lower float64, upper float64, step float64) component.NativeView {
 	r := &rangeExtension{dragging: -1}
 	r.minimum = minimum
 	r.maximum = max(maximum, minimum)
 	r.step = step
 	r.value = clamp(lower, r.minimum, r.maximum)
 	r.upper = clamp(upper, r.value, r.maximum)
-	return createDrawn(win, kindRange, r, true)
+	return componentView(createDrawn(win, kindRange, r, true))
 }
 
-func (view *nativeView) rangeValues() (float64, float64) {
+func (view *nativeView) RangeValues() (float64, float64) {
 	if state := valueOf(view); state != nil {
 		return state.value, state.upper
 	}
 	return 0, 0
 }
 
-func (view *nativeView) setRange(lower float64, upper float64) {
+func (view *nativeView) SetRange(lower float64, upper float64) {
 	state := valueOf(view)
 	if state == nil {
 		return
@@ -1451,7 +1447,7 @@ func (d *dateExtension) changed(view *nativeView, value systemTime) {
 		next = d.clamp(secondsOf(value))
 	}
 	d.value = next
-	view.report(changeEvent{})
+	view.report(component.ChangeEvent{})
 }
 
 func (d *dateExtension) notify(view *nativeView, header *nmhdr, result *uintptr) bool {
@@ -1500,7 +1496,7 @@ func dateOf(view *nativeView) *dateExtension {
 	return date
 }
 
-func (win *nativeWindow) newDatePicker(style int, elements int, value float64, minimum float64, maximum float64, rangeMode int, interval float64, clock int) *nativeView {
+func (win *nativeWindow) NewDatePicker(style int, elements int, value float64, minimum float64, maximum float64, rangeMode int, interval float64, clock int) component.NativeView {
 	date := &dateExtension{elements: elements, value: value, minimum: minimum, maximum: maximum, clock: clock}
 	var view *nativeView
 	switch {
@@ -1544,17 +1540,17 @@ func (win *nativeWindow) newDatePicker(style int, elements int, value float64, m
 		win32SendMessage(view.outer, message, flags, uintptr(unsafe.Pointer(&limits[0])))
 	}
 	date.show(view)
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) pickedDate() (value, interval float64) {
+func (view *nativeView) PickedDate() (value, interval float64) {
 	if date := dateOf(view); date != nil {
 		return date.value, 0
 	}
 	return 0, 0
 }
 
-func (view *nativeView) setPickedDate(value float64, interval float64) {
+func (view *nativeView) SetPickedDate(value float64, interval float64) {
 	if date := dateOf(view); date != nil {
 		date.value = value
 		date.show(view)
@@ -1643,7 +1639,7 @@ func (c *calendarExtension) notify(view *nativeView, header *nmhdr, result *uint
 			}
 			c.refreshBold(view)
 		}
-		view.report(changeEvent{})
+		view.report(component.ChangeEvent{})
 		*result = 0
 		return true
 	}
@@ -1714,7 +1710,7 @@ func calendarShowMonth(view *nativeView, seconds float64) {
 	}
 }
 
-func (win *nativeWindow) newCalendar(selection int, dates []float64, visible float64) *nativeView {
+func (win *nativeWindow) NewCalendar(selection int, dates []float64, visible float64) (component.NativeView, error) {
 	state := &calendarExtension{selection: selection}
 	style := uint32(wsTabStop | mcsNoTodayCircle)
 	switch selection {
@@ -1725,26 +1721,26 @@ func (win *nativeWindow) newCalendar(selection int, dates []float64, visible flo
 	}
 	view := viewNative(win, monthCalClass, "", style, kindCalendar, state)
 	if view == nil {
-		return nil
+		return nil, errors.New("ui/win32: the calendar control could not be created")
 	}
 	if selection == 2 {
 		win32SendMessage(view.outer, mcmSetMaxSelCount, 3660, 0)
 	}
-	view.setCalendarDates(dates)
+	view.SetCalendarDates(dates)
 	if visible != 0 {
-		view.setVisibleMonth(visible)
+		view.SetVisibleMonth(visible)
 	}
-	return view
+	return componentView(view), nil
 }
 
-func (view *nativeView) calendarDates() []float64 {
+func (view *nativeView) CalendarDates() []float64 {
 	if state := calendarOf(view); state != nil {
 		return slices.Clone(state.dates)
 	}
 	return nil
 }
 
-func (view *nativeView) setCalendarDates(dates []float64) {
+func (view *nativeView) SetCalendarDates(dates []float64) {
 	state := calendarOf(view)
 	if state == nil {
 		return
@@ -1758,14 +1754,14 @@ func (view *nativeView) setCalendarDates(dates []float64) {
 	}
 }
 
-func (view *nativeView) visibleMonth() float64 {
+func (view *nativeView) VisibleMonth() float64 {
 	if calendarOf(view) == nil {
 		return 0
 	}
 	return calendarVisible(view)
 }
 
-func (view *nativeView) setVisibleMonth(month float64) {
+func (view *nativeView) SetVisibleMonth(month float64) {
 	if state := calendarOf(view); state != nil {
 		calendarShowMonth(view, month)
 		state.refreshBold(view)
@@ -1872,9 +1868,9 @@ func (c *colorWellExtension) show(view *nativeView) {
 		for x := range width {
 			p := pixels[(y*width+x)*4:]
 			if x == 0 || y == 0 || x == width-1 || y == height-1 {
-				p[0] = byte(border.b * 255)
-				p[1] = byte(border.g * 255)
-				p[2] = byte(border.r * 255)
+				p[0] = byte(border.B * 255)
+				p[1] = byte(border.G * 255)
+				p[2] = byte(border.R * 255)
 				p[3] = 255
 				continue
 			}
@@ -1941,7 +1937,7 @@ func (c *colorWellExtension) command(view *nativeView, from hwnd, code int) bool
 			c.rgba[3] = opacity.alpha
 		}
 		c.show(view)
-		view.report(changeEvent{})
+		view.report(component.ChangeEvent{})
 	}
 	return true
 }
@@ -1962,7 +1958,7 @@ func colorWellOf(view *nativeView) *colorWellExtension {
 	return well
 }
 
-func (win *nativeWindow) newColorWell(r float64, g float64, b float64, a float64, allowsAlpha bool) *nativeView {
+func (win *nativeWindow) NewColorWell(r float64, g float64, b float64, a float64, allowsAlpha bool) component.NativeView {
 	well := &colorWellExtension{rgba: [4]float64{r, g, b, 1}, allowsAlpha: allowsAlpha}
 	if allowsAlpha {
 		well.rgba[3] = a
@@ -1973,17 +1969,17 @@ func (win *nativeWindow) newColorWell(r float64, g float64, b float64, a float64
 	}
 	view.text = "Color"
 	well.show(view)
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) colorWellColor() [4]float64 {
+func (view *nativeView) ColorWellColor() [4]float64 {
 	if well := colorWellOf(view); well != nil {
 		return well.rgba
 	}
 	return [4]float64{0, 0, 0, 1}
 }
 
-func (view *nativeView) setColorWellColor(r float64, g float64, b float64, a float64) {
+func (view *nativeView) SetColorWellColor(r float64, g float64, b float64, a float64) {
 	well := colorWellOf(view)
 	if well == nil {
 		return
@@ -2054,7 +2050,7 @@ func (f *fontPickerExtension) command(view *nativeView, from hwnd, code int) boo
 		}
 		f.italic = font.lfItalic != 0
 		f.show(view)
-		view.report(changeEvent{})
+		view.report(component.ChangeEvent{})
 	}
 	return true
 }
@@ -2064,16 +2060,16 @@ func (f *fontPickerExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: float32(text.cx + 24), height: float32(measureGDI("Ag", bodyFont(), 0, 0).cy + 8)}, true
 }
 
-func (win *nativeWindow) newFontPicker(family string, size float64, weight int, italic bool) *nativeView {
+func (win *nativeWindow) NewFontPicker(family string, size float64, weight int, italic bool) component.NativeView {
 	view := viewNative(win, wcButton, "", bsPushButton|wsTabStop, kindFont, &fontPickerExtension{})
 	if view == nil {
 		return nil
 	}
-	view.setPickedFont(family, size, weight, italic)
-	return view
+	view.SetPickedFont(family, size, weight, italic)
+	return componentView(view)
 }
 
-func (view *nativeView) setPickedFont(family string, size float64, weight int, italic bool) {
+func (view *nativeView) SetPickedFont(family string, size float64, weight int, italic bool) {
 	if !view.live() || view.kind != kindFont {
 		return
 	}
@@ -2102,9 +2098,9 @@ func (view *nativeView) setPickedFont(family string, size float64, weight int, i
 	state.show(view)
 }
 
-// pickedFont returns the font of a font picker: its family,
+// PickedFont returns the font of a font picker: its family,
 // "System" for the system font, and its size, weight, and slant.
-func (view *nativeView) pickedFont() (family string, size float64, weight int, italic bool) {
+func (view *nativeView) PickedFont() (family string, size float64, weight int, italic bool) {
 	if !view.live() || view.kind != kindFont {
 		return "System", 0, 400, false
 	}
@@ -2179,7 +2175,7 @@ func (r *recorderExtension) message(view *nativeView, h hwnd, message uint32, wp
 	}
 	if (key == vkBack || key == vkDelete) && mods&(modControl|modAlt|modShift|modSuper) == 0 {
 		r.update(view)
-		send(view.receiver, changeEvent{})
+		component.Send(view.receiver, component.ChangeEvent{})
 		return true
 	}
 	bits := 0
@@ -2199,7 +2195,7 @@ func (r *recorderExtension) message(view *nativeView, h hwnd, message uint32, wp
 	if character := win32MapVirtualKey(uint32(key), mapvkVkToChar) & 0x7fffffff; character >= 0x20 {
 		text = string(unicode.ToUpper(rune(character)))
 	}
-	send(view.receiver, keyRecordEvent{modifiers: bits, key: keyFromVirtualKey(wparam, lparam), label: text})
+	component.Send(view.receiver, component.KeyRecordEvent{Modifiers: bits, Key: keyFromVirtualKey(wparam, lparam), Label: text})
 	r.update(view)
 	return true
 }
@@ -2209,17 +2205,17 @@ func (r *recorderExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: float32(text.cx + 24), height: float32(measureGDI("Ag", bodyFont(), 0, 0).cy + 8)}, true
 }
 
-func (win *nativeWindow) newKeyRecorder() *nativeView {
+func (win *nativeWindow) NewKeyRecorder() component.NativeView {
 	recorder := &recorderExtension{}
 	view := viewNative(win, wcButton, "", bsPushButton|wsTabStop, kindKeyRecorder, recorder)
 	if view == nil {
 		return nil
 	}
 	recorder.update(view)
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) setRecordedKey(display string) {
+func (view *nativeView) SetRecordedKey(display string) {
 	if !view.live() || view.kind != kindKeyRecorder {
 		return
 	}

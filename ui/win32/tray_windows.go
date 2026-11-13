@@ -1,10 +1,14 @@
 package win32
 
 import (
+	"fmt"
 	"math"
 	"unicode"
 	"unicode/utf16"
 	"unsafe"
+
+	"github.com/bluescreen10/gamekit/ui"
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // A system tray item is an icon in the notification area of the taskbar,
@@ -19,7 +23,7 @@ const (
 )
 
 type nativeTray struct {
-	receiver eventReceiver
+	receiver component.EventReceiver
 	hwnd     hwnd
 	id       uint32
 	// image is the icon that the application gives, and icon is the icon
@@ -183,7 +187,7 @@ func (t *nativeTray) sync() {
 	}
 }
 
-func (t *nativeTray) destroy() {
+func (t *nativeTray) Destroy() {
 	t.receiver = nil
 	if t.added {
 		data := t.notifyData()
@@ -231,7 +235,7 @@ func trayProc(h hwnd, message uint32, wparam, lparam uintptr) uintptr {
 		x, y := int32(int16(wparam)), int32(int16(wparam>>16))
 		switch uint32(lparam & 0xffff) {
 		case ninSelect, ninKeySelect:
-			send(tray.receiver, activateEvent{})
+			component.Send(tray.receiver, component.ActivateEvent{})
 		case wmContextMenu:
 			tray.showMenu(x, y)
 		}
@@ -240,7 +244,7 @@ func trayProc(h hwnd, message uint32, wparam, lparam uintptr) uintptr {
 	return win32DefWindowProc(h, message, wparam, lparam)
 }
 
-func newTray(receiver eventReceiver) *nativeTray {
+func (platform) NewTray(receiver component.EventReceiver) (component.NativeTray, error) {
 	if !trayClassRegistered {
 		trayClassRegistered = true
 		taskbarCreated = win32RegisterWindowMessage("TaskbarCreated")
@@ -252,10 +256,11 @@ func newTray(receiver eventReceiver) *nativeTray {
 	tray.receiver = receiver
 	tray.hwnd = win32CreateWindowEx(0, trayClass, "", wsPopup, 0, 0, 0, 0, 0, 0, instance(), nil)
 	trays[tray.hwnd] = tray
-	return tray
+	return componentTray(tray), nil
 }
 
-func (tray *nativeTray) configure(icon *iconImage, isTemplate bool, title string, tooltip string) {
+func (tray *nativeTray) Configure(source ui.IconSource, title string, tooltip string) {
+	icon := newIcon(source, 15)
 	if tray == nil {
 		return
 	}
@@ -265,21 +270,22 @@ func (tray *nativeTray) configure(icon *iconImage, isTemplate bool, title string
 	tray.sync()
 }
 
-func (tray *nativeTray) setVisible(visible bool) {
+func (tray *nativeTray) SetVisible(visible bool) {
 	if tray != nil {
 		tray.visible = visible
 		tray.sync()
 	}
 }
 
-func (tray *nativeTray) setAttention(attention bool) {
+func (tray *nativeTray) SetAttention(attention bool) {
 	if tray != nil {
 		tray.attention = attention
 		tray.sync()
 	}
 }
 
-func (tray *nativeTray) setMenu(menu *nativeMenu) {
+func (tray *nativeTray) SetMenu(menuValue component.NativeMenu) {
+	menu, _ := menuValue.(*nativeMenu)
 	if tray != nil {
 		tray.menu = menu
 	}
@@ -287,17 +293,26 @@ func (tray *nativeTray) setMenu(menu *nativeMenu) {
 
 // bounds returns the bounds of the icon of an item on the screen, in
 // points, or false when it is not shown.
-func (tray *nativeTray) bounds() (x, y, width, height float64, ok bool) {
+// errNotInArea is the error of the bounds of an item that the notification
+// area does not show.
+var errNotInArea = fmt.Errorf("ui/win32: the item is not shown in the notification area: %w",
+	ui.ErrNotSupported)
+
+// Bounds returns the frame of the item in the notification area, in points.
+func (tray *nativeTray) Bounds() (ui.Rect, error) {
 	if tray == nil || !tray.added || !tray.visible {
-		return 0, 0, 0, 0, false
+		return ui.Rect{}, errNotInArea
 	}
 	identifier := notifyIconIdentifier{hWnd: tray.hwnd, uID: tray.id}
 	identifier.cbSize = uint32(unsafe.Sizeof(identifier))
 	var area rect
 	if win32ShellNotifyIconGetRect(&identifier, &area).failed() {
-		return 0, 0, 0, 0, false
+		return ui.Rect{}, errNotInArea
 	}
 	scale := float64(win32GetDpiForSystem()) / 96
-	return float64(area.left) / scale, float64(area.top) / scale, float64(area.right-area.left) / scale,
-		float64(area.bottom-area.top) / scale, true
+	return ui.Rect{
+		Position: ui.Point{X: int(float64(area.left) / scale), Y: int(float64(area.top) / scale)},
+		Size: ui.Size{Width: int(float64(area.right-area.left) / scale),
+			Height: int(float64(area.bottom-area.top) / scale)},
+	}, nil
 }

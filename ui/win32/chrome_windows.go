@@ -7,6 +7,7 @@ import (
 	"unsafe"
 
 	"github.com/bluescreen10/gamekit/ui"
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // ---- Toolbar controls ----
@@ -84,7 +85,7 @@ type toolbarExtension struct {
 	showsLabels bool
 	// overflow hides the buttons that do not fit behind a button.
 	overflow  bool
-	receiver  eventReceiver
+	receiver  component.EventReceiver
 	hidden    int
 	fullWidth int32
 	// labelsBelow shows labels below the icons, as the toolbars of windows do
@@ -308,7 +309,7 @@ func (t *toolbarExtension) message(view *nativeView, h hwnd, message uint32, wpa
 	}
 	if message == wmCommand && hwnd(lparam) == t.bar {
 		if index := int(loword(wparam)) - 100; index >= 0 && index < len(t.items) {
-			send(t.receiver, actionEvent{id: t.items[index].id})
+			component.Send(t.receiver, component.ActionEvent{ID: t.items[index].id})
 		}
 		*result = 0
 		return true
@@ -401,12 +402,12 @@ func (t *toolbarExtension) showMore(button hwnd) {
 		win32GetAncestor(button, gaRoot), nil))
 	win32DestroyMenu(popup)
 	if command >= 1 && command <= len(t.items) {
-		send(t.receiver, actionEvent{id: t.items[command-1].id})
+		component.Send(t.receiver, component.ActionEvent{ID: t.items[command-1].id})
 	}
 }
 
 // toolbarView makes the view of a toolbar control.
-func toolbarView(window *nativeWindow, kind int, receiver eventReceiver, overflow bool) *nativeView {
+func toolbarView(window *nativeWindow, kind int, receiver component.EventReceiver, overflow bool) *nativeView {
 	host := newLayout(parking())
 	view := newView(host, 0, kind, window)
 	toolbar := &toolbarExtension{receiver: receiver, overflow: overflow, showsLabels: true}
@@ -437,32 +438,39 @@ type nativeToolbar struct {
 	view *nativeView
 }
 
-func (t *nativeToolbar) destroy() {
+func (t *nativeToolbar) Destroy() {
 	t.view.ext.(*toolbarExtension).receiver = nil
 	if windowLive(t.win) {
 		t.win.removeChrome(t.view)
 	}
-	t.view.destroy()
+	t.view.Destroy()
 }
 
-// newToolbar creates the toolbar of a window.
-func newToolbar(receiver eventReceiver, win *nativeWindow, items []toolItem, showsLabels bool) *nativeToolbar {
+// NewToolbar creates the toolbar of a window. It returns an error for an item
+// that names an unknown action.
+func (platform) NewToolbar(receiver component.EventReceiver, winValue component.NativeWindow, items []ui.ToolbarItem, actions []ui.Action,
+	showsLabels bool) (component.NativeToolbar, error) {
+	win, _ := winValue.(*nativeWindow)
+	tools, err := toolItems(items, actions)
+	if err != nil {
+		return nil, err
+	}
 	if win == nil {
-		return nil
+		return nil, ui.ErrClosed
 	}
 	object := &nativeToolbar{win: win}
 	object.view = toolbarView(win, kindToolbar, receiver, true)
 	toolbar := object.view.ext.(*toolbarExtension)
 	toolbar.showsLabels = showsLabels
 	toolbar.labelsBelow = true
-	toolbar.items = items
+	toolbar.items = tools
 	toolbar.build(object.view)
 	object.view.accessibleName = "Toolbar"
 	win.addChrome(object.view, true, int(math.Round(float64(toolbar.buttonHeight())/win.scale()))+6)
-	return object
+	return componentToolbar(object), nil
 }
 
-func (object *nativeToolbar) setEnabled(identifier string, enabled bool) {
+func (object *nativeToolbar) SetEnabled(identifier string, enabled bool) {
 	if object == nil {
 		return
 	}
@@ -486,16 +494,16 @@ func (statusBarExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: float32(size.cx + 16), height: float32(size.cy + 8)}, true
 }
 
-func (win *nativeWindow) newStatusBar(text string) *nativeView {
+func (win *nativeWindow) NewStatusBar(text string) component.NativeView {
 	bar := makeNative(statusClassName, "", ccsNoParentAlign|ccsNoResize|ccsNoDivider|sbarsTooltips, 0, 0)
 	view := adoptView(win, bar, 0, kindStatusBar)
 	view.ext = statusBarExtension{}
 	view.text = text
 	win32SendMessage(bar, sbSetText, sbtNoBorders, uintptr(unsafe.Pointer(wide(text))))
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) setStatus(text string) {
+func (view *nativeView) SetStatus(text string) {
 	if view.live() && view.kind == kindStatusBar {
 		view.text = text
 		win32SendMessage(view.outer, sbSetText, sbtNoBorders, uintptr(unsafe.Pointer(wide(text))))
@@ -504,11 +512,11 @@ func (view *nativeView) setStatus(text string) {
 
 // ---- Command bar ----
 
-func (win *nativeWindow) newCommandBar() *nativeView {
-	return toolbarView(win, kindCommandBar, nil, true)
+func (win *nativeWindow) NewCommandBar() component.NativeView {
+	return componentView(toolbarView(win, kindCommandBar, nil, true))
 }
 
-func (view *nativeView) setCommandBarActions(actions []ui.Action, compact bool) {
+func (view *nativeView) SetCommandBarActions(actions []ui.Action, compact bool) {
 	if !view.live() || view.kind != kindCommandBar {
 		return
 	}

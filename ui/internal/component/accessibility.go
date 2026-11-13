@@ -1,0 +1,135 @@
+package component
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/bluescreen10/gamekit/ui"
+)
+
+// registerWidget and unregisterWidget track live widgets so the window can
+// clean up native state that refers to them.
+func (w *Window) registerWidget(widget *widgetBase) {
+	w.mu.Lock()
+	if w.widgets == nil {
+		w.widgets = make(map[*widgetBase]struct{})
+	}
+	w.widgets[widget] = struct{}{}
+	w.mu.Unlock()
+}
+
+func (w *Window) unregisterWidget(widget *widgetBase) {
+	w.mu.Lock()
+	delete(w.widgets, widget)
+	w.mu.Unlock()
+	if window := w.nativeWindow(); window != nil {
+		window.ForgetFocus(widget)
+	}
+}
+
+// resource is a native object that a window creates and closes with itself.
+type resource interface {
+	Close()
+}
+
+// adoptResource makes the window close owned when the window closes.
+func (w *Window) adoptResource(owned resource) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.resources == nil {
+		w.resources = make(map[resource]struct{})
+	}
+	w.resources[owned] = struct{}{}
+}
+
+// releaseResource removes a closed resource from the window.
+func (w *Window) releaseResource(owned resource) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	delete(w.resources, owned)
+}
+
+// closeWidgets closes every widget that the window created and that is still
+// open. A widget that is not in the content tree, or that a closed container
+// did not close, would otherwise keep its native view.
+func (w *Window) closeWidgets() {
+	for {
+		w.mu.Lock()
+		var next *widgetBase
+		for widget := range w.widgets {
+			next = widget
+			break
+		}
+		w.mu.Unlock()
+		if next == nil {
+			return
+		}
+		next.closeComponent()
+	}
+}
+
+// trackFocus reports focus changes since the last check.
+func (w *Window) trackFocus() {
+	if window := w.nativeWindow(); window != nil {
+		window.TrackFocus()
+	}
+}
+
+// AccessibilityTree returns the window's accessibility hierarchy as the
+// system exposes it to assistive technologies. Bounds are in content
+// coordinates.
+func (w *Window) AccessibilityTree() ui.AccessibilityNode {
+	window := w.nativeWindow()
+	if window == nil {
+		return ui.AccessibilityNode{Role: ui.RoleWindow}
+	}
+	tree := window.AccessibilityTree()
+	if tree == "" {
+		return ui.AccessibilityNode{Role: ui.RoleWindow}
+	}
+	return parseAccessibilityTree(tree)
+}
+
+// parseAccessibilityTree builds nodes from depth-first records separated by
+// U+001E, with fields separated by U+001F.
+func parseAccessibilityTree(data string) ui.AccessibilityNode {
+	type frame struct {
+		depth int
+		node  *ui.AccessibilityNode
+	}
+	var root ui.AccessibilityNode
+	var stack []frame
+	for _, record := range strings.Split(data, "\x1e") {
+		fields := strings.Split(record, "\x1f")
+		if len(fields) < 10 {
+			continue
+		}
+		depth, _ := strconv.Atoi(fields[0])
+		number := func(index int) int {
+			value, _ := strconv.ParseFloat(fields[index], 64)
+			return int(value)
+		}
+		node := ui.AccessibilityNode{
+			Role:  platform.AccessibilityRole(fields[1], fields[2]),
+			ID:    fields[3],
+			Name:  fields[4],
+			Value: fields[5],
+			Bounds: ui.Rect{
+				Position: ui.Point{X: number(6), Y: number(7)},
+				Size:     ui.Size{Width: number(8), Height: number(9)},
+			},
+		}
+		if depth == 0 || len(stack) == 0 {
+			root = node
+			stack = []frame{{depth: 0, node: &root}}
+			continue
+		}
+		for len(stack) > 1 && stack[len(stack)-1].depth >= depth {
+			stack = stack[:len(stack)-1]
+		}
+		parent := stack[len(stack)-1].node
+		parent.Children = append(parent.Children, node)
+		stack = append(stack, frame{depth: depth, node: &parent.Children[len(parent.Children)-1]})
+	}
+	return root
+}

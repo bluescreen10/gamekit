@@ -6,8 +6,10 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/bluescreen10/gamekit/gpu"
 	"github.com/bluescreen10/gamekit/keyboard"
 	"github.com/bluescreen10/gamekit/ui"
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // ---- Creation helpers ----
@@ -60,16 +62,16 @@ func controlText(text string) string {
 
 // ---- Layouts ----
 
-func (win *nativeWindow) newLayoutView() *nativeView {
+func (win *nativeWindow) NewLayoutView() component.NativeView {
 	host := newLayout(parking())
 	view := newView(host, 0, kindLayout, win)
 	view.body = host
-	return view
+	return componentView(view)
 }
 
 // ---- Labels ----
 
-func (win *nativeWindow) newLabel(text string) *nativeView {
+func (win *nativeWindow) NewLabel(text string) component.NativeView {
 	view := nativeControl(win, wcStatic, text, ssLeft|ssNoPrefix|ssCenterImage|ssEndEllipsis|ssNotify, 0,
 		kindLabel)
 	if view == nil {
@@ -77,7 +79,7 @@ func (win *nativeWindow) newLabel(text string) *nativeView {
 	}
 	view.text = text
 	view.ext = newLabelExtension()
-	return view
+	return componentView(view)
 }
 
 // ---- Buttons ----
@@ -92,7 +94,7 @@ func (buttonExtension) command(view *nativeView, from hwnd, code int) bool {
 	}
 	// A busy button ignores clicks.
 	if !buttonBusy(view) {
-		view.report(clickEvent{})
+		view.report(component.ClickEvent{})
 	}
 	return true
 }
@@ -149,14 +151,14 @@ func buttonPreferred(view *nativeView) d2d1SizeF {
 	return d2d1SizeF{width: width, height: height}
 }
 
-func (win *nativeWindow) newButton(text string) *nativeView {
+func (win *nativeWindow) NewButton(text string) component.NativeView {
 	view := nativeControl(win, wcButton, text, bsPushButton|wsTabStop, 0, kindButton)
 	if view == nil {
 		return nil
 	}
 	view.text = text
 	view.ext = buttonExtension{}
-	return view
+	return componentView(view)
 }
 
 // ---- Text boxes ----
@@ -397,11 +399,11 @@ func (f *fieldExtension) message(view *nativeView, h hwnd, message uint32, wpara
 }
 
 func (f *fieldExtension) changed(view *nativeView) {
-	view.report(textChangeEvent{})
+	view.report(component.TextChangeEvent{})
 }
 
 func (f *fieldExtension) submitted(view *nativeView) {
-	view.report(submitEvent{})
+	view.report(component.SubmitEvent{})
 }
 
 func (f *fieldExtension) focusLost(view *nativeView) {
@@ -454,11 +456,11 @@ func createField(window *nativeWindow, kind int, editStyle uint32, owner fieldOw
 	return view
 }
 
-func (win *nativeWindow) newTextField() *nativeView {
-	return createField(win, kindTextField, esAutoHScroll|esLeft, nil)
+func (win *nativeWindow) NewTextField() component.NativeView {
+	return componentView(createField(win, kindTextField, esAutoHScroll|esLeft, nil))
 }
 
-func (win *nativeWindow) newTextArea(text string, placeholder string, readOnly bool, wrap bool) *nativeView {
+func (win *nativeWindow) NewTextArea(text string, placeholder string, readOnly bool, wrap bool) component.NativeView {
 	style := uint32(esMultiline | esWantReturn | esAutoVScroll | wsVScroll)
 	if !wrap {
 		style |= esAutoHScroll | wsHScroll
@@ -473,7 +475,7 @@ func (win *nativeWindow) newTextArea(text string, placeholder string, readOnly b
 	view.suppress++
 	win32SetWindowText(field.edit, controlText(text))
 	view.suppress--
-	return view
+	return componentView(view)
 }
 
 // ---- Check boxes ----
@@ -486,7 +488,7 @@ func (checkBoxExtension) command(view *nativeView, from hwnd, code int) bool {
 	if code != bnClicked {
 		return false
 	}
-	view.report(changeEvent{})
+	view.report(component.ChangeEvent{})
 	return true
 }
 
@@ -518,7 +520,7 @@ func (c checkBoxExtension) layout(view *nativeView) {
 	}
 }
 
-func (win *nativeWindow) newCheckBox(text string, checked bool) *nativeView {
+func (win *nativeWindow) NewCheckBox(text string, checked bool) component.NativeView {
 	view := nativeControl(win, wcButton, text, bsAutoCheckBox|wsTabStop, 0, kindCheckBox)
 	if view == nil {
 		return nil
@@ -530,7 +532,7 @@ func (win *nativeWindow) newCheckBox(text string, checked bool) *nativeView {
 		state = bstChecked
 	}
 	win32SendMessage(view.outer, bmSetCheck, state, 0)
-	return view
+	return componentView(view)
 }
 
 // ---- Radio groups ----
@@ -561,7 +563,7 @@ func (g *radioGroupExtension) command(view *nativeView, from hwnd, code int) boo
 				}
 				win32SendMessage(other, bmSetCheck, state, 0)
 			}
-			view.report(changeEvent{})
+			view.report(component.ChangeEvent{})
 		}
 		return true
 	}
@@ -628,10 +630,10 @@ func (g *radioGroupExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: float32(width), height: float32(height)}, true
 }
 
-func (win *nativeWindow) newRadioGroup() *nativeView {
+func (win *nativeWindow) NewRadioGroup() component.NativeView {
 	view := hostView(win, kindRadioGroup, &radioGroupExtension{})
 	view.selected = -1
-	return view
+	return componentView(view)
 }
 
 func radioGroupOf(view *nativeView) *radioGroupExtension {
@@ -740,17 +742,17 @@ func (s *selectExtension) command(view *nativeView, from hwnd, code int) bool {
 			if index >= 0 {
 				text = comboItem(s.combo, index)
 			}
-			view.report(textChangeEvent{text: text})
+			view.report(component.TextChangeEvent{Text: text})
 		case cbnEditChange:
-			view.report(textChangeEvent{})
+			view.report(component.TextChangeEvent{})
 		case cbnKillFocus:
-			view.report(submitEvent{})
+			view.report(component.SubmitEvent{})
 		}
 		return true
 	}
 	if code == cbnSelChange {
 		view.selected = int(int32(win32SendMessage(s.combo, cbGetCurSel, 0, 0)))
-		view.report(changeEvent{})
+		view.report(component.ChangeEvent{})
 		return true
 	}
 	return false
@@ -774,7 +776,7 @@ func (s *selectExtension) message(view *nativeView, h hwnd, message uint32, wpar
 		s.layout(view)
 	}
 	if h != view.outer && h != s.combo && message == wmKeyDown && wparam == vkReturn && view.kind == kindCombo {
-		view.report(submitEvent{})
+		view.report(component.SubmitEvent{})
 		*result = 0
 		return true
 	}
@@ -845,17 +847,17 @@ func selectConfigure(view *nativeView, placeholder string, popupWidth int) {
 	selection.layout(view)
 }
 
-func (win *nativeWindow) newSelect() *nativeView {
-	return newSelectView(win, kindSelect, cbsDropDownList)
+func (win *nativeWindow) NewSelect() component.NativeView {
+	return componentView(newSelectView(win, kindSelect, cbsDropDownList))
 }
 
-func (view *nativeView) addSelectionItem(text string) {
+func (view *nativeView) AddSelectionItem(text string) {
 	if combo := selectCombo(view); combo != 0 {
 		win32SendMessage(combo, cbAddString, 0, uintptr(unsafe.Pointer(wide(text))))
 	}
 }
 
-func (view *nativeView) selectionIndex() int {
+func (view *nativeView) SelectionIndex() int {
 	if !view.live() {
 		return -1
 	}
@@ -865,7 +867,7 @@ func (view *nativeView) selectionIndex() int {
 	return view.selected
 }
 
-func (view *nativeView) setSelectionIndex(index int) {
+func (view *nativeView) SetSelectionIndex(index int) {
 	if !view.live() {
 		return
 	}
@@ -976,7 +978,7 @@ func (s *sliderExtension) scroll(view *nativeView, from hwnd, code int) bool {
 	}
 	if next != view.value {
 		view.value = next
-		view.report(changeEvent{})
+		view.report(component.ChangeEvent{})
 	}
 	return true
 }
@@ -1000,7 +1002,7 @@ func sliderOf(view *nativeView) *sliderExtension {
 	return slider
 }
 
-func (win *nativeWindow) newSlider(minimum float64, maximum float64, value float64, step float64) *nativeView {
+func (win *nativeWindow) NewSlider(minimum float64, maximum float64, value float64, step float64) component.NativeView {
 	view := nativeControl(win, trackbarClass, "", tbsHorz|tbsNoTicks|tbsBoth|wsTabStop, 0, kindSlider)
 	if view == nil {
 		return nil
@@ -1014,17 +1016,17 @@ func (win *nativeWindow) newSlider(minimum float64, maximum float64, value float
 	view.suppress++
 	slider.configure(view)
 	view.suppress--
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) sliderValue() float64 {
+func (view *nativeView) SliderValue() float64 {
 	if view.live() {
 		return view.value
 	}
 	return 0
 }
 
-func (view *nativeView) setSliderValue(value float64) {
+func (view *nativeView) SetSliderValue(value float64) {
 	if !view.live() {
 		return
 	}
@@ -1050,7 +1052,7 @@ func (progressExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: 160, height: 6}, true
 }
 
-func (win *nativeWindow) newProgressBar(value float64) *nativeView {
+func (win *nativeWindow) NewProgressBar(value float64) component.NativeView {
 	view := nativeControl(win, progressClass, "", 0, 0, kindProgress)
 	if view == nil {
 		return nil
@@ -1059,17 +1061,17 @@ func (win *nativeWindow) newProgressBar(value float64) *nativeView {
 	win32SendMessage(view.outer, pbmSetRange32, 0, 10000)
 	view.value = clamp(value, 0, 1)
 	win32SendMessage(view.outer, pbmSetPos, uintptr(math.Round(view.value*10000)), 0)
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) progressFraction() float64 {
+func (view *nativeView) ProgressFraction() float64 {
 	if view.live() && view.kind == kindProgress {
 		return view.value
 	}
 	return 0
 }
 
-func (view *nativeView) setProgressValue(value float64) {
+func (view *nativeView) SetProgressValue(value float64) {
 	if view.live() && view.kind == kindProgress {
 		view.value = clamp(value, 0, 1)
 		win32SendMessage(view.target(), pbmSetPos, uintptr(math.Round(view.value*10000)), 0)
@@ -1154,18 +1156,18 @@ func newActivityView(parent hwnd) *nativeView {
 	return view
 }
 
-func (win *nativeWindow) newActivityIndicator(running bool) *nativeView {
+func (win *nativeWindow) NewActivityIndicator(running bool) component.NativeView {
 	view := createDrawn(win, kindActivity, &activityExtension{size: 1}, false)
 	view.running = running
 	updateActivity(view)
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) isActivityRunning() bool {
+func (view *nativeView) IsActivityRunning() bool {
 	return view.live() && view.kind == kindActivity && view.running
 }
 
-func (view *nativeView) setActivityRunning(running bool) {
+func (view *nativeView) SetActivityRunning(running bool) {
 	if view.live() && view.kind == kindActivity {
 		view.running = running
 		updateActivity(view)
@@ -1260,10 +1262,10 @@ func separatorLabel(view *nativeView) string {
 	return ""
 }
 
-func (win *nativeWindow) newSeparator(direction int) *nativeView {
+func (win *nativeWindow) NewSeparator(direction int) component.NativeView {
 	view := createDrawn(win, kindSeparator, &separatorExtension{thickness: 1}, false)
 	view.vertical = direction == 1
-	return view
+	return componentView(view)
 }
 
 // ---- Images ----
@@ -1330,13 +1332,13 @@ func (i *imageExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: float32(float64(i.width) / scale), height: float32(float64(i.height) / scale)}, true
 }
 
-func (win *nativeWindow) newImageView(scaling int) *nativeView {
+func (win *nativeWindow) NewImageView(scaling int) component.NativeView {
 	view := createDrawn(win, kindImage, &imageExtension{}, false)
 	view.scaling = scaling
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) setImagePixels(pixels []byte, width int, height int, stride int) {
+func (view *nativeView) SetImagePixels(pixels []byte, width int, height int, stride int) {
 	if !view.live() || view.kind != kindImage || len(pixels) == 0 || width <= 0 || height <= 0 {
 		return
 	}
@@ -1355,7 +1357,7 @@ func (view *nativeView) setImagePixels(pixels []byte, width int, height int, str
 	win32InvalidateRect(view.outer, nil, false)
 }
 
-func (view *nativeView) setImageScaling(scaling int) {
+func (view *nativeView) SetImageScaling(scaling int) {
 	if view.live() && view.kind == kindImage {
 		view.scaling = scaling
 		win32InvalidateRect(view.outer, nil, false)
@@ -1376,7 +1378,7 @@ type linkExtension struct {
 
 func (linkExtension) notify(view *nativeView, header *nmhdr, result *uintptr) bool {
 	if header.code == nmClick || header.code == nmReturn {
-		view.report(clickEvent{})
+		view.report(component.ClickEvent{})
 		*result = 0
 		return true
 	}
@@ -1388,7 +1390,7 @@ func (linkExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: float32(text.cx + 2), height: float32(text.cy + 2)}, true
 }
 
-func (win *nativeWindow) newLink(text string, url string) *nativeView {
+func (win *nativeWindow) NewLink(text string, url string) component.NativeView {
 	view := nativeControl(win, wcLink, linkMarkup(text), wsTabStop|lwsTransparent, 0, kindLink)
 	if view == nil {
 		return nil
@@ -1396,17 +1398,17 @@ func (win *nativeWindow) newLink(text string, url string) *nativeView {
 	view.text = text
 	view.url = url
 	view.ext = linkExtension{}
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) linkURL() string {
+func (view *nativeView) LinkURL() string {
 	if view.live() {
 		return view.url
 	}
 	return ""
 }
 
-func (view *nativeView) setLinkURL(url string) {
+func (view *nativeView) SetLinkURL(url string) {
 	if view.live() {
 		view.url = url
 	}
@@ -1654,7 +1656,7 @@ func setScrollPolicy(view *nativeView, policy int) {
 	}
 }
 
-func (win *nativeWindow) newScrollView(axes int) *nativeView {
+func (win *nativeWindow) NewScrollView(axes int) component.NativeView {
 	scroll := &scrollExtension{zoom: 1}
 	host := newLayout(parking())
 	style := win32GetWindowLongPtr(host, gwlStyle)
@@ -1671,15 +1673,22 @@ func (win *nativeWindow) newScrollView(axes int) *nativeView {
 	view.body = newLayout(host)
 	applyThemeTo(host, view.theme(), "")
 	scroll.update(view)
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) scrollViewportSize() (int, int) {
+// ScrollViewportSize returns the size of the area that shows the content.
+func (view *nativeView) ScrollViewportSize() (int, int) {
 	w, h := viewportSizeOf(view)
 	return int(math.Floor(w)), int(math.Floor(h))
 }
 
-func (view *nativeView) setScrollContentSize(width int, height int) {
+// ScrollViewport returns the size of the area that shows the content. A
+// Windows scroll view knows it before layout, so it is scrollViewportSize.
+func (view *nativeView) ScrollViewport() (int, int) {
+	return view.ScrollViewportSize()
+}
+
+func (view *nativeView) SetScrollContentSize(width int, height int) {
 	if scroll := scrollOf(view); scroll != nil {
 		scroll.contentWidth = float64(max(width, 0))
 		scroll.contentHeight = float64(max(height, 0))
@@ -1687,17 +1696,12 @@ func (view *nativeView) setScrollContentSize(width int, height int) {
 	}
 }
 
-func (view *nativeView) scrollOffset() (int, int) {
-	x, y := scrollOffsetOf(view)
-	return int(math.Round(x)), int(math.Round(y))
-}
-
 // ---- Canvas ----
 
 type canvasExtension struct {
 	baseExtension
 	// owner receives the events of the canvas until the Go layer closes it.
-	owner                         *canvas
+	owner                         component.EventReceiver
 	lastX, lastY                  float64
 	haveLast                      bool
 	inside                        bool
@@ -1722,7 +1726,7 @@ func canvasOf(view *nativeView) *canvasExtension {
 
 func canvasSend(view *nativeView, event any) {
 	if c := canvasOf(view); c != nil && c.owner != nil {
-		c.owner.receiveEvent(event)
+		c.owner.ReceiveEvent(event)
 	}
 }
 
@@ -1763,7 +1767,7 @@ func canvasButton(view *nativeView, button, action, mods int) {
 		}
 		view.canvasButtons &^= mask
 	}
-	c.owner.dispatchNativeButton(button, action, mods)
+	c.owner.ReceiveEvent(component.ButtonInputEvent{Button: button, Action: action, Modifiers: mods})
 }
 
 func canvasShown(view *nativeView) {
@@ -1774,7 +1778,7 @@ func canvasShown(view *nativeView) {
 	shown := win32IsWindowVisible(view.outer) && windowOf(view.outer) != nil
 	if shown != data.shown {
 		data.shown = shown
-		canvasSend(view, occlusionEvent{occluded: !shown})
+		canvasSend(view, component.OcclusionEvent{Occluded: !shown})
 	}
 }
 
@@ -1833,7 +1837,7 @@ func (c *canvasExtension) message(view *nativeView, h hwnd, message uint32, wpar
 		return true
 	case wmLButtonUp, wmRButtonUp, wmMButtonUp, wmXButtonUp:
 		canvasButton(view, canvasButtonOf(message, wparam), pointerReleased, modifiers())
-		if view.canvasButtons == 0 && win32GetCapture() == view.outer && !view.hasCapture() {
+		if view.canvasButtons == 0 && win32GetCapture() == view.outer && !view.HasCapture() {
 			win32ReleaseCapture()
 		}
 		*result = 0
@@ -1845,7 +1849,7 @@ func (c *canvasExtension) message(view *nativeView, h hwnd, message uint32, wpar
 		if hwnd(lparam) != view.outer {
 			for button := range pointerButtonCount {
 				if view.canvasButtons&(1<<button) != 0 && c.owner != nil {
-					c.owner.dispatchNativeButton(button, pointerReleased, 0)
+					c.owner.ReceiveEvent(component.ButtonInputEvent{Button: button, Action: pointerReleased})
 				}
 			}
 			view.canvasButtons = 0
@@ -1857,7 +1861,7 @@ func (c *canvasExtension) message(view *nativeView, h hwnd, message uint32, wpar
 		if !c.inside {
 			c.inside = true
 			trackMouseLeave(view.outer)
-			canvasSend(view, pointerEnterEvent{crossing: ui.PointerCrossingEvent{X: x, Y: y}})
+			canvasSend(view, component.PointerEnterEvent{Crossing: ui.PointerCrossingEvent{X: x, Y: y}})
 		}
 		var dx, dy float64
 		if c.haveLast {
@@ -1876,15 +1880,15 @@ func (c *canvasExtension) message(view *nativeView, h hwnd, message uint32, wpar
 	case wmMouseLeave:
 		c.inside = false
 		c.haveLast = false
-		canvasSend(view, pointerLeaveEvent{crossing: ui.PointerCrossingEvent{X: c.lastX, Y: c.lastY}})
+		canvasSend(view, component.PointerLeaveEvent{Crossing: ui.PointerCrossingEvent{X: c.lastX, Y: c.lastY}})
 		return false
 	case wmMouseWheel, wmMouseHWheel:
 		delta := float64(int16(hiword(wparam))) / wheelDelta
 		if c.owner != nil {
 			if message == wmMouseHWheel {
-				c.owner.dispatchNativeScroll(-delta, 0)
+				c.owner.ReceiveEvent(component.ScrollInputEvent{X: -delta})
 			} else {
-				c.owner.dispatchNativeScroll(0, delta)
+				c.owner.ReceiveEvent(component.ScrollInputEvent{Y: delta})
 			}
 		}
 		*result = 0
@@ -1918,7 +1922,7 @@ func (c *canvasExtension) message(view *nativeView, h hwnd, message uint32, wpar
 		}
 		c.highSurrogate = 0
 		if codepoint >= 0x20 && codepoint != 0x7f && modifiers()&(modControl|modAlt|modSuper) == 0 {
-			canvasSend(view, charEvent{char: rune(codepoint)})
+			canvasSend(view, component.CharEvent{Char: rune(codepoint)})
 		}
 		*result = 0
 		return true
@@ -1948,7 +1952,7 @@ func canvasFrames(view *nativeView) {
 				win32EnumDisplaySettings(&info.szDevice[0], enumCurrentSettings, &mode) && mode.dmDisplayFrequency > 1 {
 				period = 1 / float64(mode.dmDisplayFrequency)
 			}
-			canvasSend(view, frameEvent{interval: time.Duration(period * float64(time.Second))})
+			canvasSend(view, component.FrameEvent{Interval: time.Duration(period * float64(time.Second))})
 			return true
 		})
 	} else if !wanted && data.frames != 0 {
@@ -1957,12 +1961,12 @@ func canvasFrames(view *nativeView) {
 	}
 }
 
-func (win *nativeWindow) newCanvas(owner *canvas) *nativeView {
-	return createDrawn(win, kindCanvas, &canvasExtension{owner: owner, reportedWidth: -1, reportedHeight: -1},
-		true)
+func (win *nativeWindow) NewCanvas(owner component.EventReceiver) component.NativeView {
+	return componentView(createDrawn(win, kindCanvas, &canvasExtension{owner: owner, reportedWidth: -1, reportedHeight: -1},
+		true))
 }
 
-func (view *nativeView) canvasPointerPosition() (float64, float64) {
+func (view *nativeView) CanvasPointerPosition() (float64, float64) {
 	if !view.live() || view.outer == 0 {
 		return 0, 0
 	}
@@ -1975,18 +1979,16 @@ func (view *nativeView) canvasPointerPosition() (float64, float64) {
 	return float64(cursor.x) / scale, float64(cursor.y) / scale
 }
 
-func (view *nativeView) setCanvasFrames(start bool) bool {
+// SetCanvasFrames starts or stops the frame events of a canvas.
+func (view *nativeView) SetCanvasFrames(start bool) {
 	if !view.live() || view.kind != kindCanvas {
-		return false
+		return
 	}
 	view.frames = start
 	canvasFrames(view)
-	return true
 }
 
 // ---- Sections ----
-
-const sectionHeaderHeight = 28
 
 // sectionExtension is a section: a header that Windows has no control for,
 // and a body.
@@ -2007,8 +2009,8 @@ func (s *sectionExtension) free() {
 }
 
 func (s *sectionExtension) layout(view *nativeView) {
-	placeWindow(s.header, 0, 0, float64(view.width), sectionHeaderHeight)
-	placeWindow(view.body, 0, sectionHeaderHeight, float64(view.width), max(float64(view.height)-sectionHeaderHeight, 0))
+	placeWindow(s.header, 0, 0, float64(view.width), component.SectionHeaderHeight)
+	placeWindow(view.body, 0, component.SectionHeaderHeight, float64(view.width), max(float64(view.height)-component.SectionHeaderHeight, 0))
 	if s.expanded {
 		win32ShowWindow(view.body, swShowNA)
 	} else {
@@ -2088,7 +2090,7 @@ func toggleSection(view *nativeView, expanded, report bool) {
 	data.layout(view)
 	win32InvalidateRect(data.header, nil, false)
 	if report {
-		view.report(changeEvent{})
+		view.report(component.ChangeEvent{})
 	}
 }
 
@@ -2132,7 +2134,7 @@ func (h *sectionHeaderExtension) message(view *nativeView, window hwnd, message 
 	return false
 }
 
-func (win *nativeWindow) newSection(title string, expanded bool) *nativeView {
+func (win *nativeWindow) NewSection(title string, expanded bool) component.NativeView {
 	data := &sectionExtension{expanded: expanded}
 	view := hostView(win, kindSection, data)
 	view.text = title
@@ -2146,7 +2148,7 @@ func (win *nativeWindow) newSection(title string, expanded bool) *nativeView {
 	view.control = header.outer
 	view.body = newLayout(view.outer)
 	data.layout(view)
-	return view
+	return componentView(view)
 }
 
 func sectionOf(view *nativeView) *sectionExtension {
@@ -2157,18 +2159,19 @@ func sectionOf(view *nativeView) *sectionExtension {
 	return section
 }
 
-func (view *nativeView) isSectionExpanded() bool {
+func (view *nativeView) IsSectionExpanded() bool {
 	section := sectionOf(view)
 	return section != nil && section.expanded
 }
 
-func (view *nativeView) setSectionAnimated(animated bool) {
+func (view *nativeView) SetSectionAnimated(animated bool) {
 	if view.live() && view.kind == kindSection {
 		view.animated = animated
 	}
 }
 
-func (view *nativeView) configureSection(subtitle string, icon *iconImage, badge string) {
+func (view *nativeView) ConfigureSection(subtitle string, source ui.IconSource, badge string) {
+	icon := newIcon(source, 13)
 	section := sectionOf(view)
 	if section == nil {
 		return
@@ -2179,7 +2182,7 @@ func (view *nativeView) configureSection(subtitle string, icon *iconImage, badge
 	win32InvalidateRect(section.header, nil, false)
 }
 
-func (view *nativeView) setSectionExpanded(expanded bool) {
+func (view *nativeView) SetSectionExpanded(expanded bool) {
 	if view.live() && view.kind == kindSection {
 		toggleSection(view, expanded, false)
 	}
@@ -2187,7 +2190,7 @@ func (view *nativeView) setSectionExpanded(expanded bool) {
 
 // ---- Generic view functions ----
 
-func (view *nativeView) clearAction() {
+func (view *nativeView) ClearAction() {
 	if !view.live() {
 		return
 	}
@@ -2199,7 +2202,8 @@ func (view *nativeView) clearAction() {
 	}
 }
 
-func (win *nativeWindow) attachToWindow(view *nativeView) {
+func (win *nativeWindow) AttachToWindow(viewValue component.NativeView) {
+	view, _ := viewValue.(*nativeView)
 	if !view.live() || win == nil || win.root == 0 {
 		return
 	}
@@ -2212,7 +2216,8 @@ func (win *nativeWindow) attachToWindow(view *nativeView) {
 	}
 }
 
-func (view *nativeView) setParent(container *nativeView) {
+func (view *nativeView) SetParent(containerValue component.NativeView) {
+	container, _ := containerValue.(*nativeView)
 	if !view.live() || !container.live() {
 		return
 	}
@@ -2227,13 +2232,13 @@ func (view *nativeView) setParent(container *nativeView) {
 	}
 }
 
-func (view *nativeView) bringToFront() {
+func (view *nativeView) BringToFront() {
 	if view.live() && view.outer != 0 {
 		win32SetWindowPos(view.outer, hwndTop, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
 	}
 }
 
-func (view *nativeView) setFrame(x int, y int, width int, height int) {
+func (view *nativeView) SetFrame(x int, y int, width int, height int) {
 	if !view.live() {
 		return
 	}
@@ -2252,7 +2257,7 @@ func (view *nativeView) setFrame(x int, y int, width int, height int) {
 	}
 }
 
-func (view *nativeView) setVisible(visible bool) {
+func (view *nativeView) SetVisible(visible bool) {
 	if !view.live() {
 		return
 	}
@@ -2277,7 +2282,7 @@ func enableChildCallback() uintptr {
 	})
 }
 
-func (view *nativeView) setEnabled(enabled bool) {
+func (view *nativeView) SetEnabled(enabled bool) {
 	if !view.live() {
 		return
 	}
@@ -2292,7 +2297,7 @@ func (view *nativeView) setEnabled(enabled bool) {
 	view.invalidate()
 }
 
-func (view *nativeView) preferredSize() (int, int) {
+func (view *nativeView) PreferredSize() (int, int) {
 	if !view.live() {
 		return 0, 0
 	}
@@ -2310,7 +2315,7 @@ func (view *nativeView) preferredSize() (int, int) {
 	return 0, 0
 }
 
-func (view *nativeView) framebufferSize() (int, int) {
+func (view *nativeView) FramebufferSize() (int, int) {
 	var client rect
 	if view.live() && view.outer != 0 {
 		win32GetClientRect(view.outer, &client)
@@ -2331,7 +2336,7 @@ func textTarget(view *nativeView) hwnd {
 	return view.target()
 }
 
-func (view *nativeView) currentText() string {
+func (view *nativeView) CurrentText() string {
 	if !view.live() {
 		return ""
 	}
@@ -2342,7 +2347,7 @@ func (view *nativeView) currentText() string {
 	return strings.ReplaceAll(windowText(textTarget(view)), "\r", "")
 }
 
-func (view *nativeView) setText(text string) {
+func (view *nativeView) SetText(text string) {
 	if !view.live() {
 		return
 	}
@@ -2366,7 +2371,7 @@ func (view *nativeView) setText(text string) {
 	view.suppress--
 }
 
-func (view *nativeView) setPlaceholder(text string) {
+func (view *nativeView) SetPlaceholder(text string) {
 	if !view.live() {
 		return
 	}
@@ -2383,7 +2388,7 @@ func (view *nativeView) setPlaceholder(text string) {
 
 // ---- Values ----
 
-func (view *nativeView) isChecked() bool {
+func (view *nativeView) IsChecked() bool {
 	if !view.live() {
 		return false
 	}
@@ -2393,7 +2398,7 @@ func (view *nativeView) isChecked() bool {
 	return view.checked
 }
 
-func (view *nativeView) setChecked(checked bool) {
+func (view *nativeView) SetChecked(checked bool) {
 	if !view.live() {
 		return
 	}
@@ -2411,7 +2416,7 @@ func (view *nativeView) setChecked(checked bool) {
 	view.suppress--
 }
 
-func (view *nativeView) setReadOnly(readOnly bool) {
+func (view *nativeView) SetReadOnly(readOnly bool) {
 	if !view.live() || view.kind != kindTextArea {
 		return
 	}
@@ -2561,4 +2566,43 @@ func (win *nativeWindow) showSavePanel(title string, directory string, filename 
 		paths = append(paths, path)
 	}
 	return paths, false
+}
+
+// ViewColorSpace returns the ui.ColorSpace value of the screen of the view.
+// Windows composes windows in sRGB.
+func (view *nativeView) ViewColorSpace() int {
+	return int(ui.ColorSpaceSRGB)
+}
+
+// PlaceholderText returns the text that an empty field shows.
+func (view *nativeView) PlaceholderText() string {
+	return view.placeholder
+}
+
+// IsReadOnly reports whether the user cannot edit the text of the view.
+func (view *nativeView) IsReadOnly() bool {
+	return view.readOnly
+}
+
+// NativeSurface describes the window of the view to a GPU backend.
+func (view *nativeView) NativeSurface() gpu.NativeSurface {
+	handle := uintptr(view.outer)
+	if handle == 0 {
+		return gpu.NativeSurface{}
+	}
+	return gpu.NativeSurface{
+		Kind:   gpu.NativeSurfaceWin32Window,
+		Handle: handle,
+	}
+}
+
+// SetReceiver sets the receiver of the events of the view. A nil receiver
+// stops the events.
+func (view *nativeView) SetReceiver(receiver component.EventReceiver) {
+	view.receiver = receiver
+}
+
+// HasReceiver reports whether the view reports its events to a receiver.
+func (view *nativeView) HasReceiver() bool {
+	return view.receiver != nil
 }

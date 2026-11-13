@@ -5,6 +5,7 @@ import (
 	"unsafe"
 
 	"github.com/bluescreen10/gamekit/ui"
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // Severity: 0 information, 1 success, 2 warning, 3 error.
@@ -142,7 +143,9 @@ func announceText(h hwnd, text string) {
 	win32NotifyWinEvent(eventObjectLiveRegionChanged, label, objidClient, childidSelf)
 }
 
-func (view *nativeView) announce(text string) {
+// Announce asks assistive technologies to read a text for the view. The live
+// region of Windows has one priority, so priority is not used.
+func (view *nativeView) Announce(text string, priority int) {
 	if view.live() {
 		announceText(view.outer, text)
 	}
@@ -195,11 +198,11 @@ func (b *infoBarExtension) command(view *nativeView, from hwnd, code int) bool {
 		return false
 	}
 	if from == b.closer {
-		send(view.receiver, closeEvent{})
+		component.Send(view.receiver, component.CloseEvent{})
 		return true
 	}
 	if id, ok := clickedAction(b.buttons, from); ok {
-		send(view.receiver, actionEvent{id: id})
+		component.Send(view.receiver, component.ActionEvent{ID: id})
 		return true
 	}
 	return false
@@ -221,7 +224,7 @@ func (b *infoBarExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: float32(width), height: 40}, true
 }
 
-func (win *nativeWindow) newInfoBar(closable bool, actions []ui.Action) *nativeView {
+func (win *nativeWindow) NewInfoBar(closable bool, actions []ui.Action) component.NativeView {
 	host := newLayout(parking())
 	view := newView(host, 0, kindInfoBar, win)
 	bar := &infoBarExtension{}
@@ -239,10 +242,10 @@ func (win *nativeWindow) newInfoBar(closable bool, actions []ui.Action) *nativeV
 		win32SendMessage(bar.closer, wmSetFont, uintptr(fontHandle(symbol, win32GetDpiForWindow(host))), 0)
 	}
 	bar.colors(view)
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) setInfoBar(severity int, title string, detail string) {
+func (view *nativeView) SetInfoBar(severity int, title string, detail string) {
 	if !view.live() || view.kind != kindInfoBar {
 		return
 	}
@@ -272,7 +275,7 @@ func (view *nativeView) setInfoBar(severity int, title string, detail string) {
 // A tooltip that the application shows is a tracking tooltip of Windows.
 
 type nativeTooltip struct {
-	receiver eventReceiver
+	receiver component.EventReceiver
 	tip      hwnd
 	text     string
 	anchor   hwnd
@@ -280,7 +283,12 @@ type nativeTooltip struct {
 	timer    uintptr
 }
 
-func (t *nativeTooltip) destroy() {
+// IsShown reports whether the tooltip shows.
+func (tooltip *nativeTooltip) IsShown() bool {
+	return tooltip.shown
+}
+
+func (t *nativeTooltip) Destroy() {
 	cancelTimer(t.timer)
 	if t.tip != 0 {
 		win32DestroyWindow(t.tip)
@@ -294,7 +302,7 @@ func trackTool() toolInfo {
 	return info
 }
 
-func newTooltip() *nativeTooltip {
+func (platform) NewTooltip() component.NativeTooltip {
 	tooltip := &nativeTooltip{}
 	cookie := activate()
 	tooltip.tip = win32CreateWindowEx(wsExTopmost|wsExTransparent, tooltipsClass, "", wsPopup|ttsNoPrefix|ttsAlwaysTip,
@@ -305,10 +313,10 @@ func newTooltip() *nativeTooltip {
 	info.uFlags = ttfTrack | ttfAbsolute
 	info.lpszText = wide("")
 	win32SendMessage(tooltip.tip, ttmAddTool, 0, uintptr(unsafe.Pointer(&info)))
-	return tooltip
+	return componentTooltip(tooltip)
 }
 
-func (tooltip *nativeTooltip) setText(text string) {
+func (tooltip *nativeTooltip) SetText(text string) {
 	if tooltip == nil {
 		return
 	}
@@ -345,7 +353,8 @@ func (t *nativeTooltip) open(edge int) {
 	t.shown = true
 }
 
-func (tooltip *nativeTooltip) show(anchor *nativeView, edge int, delay float64) bool {
+func (tooltip *nativeTooltip) Show(anchorValue component.NativeView, edge int, delay float64) bool {
+	anchor, _ := anchorValue.(*nativeView)
 	var win *nativeWindow
 	if anchor.live() {
 		win = windowOf(anchor.outer)
@@ -370,7 +379,7 @@ func (tooltip *nativeTooltip) show(anchor *nativeView, edge int, delay float64) 
 	return true
 }
 
-func (tooltip *nativeTooltip) hide() {
+func (tooltip *nativeTooltip) Hide() {
 	if tooltip == nil {
 		return
 	}
@@ -388,7 +397,7 @@ func (tooltip *nativeTooltip) hide() {
 // the notifications of Windows.
 
 type nativeToast struct {
-	receiver eventReceiver
+	receiver component.EventReceiver
 	view     *nativeView
 	message  hwnd
 	buttons  []actionButton
@@ -397,7 +406,7 @@ type nativeToast struct {
 	win      *nativeWindow
 }
 
-func (t *nativeToast) dismiss() {
+func (t *nativeToast) Dismiss() {
 	cancelTimer(t.timer)
 	t.timer = 0
 	if t.view != nil && t.win != nil {
@@ -408,9 +417,9 @@ func (t *nativeToast) dismiss() {
 }
 
 func (t *nativeToast) destroy() {
-	t.dismiss()
+	t.Dismiss()
 	if t.view != nil {
-		t.view.destroy()
+		t.view.Destroy()
 	}
 }
 
@@ -444,14 +453,14 @@ func (b *toastBandExtension) command(view *nativeView, from hwnd, code int) bool
 		return false
 	}
 	if id, ok := clickedAction(b.toast.buttons, from); ok {
-		send(b.toast.receiver, actionEvent{id: id})
-		b.toast.dismiss()
+		component.Send(b.toast.receiver, component.ActionEvent{ID: id})
+		b.toast.Dismiss()
 		return true
 	}
 	return false
 }
 
-func newToast(receiver eventReceiver, message string, actions []ui.Action, timeout float64) *nativeToast {
+func (platform) NewToast(receiver component.EventReceiver, message string, actions []ui.Action, timeout float64) component.NativeToast {
 	toast := &nativeToast{receiver: receiver, timeout: timeout}
 	host := newLayout(parking())
 	toast.view = newView(host, 0, kindGeneric, nil)
@@ -461,14 +470,15 @@ func newToast(receiver eventReceiver, message string, actions []ui.Action, timeo
 	setTextRole(toast.message, textRoleInverted)
 	win32SendMessage(toast.message, wmSetFont, uintptr(fontHandle(bodyFont(), win32GetDpiForWindow(host))), 0)
 	toast.buttons = makeActionButtons(host, toast.view, actions)
-	return toast
+	return componentToast(toast)
 }
 
-func (toast *nativeToast) show(win *nativeWindow) bool {
+func (toast *nativeToast) Show(winValue component.NativeWindow) bool {
+	win, _ := winValue.(*nativeWindow)
 	if toast == nil || win == nil || win.root == 0 {
 		return false
 	}
-	toast.dismiss()
+	toast.Dismiss()
 	band := rgbColor(0x2b2b2b)
 	if paletteFor(win.themeOf()).dark {
 		band = rgbColor(0xf3f3f3)
@@ -495,7 +505,7 @@ func (toast *nativeToast) show(win *nativeWindow) bool {
 	if toast.timeout > 0 {
 		toast.timer = startTimer(uint32(math.Round(toast.timeout*1000)), func() bool {
 			toast.timer = 0
-			toast.dismiss()
+			toast.Dismiss()
 			return false
 		})
 	}
@@ -503,11 +513,11 @@ func (toast *nativeToast) show(win *nativeWindow) bool {
 	return true
 }
 
-func (toast *nativeToast) isShown() bool {
+func (toast *nativeToast) IsShown() bool {
 	return toast != nil && toast.win != nil
 }
 
-func (toast *nativeToast) release() {
+func (toast *nativeToast) Release() {
 	if toast != nil {
 		toast.receiver = nil
 		toast.destroy()
@@ -551,11 +561,11 @@ func (b *badgeExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: max(height, text.width+18), height: height}, true
 }
 
-func (win *nativeWindow) newBadge() *nativeView {
-	return createDrawn(win, kindBadge, &badgeExtension{}, false)
+func (win *nativeWindow) NewBadge() component.NativeView {
+	return componentView(createDrawn(win, kindBadge, &badgeExtension{}, false))
 }
 
-func (view *nativeView) setBadgeValue(text string, severity int, accessible string) {
+func (view *nativeView) SetBadgeValue(text string, severity int, accessible string) {
 	if !view.live() || view.kind != kindBadge {
 		return
 	}
@@ -578,7 +588,7 @@ func (view *nativeView) setBadgeValue(text string, severity int, accessible stri
 // without blocking the application.
 
 type nativeProgressDialog struct {
-	receiver    eventReceiver
+	receiver    component.EventReceiver
 	dialog      comObject
 	shown       bool
 	cancellable bool
@@ -597,7 +607,7 @@ func (p *nativeProgressDialog) destroy() {
 	}
 }
 
-func newProgressDialog(receiver eventReceiver, title string, cancellable bool) *nativeProgressDialog {
+func (platform) NewProgressDialog(receiver component.EventReceiver, title string, cancellable bool) component.NativeProgressDialog {
 	progress := &nativeProgressDialog{receiver: receiver, cancellable: cancellable, title: title}
 	if win32CoCreateInstance(clsidProgressDialog, 0, clsctxInprocServer, iidProgressDialog, &progress.dialog).failed() {
 		return nil
@@ -606,12 +616,12 @@ func newProgressDialog(receiver eventReceiver, title string, cancellable bool) *
 	if cancellable {
 		win32ProgressDialogSetCancelMsg(progress.dialog, "Cancelling…")
 	}
-	return progress
+	return componentProgressDialog(progress)
 }
 
-// set sets the message of a progress dialog and its
+// Set sets the message of a progress dialog and its
 // progress from 0 to 1, or keeps the progress for a negative value.
-func (progress *nativeProgressDialog) set(message string, value float64) {
+func (progress *nativeProgressDialog) Set(message string, value float64) {
 	if progress == nil {
 		return
 	}
@@ -621,9 +631,11 @@ func (progress *nativeProgressDialog) set(message string, value float64) {
 	}
 }
 
-func (progress *nativeProgressDialog) show(win *nativeWindow) bool {
+// Show shows the progress dialog over a window, or over no window for nil.
+func (progress *nativeProgressDialog) Show(winValue component.NativeWindow) {
+	win, _ := winValue.(*nativeWindow)
 	if progress == nil {
-		return false
+		return
 	}
 	var owner hwnd
 	if win != nil && win.hwnd != 0 && win32IsWindowVisible(win.hwnd) {
@@ -634,7 +646,7 @@ func (progress *nativeProgressDialog) show(win *nativeWindow) bool {
 		flags |= progdlgNoCancel
 	}
 	if win32ProgressDialogStartProgressDialog(progress.dialog, owner, flags).failed() {
-		return false
+		return
 	}
 	progress.shown = true
 	if progress.cancellable {
@@ -643,15 +655,14 @@ func (progress *nativeProgressDialog) show(win *nativeWindow) bool {
 				// The Go layer closes the dialog; a cancel request only
 				// reports.
 				progress.reported = true
-				send(progress.receiver, closeEvent{})
+				component.Send(progress.receiver, component.CloseEvent{})
 			}
 			return true
 		})
 	}
-	return true
 }
 
-func (progress *nativeProgressDialog) release() {
+func (progress *nativeProgressDialog) Release() {
 	if progress != nil {
 		progress.receiver = nil
 		progress.destroy()
@@ -724,7 +735,7 @@ func (e *emptyStateExtension) command(view *nativeView, from hwnd, code int) boo
 		return false
 	}
 	if id, ok := clickedAction(e.buttons, from); ok {
-		send(view.receiver, actionEvent{id: id})
+		component.Send(view.receiver, component.ActionEvent{ID: id})
 		return true
 	}
 	return false
@@ -735,7 +746,8 @@ func (e *emptyStateExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: 360, height: float32(e.total(view, titleHeight, detailHeight))}, true
 }
 
-func (win *nativeWindow) newEmptyState(icon *iconImage, actions []ui.Action) *nativeView {
+func (win *nativeWindow) NewEmptyState(source ui.IconSource, actions []ui.Action) component.NativeView {
+	icon := newIcon(source, 0)
 	host := newLayout(parking())
 	view := newView(host, 0, kindEmptyState, win)
 	state := &emptyStateExtension{}
@@ -752,10 +764,10 @@ func (win *nativeWindow) newEmptyState(icon *iconImage, actions []ui.Action) *na
 	win32SendMessage(state.title, wmSetFont, uintptr(fontHandle(typeRamp(3), win32GetDpiForWindow(host))), 0)
 	win32SendMessage(state.detail, wmSetFont, uintptr(fontHandle(bodyFont(), win32GetDpiForWindow(host))), 0)
 	state.buttons = makeActionButtons(host, view, actions)
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) setEmptyState(title string, detail string) {
+func (view *nativeView) SetEmptyState(title string, detail string) {
 	if !view.live() || view.kind != kindEmptyState {
 		return
 	}
@@ -797,7 +809,7 @@ func (v *validationExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: float32(size.cx + 20), height: float32(max(size.cy, 16))}, true
 }
 
-func (win *nativeWindow) newInlineValidation() *nativeView {
+func (win *nativeWindow) NewInlineValidation() component.NativeView {
 	host := newLayout(parking())
 	view := newView(host, 0, kindValidation, win)
 	validation := &validationExtension{}
@@ -805,10 +817,10 @@ func (win *nativeWindow) newInlineValidation() *nativeView {
 	validation.icon = glyphLabel(host, severityGlyph(0), 12)
 	validation.label = makeNative(wcStatic, "", ssLeft|ssNoPrefix, 0, host)
 	win32SendMessage(validation.label, wmSetFont, uintptr(fontHandle(typeRamp(1), win32GetDpiForWindow(host))), 0)
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) setValidation(severity int, text string) {
+func (view *nativeView) SetValidation(severity int, text string) {
 	if !view.live() || view.kind != kindValidation {
 		return
 	}

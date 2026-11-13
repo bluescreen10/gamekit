@@ -14,6 +14,7 @@ import (
 	"unsafe"
 
 	"github.com/bluescreen10/gamekit/ui"
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // ---- Icon ----
@@ -55,13 +56,14 @@ func (i *iconViewExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: float32(width), height: float32(height)}, true
 }
 
-func (win *nativeWindow) newIconView() *nativeView {
+func (win *nativeWindow) NewIconView() component.NativeView {
 	view := createDrawn(win, kindIcon, &iconViewExtension{}, false)
 	view.accessibleHidden = true
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) setIcon(image *iconImage, width int, height int, tint int, name string) {
+func (view *nativeView) SetIcon(source ui.IconSource, width int, height int, tint int, name string) {
+	image := newIcon(source, float64(max(width, height)))
 	if !view.live() || view.kind != kindIcon {
 		return
 	}
@@ -197,14 +199,14 @@ func (d *documentExtension) notify(view *nativeView, header *nmhdr, result *uint
 		return true
 	}
 	url := d.link(link.chrg)
-	if view.receiver == nil || !ask(view.receiver, linkRequest{url: url}) {
-		openURL(url, false)
+	if view.receiver == nil || !component.Ask(view.receiver, component.LinkRequest{URL: url}) {
+		platform{}.OpenURL(url, false)
 	}
 	*result = 1
 	return true
 }
 
-func (win *nativeWindow) newDocument(editable bool, markdown bool) *nativeView {
+func (win *nativeWindow) NewDocument(editable bool, markdown bool) component.NativeView {
 	document := &documentExtension{markdown: markdown}
 	document.hooks = document
 	document.multiline = true
@@ -242,10 +244,10 @@ func (win *nativeWindow) newDocument(editable bool, markdown bool) *nativeView {
 		win32SendMessage(document.edit, emSetMargins, ecLeftMargin|ecRightMargin, makeWParam(4, 4))
 	}
 	document.colors(view)
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) documentText() string {
+func (view *nativeView) DocumentText() string {
 	document := documentOf(view)
 	if document == nil {
 		return ""
@@ -261,7 +263,7 @@ func (view *nativeView) documentText() string {
 	return strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
 }
 
-func (view *nativeView) setDocumentText(text string) {
+func (view *nativeView) SetDocumentText(text string) {
 	document := documentOf(view)
 	if document == nil {
 		return
@@ -273,7 +275,7 @@ func (view *nativeView) setDocumentText(text string) {
 	view.suppress--
 }
 
-func (view *nativeView) setDocumentEditable(editable bool) {
+func (view *nativeView) SetDocumentEditable(editable bool) {
 	if document := documentOf(view); document != nil {
 		view.readOnly = !editable
 		win32SendMessage(document.edit, emSetReadOnly, boolArg(!editable), 0)
@@ -281,7 +283,7 @@ func (view *nativeView) setDocumentEditable(editable bool) {
 	}
 }
 
-func (view *nativeView) isDocumentEditable() bool {
+func (view *nativeView) IsDocumentEditable() bool {
 	document := documentOf(view)
 	return document != nil && win32GetWindowLongPtr(document.edit, gwlStyle)&esReadOnly == 0
 }
@@ -301,7 +303,7 @@ func streamOut(cookie, buffer, size, written uintptr) uintptr {
 	return 0
 }
 
-func (view *nativeView) documentRTF() []byte {
+func (view *nativeView) DocumentRTF() []byte {
 	document := documentOf(view)
 	if document == nil {
 		return nil
@@ -327,7 +329,7 @@ func setRTF(view *nativeView, document *documentExtension, rtf []byte) bool {
 	return result != 0
 }
 
-func (view *nativeView) setDocumentRTF(rtf []byte) bool {
+func (view *nativeView) SetDocumentRTF(rtf []byte) bool {
 	document := documentOf(view)
 	if document == nil || len(rtf) < 5 || string(rtf[:5]) != `{\rtf` {
 		return false
@@ -424,8 +426,8 @@ func markdownInline(out *strings.Builder, text string) {
 }
 
 func rtfColor(out *strings.Builder, color themeColor) {
-	fmt.Fprintf(out, `\red%d\green%d\blue%d;`, int(math.Round(float64(color.r)*255)),
-		int(math.Round(float64(color.g)*255)), int(math.Round(float64(color.b)*255)))
+	fmt.Fprintf(out, `\red%d\green%d\blue%d;`, int(math.Round(float64(color.R)*255)),
+		int(math.Round(float64(color.G)*255)), int(math.Round(float64(color.B)*255)))
 }
 
 // markdownRTF converts Markdown to RTF in the colors of a palette: 1 is links,
@@ -544,7 +546,7 @@ func applyMarkdown(view *nativeView, document *documentExtension) bool {
 	return setRTF(view, document, []byte(markdownRTF(document.source, view.palette())))
 }
 
-func (view *nativeView) setMarkdown(source string) bool {
+func (view *nativeView) SetMarkdown(source string) bool {
 	document := documentOf(view)
 	if document == nil || !utf8.ValidString(source) {
 		return false
@@ -709,13 +711,13 @@ func (v *vectorExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: float32(v.width), height: float32(v.height)}, true
 }
 
-func (win *nativeWindow) newVectorImage() *nativeView {
-	return createDrawn(win, kindVector, &vectorExtension{}, false)
+func (win *nativeWindow) NewVectorImage() component.NativeView {
+	return componentView(createDrawn(win, kindVector, &vectorExtension{}, false))
 }
 
-// setVectorImage sets an SVG or raster image and returns its size, or false
+// SetVectorImage sets an SVG or raster image and returns its size, or false
 // when the data is not an image.
-func (view *nativeView) setVectorImage(data []byte, label string) (width, height float64, ok bool) {
+func (view *nativeView) SetVectorImage(data []byte, label string) (width, height float64, ok bool) {
 	if !view.live() || view.kind != kindVector || len(data) == 0 {
 		return 0, 0, false
 	}
@@ -829,15 +831,15 @@ func (a *animationExtension) schedule(view *nativeView) {
 	})
 }
 
-// newAnimatedImage creates an animated image. Frames without an image are
+// NewAnimatedImage creates an animated image. Frames without an image are
 // left out.
-func (win *nativeWindow) newAnimatedImage(frames []ui.AnimationFrame, repeats bool) *nativeView {
+func (win *nativeWindow) NewAnimatedImage(frames []ui.AnimationFrame, repeats bool) component.NativeView {
 	animation := &animationExtension{repeats: repeats}
 	for _, frame := range frames {
 		if frame.Image == nil || frame.Image.Bounds().Empty() {
 			continue
 		}
-		pixels, width, height := rgbaPixels(frame.Image)
+		pixels, width, height := component.RGBAPixels(frame.Image)
 		animation.frames = append(animation.frames, animationFrame{
 			pixels:   pixels,
 			width:    width,
@@ -845,10 +847,10 @@ func (win *nativeWindow) newAnimatedImage(frames []ui.AnimationFrame, repeats bo
 			duration: frame.Duration,
 		})
 	}
-	return createDrawn(win, kindAnimation, animation, false)
+	return componentView(createDrawn(win, kindAnimation, animation, false))
 }
 
-func (view *nativeView) playAnimation(play bool) {
+func (view *nativeView) PlayAnimation(play bool) {
 	if !view.live() || view.kind != kindAnimation {
 		return
 	}
@@ -870,7 +872,7 @@ func (view *nativeView) playAnimation(play bool) {
 	}
 }
 
-func (view *nativeView) isAnimationPlaying() bool {
+func (view *nativeView) IsAnimationPlaying() bool {
 	return view.live() && view.kind == kindAnimation && view.ext.(*animationExtension).playing
 }
 
@@ -1060,7 +1062,7 @@ func mediaPath(source string) string {
 
 var videoClassRegistered bool
 
-func (win *nativeWindow) newVideo(source string, controls bool, autoplay bool, muted bool) *nativeView {
+func (win *nativeWindow) NewVideo(source string, controls bool, autoplay bool, muted bool) component.NativeView {
 	if !videoClassRegistered {
 		videoClassRegistered = true
 		class := wndClassEx{lpfnWndProc: callback("video", videoProc), hInstance: instance(),
@@ -1097,7 +1099,7 @@ func (win *nativeWindow) newVideo(source string, controls bool, autoplay bool, m
 		video.sync()
 		return true
 	})
-	return view
+	return componentView(view)
 }
 
 func videoOf(view *nativeView) *videoExtension {
@@ -1108,7 +1110,7 @@ func videoOf(view *nativeView) *videoExtension {
 	return video
 }
 
-func (view *nativeView) playVideo(play bool) {
+func (view *nativeView) PlayVideo(play bool) {
 	video := videoOf(view)
 	if video == nil || video.player == 0 {
 		return
@@ -1121,32 +1123,32 @@ func (view *nativeView) playVideo(play bool) {
 	video.sync()
 }
 
-func (view *nativeView) isVideoPlaying() bool {
+func (view *nativeView) IsVideoPlaying() bool {
 	video := videoOf(view)
 	return video != nil && video.playing()
 }
 
-func (view *nativeView) videoPosition() float64 {
+func (view *nativeView) VideoPosition() float64 {
 	if video := videoOf(view); video != nil {
 		return video.seconds(false)
 	}
 	return 0
 }
 
-func (view *nativeView) videoDuration() float64 {
+func (view *nativeView) VideoDuration() float64 {
 	if video := videoOf(view); video != nil {
 		return video.seconds(true)
 	}
 	return 0
 }
 
-func (view *nativeView) seekVideo(seconds float64) {
+func (view *nativeView) SeekVideo(seconds float64) {
 	if video := videoOf(view); video != nil && video.player != 0 {
 		video.seek(int64(max(seconds, 0) * 1e7))
 	}
 }
 
-func (view *nativeView) releaseVideo() {
+func (view *nativeView) ReleaseVideo() {
 	if video := videoOf(view); video != nil {
 		video.shutdown()
 	}
@@ -1340,7 +1342,7 @@ func webOf(view *nativeView) *webExtension {
 	return web
 }
 
-func (win *nativeWindow) newWebView(scripts bool) *nativeView {
+func (win *nativeWindow) NewWebView(scripts bool) component.NativeView {
 	web := &webExtension{scripts: scripts}
 	view := createDrawn(win, kindWeb, web, false)
 	webEnvironment(func(environment comObject) {
@@ -1366,10 +1368,10 @@ func (win *nativeWindow) newWebView(scripts bool) *nativeView {
 		win32WebView2EnvironmentCreateCoreWebView2Controller(environment, view.outer, handler.com())
 		win32UnknownRelease(handler.com())
 	})
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) loadURL(url string) bool {
+func (view *nativeView) LoadURL(url string) bool {
 	web := webOf(view)
 	if web == nil {
 		return false
@@ -1385,7 +1387,7 @@ func (view *nativeView) loadURL(url string) bool {
 	return true
 }
 
-func (view *nativeView) loadHTML(html string) {
+func (view *nativeView) LoadHTML(html string) {
 	if web := webOf(view); web != nil {
 		web.pendingHTML = html
 		web.pending = 2
@@ -1393,7 +1395,7 @@ func (view *nativeView) loadHTML(html string) {
 	}
 }
 
-func (view *nativeView) webViewURL() string {
+func (view *nativeView) WebViewURL() string {
 	web := webOf(view)
 	if web == nil {
 		return ""
@@ -1412,7 +1414,7 @@ func (view *nativeView) webViewURL() string {
 	return goStringAt(source)
 }
 
-func (view *nativeView) releaseWebView() {
+func (view *nativeView) ReleaseWebView() {
 	if web := webOf(view); web != nil {
 		web.close()
 	}

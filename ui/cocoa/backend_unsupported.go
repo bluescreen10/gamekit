@@ -4,6 +4,7 @@ package cocoa
 
 import "github.com/bluescreen10/gamekit/ui"
 
-func createWindow(ui.WindowOptions) (ui.Window, error) {
+// newWindow returns ErrNotSupported. The backend runs only on its own system.
+func newWindow(ui.WindowOptions) (ui.Window, error) {
 	return nil, ui.ErrNotSupported
 }

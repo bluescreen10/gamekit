@@ -1,6 +1,7 @@
 package win32
 
 import (
+	"context"
 	"math"
 	"os"
 	"path/filepath"
@@ -9,7 +10,11 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 	"unsafe"
+
+	"github.com/bluescreen10/gamekit/ui"
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // programName returns the name of the program without its extension.
@@ -31,7 +36,7 @@ func programName() string {
 const firstButton = 100
 
 type nativeAlert struct {
-	receiver    eventReceiver
+	receiver    component.EventReceiver
 	severity    int
 	title       string
 	message     string
@@ -503,7 +508,14 @@ func (alert *nativeAlert) promptText() string {
 
 var abouts []*nativeAlert
 
-func showAbout(name string, version string, copyright string, website string, credits string, icon *iconImage) {
+// ShowAbout shows the about box of the application. It returns once the box is
+// visible; the box is not modal.
+func (platform) ShowAbout(options ui.AboutOptions) {
+	showAboutBox(options.Name, options.Version, options.Copyright, options.Website, options.Credits,
+		newIcon(options.Icon, 64))
+}
+
+func showAboutBox(name string, version string, copyright string, website string, credits string, icon *iconImage) {
 	if initialize() != nil {
 		return
 	}
@@ -538,4 +550,61 @@ func showAbout(name string, version string, copyright string, website string, cr
 	// shows.
 	about.startTask()
 	abouts = append(abouts, about)
+}
+
+// RunAlert shows a modal alert over the window, destroys it when it closes,
+// and returns the zero-based index of the chosen button and the text that a
+// prompt holds. A context that ends while the alert is visible closes it.
+func (win *nativeWindow) RunAlert(ctx context.Context, spec component.AlertSpec) (index int, answer string, err error) {
+	destructiveMask := 0
+	for i, isDestructive := range spec.Destructive {
+		if isDestructive {
+			destructiveMask |= 1 << i
+		}
+	}
+	var isPrompt, isSecure bool
+	var text, placeholder string
+	if spec.Prompt != nil {
+		isPrompt, isSecure = true, spec.Prompt.Secure
+		text, placeholder = spec.Prompt.Text, spec.Prompt.Placeholder
+	}
+	alert := newNativeAlert(int(spec.Severity), spec.Title, spec.Message, spec.Details, spec.Buttons, spec.Cancel,
+		destructiveMask, isPrompt, isSecure, text, placeholder)
+	defer alert.destroy()
+
+	alert.beginModal(win)
+	for {
+		if index := alert.stepModal(); index >= 0 {
+			alert.endModal(false)
+			return index, alert.promptText(), nil
+		}
+		if err := ctx.Err(); err != nil {
+			alert.endModal(true)
+			return -1, "", err
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// ShowFilePanel shows the open panel of Windows and returns the chosen paths.
+// Windows has no packages, so SelectPackages has no effect. The panel is
+// modal and ends before ctx can end.
+func (win *nativeWindow) ShowFilePanel(ctx context.Context, options ui.OpenFileOptions, multiple, directories bool) ([]string, error) {
+	paths, cancelled := win.showOpenPanel(options.Title, options.Directory, options.Filename,
+		component.FileExtensions(options.Filters), multiple, directories, options.ShowHiddenFiles)
+	if cancelled {
+		return nil, ui.ErrCancelled
+	}
+	return paths, nil
+}
+
+// ShowSaveFilePanel shows the save panel of Windows and returns the chosen
+// path.
+func (win *nativeWindow) ShowSaveFilePanel(ctx context.Context, options ui.SaveFileOptions) ([]string, error) {
+	paths, cancelled := win.showSavePanel(options.Title, options.Directory, options.Filename,
+		component.FileExtensions(options.Filters), options.ShowHiddenFiles, strings.TrimPrefix(options.DefaultExtension, "."))
+	if cancelled {
+		return nil, ui.ErrCancelled
+	}
+	return paths, nil
 }

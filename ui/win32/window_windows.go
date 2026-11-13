@@ -5,9 +5,11 @@ import (
 	"math"
 	"unsafe"
 
+	"github.com/bluescreen10/gamekit/gpu"
 	"github.com/bluescreen10/gamekit/keyboard"
 	"github.com/bluescreen10/gamekit/pointer"
 	"github.com/bluescreen10/gamekit/ui"
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // Key actions, numbered as in GLFW.
@@ -38,9 +40,10 @@ type chromeBar struct {
 
 // nativeWindow is a top-level window.
 type nativeWindow struct {
-	// window is the Go window that receives the events, until it is destroyed.
-	window *Window
-	hwnd   hwnd
+	// receiver is the Go window that receives the events, until it is
+	// destroyed.
+	receiver component.EventReceiver
+	hwnd     hwnd
 	// root is the layout that holds the content.
 	root    hwnd
 	owner   *nativeWindow
@@ -48,13 +51,13 @@ type nativeWindow struct {
 	menubar hmenu
 	chrome  []chromeBar
 
-	shouldClose                              bool
+	closeRequested                           bool
 	utility, borderless, resizable           bool
 	alwaysOnTop, transparent                 bool
 	havePosition                             bool
 	x, y                                     int
 	minWidth, minHeight, maxWidth, maxHeight int
-	cursorMode                               pointer.Mode
+	pointerMode                              pointer.Mode
 	virtualX, virtualY                       float64
 	lastX, lastY                             int
 	haveLast                                 bool
@@ -86,7 +89,7 @@ func (w *nativeWindow) destroy() {
 
 var (
 	windowList  []*nativeWindow
-	appReceiver eventReceiver
+	appReceiver component.EventReceiver
 	appActive   = -1
 	captureView *nativeView
 )
@@ -121,8 +124,8 @@ func windowOf(h hwnd) *nativeWindow {
 
 // notify reports an event to the Go window, if it has not been destroyed.
 func (w *nativeWindow) notify(event any) {
-	if w != nil && w.window != nil {
-		w.window.receiveEvent(event)
+	if w != nil {
+		component.Send(w.receiver, event)
 	}
 }
 
@@ -216,7 +219,7 @@ func notifyThemes() {
 		if resolved != win.resolvedTheme {
 			win.resolvedTheme = resolved
 			win.applyTheme()
-			win.notify(themeEvent{theme: ui.Theme(resolved)})
+			win.notify(component.ThemeEvent{Theme: ui.Theme(resolved)})
 		}
 	}
 }
@@ -348,9 +351,9 @@ func (w *nativeWindow) contentSize() (float64, float64) {
 	return float64(size.width), float64(size.height)
 }
 
-// position returns the position of the window frame in logical units,
+// Position returns the position of the window frame in logical units,
 // relative to the content of the owner for an owned window.
-func (w *nativeWindow) position() (int, int) {
+func (w *nativeWindow) Position() (int, int) {
 	if w == nil || w.hwnd == 0 {
 		return 0, 0
 	}
@@ -449,19 +452,19 @@ func (w *nativeWindow) clipCursor(clip bool) {
 
 // pointerHidden reports whether the pointer is hidden over a window.
 func (w *nativeWindow) pointerHidden() bool {
-	return w != nil && w.cursorMode != pointer.Normal && w.active
+	return w != nil && w.pointerMode != pointer.Normal && w.active
 }
 
 // ---- Input ----
 
 func (w *nativeWindow) releaseButtons() {
-	if w.window == nil {
+	if w.receiver == nil {
 		w.buttons = 0
 		return
 	}
 	for button := range pointerButtonCount {
 		if w.buttons&(1<<button) != 0 {
-			w.window.dispatchNativeButton(button, pointerReleased, modifiers())
+			component.Send(w.receiver, component.ButtonInputEvent{Button: button, Action: pointerReleased, Modifiers: modifiers()})
 		}
 	}
 	w.buttons = 0
@@ -506,7 +509,7 @@ func (w *nativeWindow) pointerMoved(target hwnd) {
 	x, y := w.pointerPoint()
 	if !w.inside {
 		w.inside = true
-		w.notify(pointerEnterEvent{crossing: ui.PointerCrossingEvent{X: x, Y: y}})
+		w.notify(component.PointerEnterEvent{Crossing: ui.PointerCrossingEvent{X: x, Y: y}})
 	}
 	trackMouseLeave(target)
 	var dx, dy float64
@@ -514,7 +517,7 @@ func (w *nativeWindow) pointerMoved(target hwnd) {
 		dx = x - float64(w.lastX)
 		dy = y - float64(w.lastY)
 	}
-	if w.cursorMode == pointer.Disabled && w.active {
+	if w.pointerMode == pointer.Disabled && w.active {
 		cx, cy := w.center()
 		if w.warping && math.Abs(x-cx) < 1 && math.Abs(y-cy) < 1 {
 			w.warping = false
@@ -549,7 +552,7 @@ func (w *nativeWindow) left() {
 		w.inside = false
 		w.haveLast = false
 		x, y := w.pointerPoint()
-		w.notify(pointerLeaveEvent{crossing: ui.PointerCrossingEvent{X: x, Y: y}})
+		w.notify(component.PointerLeaveEvent{Crossing: ui.PointerCrossingEvent{X: x, Y: y}})
 	}
 }
 
@@ -594,14 +597,19 @@ func windowInput(message *msg) bool {
 			return true
 		}
 		key := keyFromVirtualKey(message.wParam, message.lParam)
-		if key >= 0 && key < keyCount && win.window != nil {
+		if key >= 0 && key < keyCount {
 			action := keyPressed
 			if kind == wmKeyUp || kind == wmSysKeyUp {
 				action = keyReleased
 			} else if message.lParam&(1<<30) != 0 {
 				action = keyRepeat
 			}
-			win.window.dispatchNativeKey(key, int((message.lParam>>16)&0xff), action, modifiers())
+			component.Send(win.receiver, component.KeyInputEvent{
+				Key:       key,
+				Scancode:  int((message.lParam >> 16) & 0xff),
+				Action:    action,
+				Modifiers: modifiers(),
+			})
 		}
 		if kind == wmKeyDown && message.wParam == vkTab && !keyDown(vkControl) {
 			code := win32SendMessage(message.hwnd, wmGetDlgCode, message.wParam, uintptr(unsafe.Pointer(message)))
@@ -621,8 +629,8 @@ func windowInput(message *msg) bool {
 			codepoint = 0x10000 + ((win.highSurrogate - 0xd800) << 10) + (unit - 0xdc00)
 		}
 		win.highSurrogate = 0
-		if codepoint >= 0x20 && codepoint != 0x7f && win.window != nil && !keyDown(vkControl) {
-			win.window.dispatchChar(rune(codepoint))
+		if codepoint >= 0x20 && codepoint != 0x7f && !keyDown(vkControl) {
+			component.Send(win.receiver, component.CharEvent{Char: rune(codepoint)})
 		}
 		return false
 	case wmMouseMove:
@@ -641,9 +649,7 @@ func windowInput(message *msg) bool {
 		}
 		win.scrollX += dx
 		win.scrollY += dy
-		if win.window != nil {
-			win.window.dispatchScroll(dx, dy)
-		}
+		component.Send(win.receiver, component.ScrollInputEvent{X: dx, Y: dy})
 		// Windows sends the wheel to the window with the keyboard focus. The
 		// window under the pointer gets it instead, as on macOS and Linux.
 		under := win32WindowFromPoint(point{x: int32(signedLoword(message.lParam)), y: int32(signedHiword(message.lParam))})
@@ -660,14 +666,10 @@ func windowInput(message *msg) bool {
 		mask := uint32(1) << button
 		if pressed {
 			win.buttons |= mask
-			if win.window != nil {
-				win.window.dispatchNativeButton(button, pointerPressed, modifiers())
-			}
+			component.Send(win.receiver, component.ButtonInputEvent{Button: button, Action: pointerPressed, Modifiers: modifiers()})
 		} else if win.buttons&mask != 0 {
 			win.buttons &^= mask
-			if win.window != nil {
-				win.window.dispatchNativeButton(button, pointerReleased, modifiers())
-			}
+			component.Send(win.receiver, component.ButtonInputEvent{Button: button, Action: pointerReleased, Modifiers: modifiers()})
 		}
 		return false
 	}
@@ -684,12 +686,12 @@ func updateApp() {
 	}
 	if active != appActive {
 		appActive = active
-		send(appReceiver, appActivationEvent{active: active != 0})
+		component.Send(appReceiver, component.AppActivationEvent{Active: active != 0})
 	}
 }
 
-// setAppReceiver sets the receiver of the events of the application.
-func setAppReceiver(receiver eventReceiver) {
+// SetAppReceiver sets the receiver of the events of the application.
+func (platform) SetAppReceiver(receiver component.EventReceiver) {
 	appReceiver = receiver
 }
 
@@ -703,7 +705,7 @@ func (w *nativeWindow) reportSize() {
 	}
 	w.reportedWidth = wi
 	w.reportedHeight = he
-	w.notify(windowResizeEvent{size: ui.Size{Width: wi, Height: he}})
+	w.notify(component.WindowResizeEvent{Size: ui.Size{Width: wi, Height: he}})
 }
 
 func (w *nativeWindow) stateChanged() {
@@ -724,7 +726,7 @@ func (w *nativeWindow) dropFiles(drop uintptr) {
 	}
 	win32DragFinish(drop)
 	if count != 0 && w.acceptFiles {
-		w.notify(fileDropEvent{paths: paths})
+		w.notify(component.FileDropEvent{Paths: paths})
 	}
 }
 
@@ -873,10 +875,10 @@ func windowProc(h hwnd, message uint32, wparam, lparam uintptr) uintptr {
 		win32EnableNonClientDpiScaling(h)
 	case wmClose:
 		if win != nil {
-			if win.window != nil && !win.window.answerQuery(closeRequest{}) {
+			if win.receiver != nil && !component.Ask(win.receiver, component.CloseRequest{}) {
 				return 0
 			}
-			win.shouldClose = true
+			win.closeRequested = true
 			if win.utility {
 				win32ShowWindow(h, swHide)
 			}
@@ -940,16 +942,16 @@ func windowProc(h hwnd, message uint32, wparam, lparam uintptr) uintptr {
 				win.active = active
 				if !active {
 					win.releaseButtons()
-					if win.cursorMode == pointer.Disabled {
+					if win.pointerMode == pointer.Disabled {
 						win.clipCursor(false)
 					}
-				} else if win.cursorMode == pointer.Disabled {
+				} else if win.pointerMode == pointer.Disabled {
 					win.clipCursor(true)
 				}
 				if active {
-					win.notify(focusEvent{})
+					win.notify(component.FocusEvent{})
 				} else {
-					win.notify(blurEvent{})
+					win.notify(component.BlurEvent{})
 				}
 				updateApp()
 			}
@@ -999,7 +1001,7 @@ func windowProc(h hwnd, message uint32, wparam, lparam uintptr) uintptr {
 		}
 	case wmQueryEndSession:
 		if appReceiver != nil {
-			if !ask(appReceiver, quitRequest{}) {
+			if !component.Ask(appReceiver, component.QuitRequest{}) {
 				win32ShutdownBlockReasonCreate(h, "The application has unsaved changes.")
 				return 0
 			}
@@ -1080,9 +1082,10 @@ func registerWindowClass() {
 // procedure adopts in WM_NCCREATE.
 var creating *nativeWindow
 
-// newNativeWindow creates a window with a content size. The position of a
+// NewNativeWindow creates a window with a content size. The position of a
 // utility window is relative to the content of its owner.
-func newNativeWindow(title string, width, height int, options WindowOptions, owner *nativeWindow) (*nativeWindow, error) {
+func (platform) NewNativeWindow(title string, width, height int, options component.WindowOptions, ownerValue component.NativeWindow) (component.NativeWindow, error) {
+	owner, _ := ownerValue.(*nativeWindow)
 	if err := initialize(); err != nil {
 		return nil, err
 	}
@@ -1099,7 +1102,7 @@ func newNativeWindow(title string, width, height int, options WindowOptions, own
 		x:              options.Position.X,
 		y:              options.Position.Y,
 		havePosition:   owner != nil,
-		cursorMode:     pointer.Normal,
+		pointerMode:    pointer.Normal,
 		reportedWidth:  -1,
 		reportedHeight: -1,
 	}
@@ -1127,21 +1130,21 @@ func newNativeWindow(title string, width, height int, options WindowOptions, own
 	}
 	win.layout()
 	if !options.Hidden {
-		win.setVisible(true)
+		win.SetVisible(true)
 	}
-	return win, nil
+	return componentWindow(win), nil
 }
 
-func (win *nativeWindow) close() {
+func (win *nativeWindow) Close() {
 	if !windowLive(win) {
 		return
 	}
 	win.destroyed = true
-	win.window = nil
+	win.receiver = nil
 	if captureView != nil && windowOf(captureView.outer) == win {
 		captureView = nil
 	}
-	if win.cursorMode == pointer.Disabled {
+	if win.pointerMode == pointer.Disabled {
 		win32ClipCursor(nil)
 	}
 	for i, live := range windowList {
@@ -1183,19 +1186,19 @@ func (win *nativeWindow) close() {
 
 // ---- Polling ----
 
-func (win *nativeWindow) poll() {
+func (win *nativeWindow) Poll() {
 	pumpOnce()
 	if windowLive(win) && win.shown {
 		win.stateChanged()
-		if win.window != nil && win32IsWindowVisible(win.hwnd) {
-			x, y := win.position()
+		if win.receiver != nil && win32IsWindowVisible(win.hwnd) {
+			x, y := win.Position()
 			if !win.havePosition || x != win.x || y != win.y {
 				moved := win.havePosition
 				win.x = x
 				win.y = y
 				win.havePosition = true
 				if moved {
-					win.window.dispatchNativeMove(x, y)
+					component.Send(win.receiver, component.WindowMoveEvent{Position: ui.Point{X: x, Y: y}})
 				}
 			}
 		}
@@ -1205,7 +1208,7 @@ func (win *nativeWindow) poll() {
 
 // ---- Geometry ----
 
-func (win *nativeWindow) size() (int, int) {
+func (win *nativeWindow) Size() (int, int) {
 	if win == nil {
 		return 0, 0
 	}
@@ -1213,7 +1216,7 @@ func (win *nativeWindow) size() (int, int) {
 	return int(math.Round(w)), int(math.Round(h))
 }
 
-func (win *nativeWindow) framebufferSize() (int, int) {
+func (win *nativeWindow) FramebufferSize() (int, int) {
 	var client rect
 	if win != nil && win.root != 0 {
 		win32GetClientRect(win.root, &client)
@@ -1221,7 +1224,7 @@ func (win *nativeWindow) framebufferSize() (int, int) {
 	return int(client.right), int(client.bottom)
 }
 
-func (win *nativeWindow) setSize(width int, height int) {
+func (win *nativeWindow) SetSize(width int, height int) {
 	if win == nil {
 		return
 	}
@@ -1250,11 +1253,11 @@ func (win *nativeWindow) setSize(width int, height int) {
 	win.resizeClient(width, height)
 }
 
-func (win *nativeWindow) setPosition(x int, y int) {
+func (win *nativeWindow) SetPosition(x int, y int) {
 	if win == nil {
 		return
 	}
-	beforeX, beforeY := win.position()
+	beforeX, beforeY := win.Position()
 	win.havePosition = true
 	win.moveFrame(x, y)
 	if !win.shown {
@@ -1262,21 +1265,21 @@ func (win *nativeWindow) setPosition(x int, y int) {
 		win.y = y
 		return
 	}
-	afterX, afterY := win.position()
+	afterX, afterY := win.Position()
 	win.x = afterX
 	win.y = afterY
-	if (afterX != beforeX || afterY != beforeY) && win.window != nil {
-		win.window.dispatchNativeMove(afterX, afterY)
+	if afterX != beforeX || afterY != beforeY {
+		component.Send(win.receiver, component.WindowMoveEvent{Position: ui.Point{X: afterX, Y: afterY}})
 	}
 }
 
 // ---- Visibility ----
 
-func (win *nativeWindow) visible() bool {
+func (win *nativeWindow) IsVisible() bool {
 	return win != nil && win.hwnd != 0 && win32IsWindowVisible(win.hwnd)
 }
 
-func (win *nativeWindow) setVisible(visible bool) {
+func (win *nativeWindow) SetVisible(visible bool) {
 	if win == nil || win.hwnd == 0 {
 		return
 	}
@@ -1305,7 +1308,7 @@ func (win *nativeWindow) setVisible(visible bool) {
 		}
 		if win.pendingFullscreen {
 			win.pendingFullscreen = false
-			win.setFullscreen(true)
+			win.SetFullscreen(true)
 		}
 		win32UpdateWindow(win.hwnd)
 		win.layout()
@@ -1316,7 +1319,7 @@ func (win *nativeWindow) setVisible(visible bool) {
 	win.stateChanged()
 }
 
-func (win *nativeWindow) bringToFront() {
+func (win *nativeWindow) BringToFront() {
 	if win == nil || !win32IsWindowVisible(win.hwnd) {
 		return
 	}
@@ -1324,13 +1327,13 @@ func (win *nativeWindow) bringToFront() {
 	win32SetForegroundWindow(win.hwnd)
 }
 
-func (win *nativeWindow) setTitle(title string) {
+func (win *nativeWindow) SetTitle(title string) {
 	if win != nil && win.hwnd != 0 {
 		win32SetWindowText(win.hwnd, title)
 	}
 }
 
-func (win *nativeWindow) setTheme(theme int) {
+func (win *nativeWindow) SetTheme(theme int) {
 	if win == nil {
 		return
 	}
@@ -1340,25 +1343,47 @@ func (win *nativeWindow) setTheme(theme int) {
 
 // ---- Native handles ----
 
-func (win *nativeWindow) nativeHandle() uintptr {
+func (win *nativeWindow) NativeHandle() uintptr {
 	if win != nil {
 		return uintptr(win.hwnd)
 	}
 	return 0
 }
 
-// moduleAddress returns the module of the program, which is the address where
+// NativeDisplay returns the module of the program, which is the address where
 // Windows loaded it, outside the memory of Go.
-func moduleAddress() unsafe.Pointer {
+func (win *nativeWindow) NativeDisplay() unsafe.Pointer {
 	module := win32GetModuleHandle("")
 	return *(*unsafe.Pointer)(unsafe.Pointer(&module))
 }
 
+// NativeSurface describes the window to a GPU backend as a Win32 window.
+func (win *nativeWindow) NativeSurface() gpu.NativeSurface {
+	handle := win.NativeHandle()
+	if handle == 0 {
+		return gpu.NativeSurface{}
+	}
+	return gpu.NativeSurface{
+		Kind:   gpu.NativeSurfaceWin32Window,
+		Handle: handle,
+	}
+}
+
+// ShouldClose reports whether the user asked to close the window.
+func (win *nativeWindow) ShouldClose() bool {
+	return win.closeRequested
+}
+
+// SetShouldClose sets or clears the request to close the window.
+func (win *nativeWindow) SetShouldClose(shouldClose bool) {
+	win.closeRequested = shouldClose
+}
+
 // ---- Pointer ----
 
-func (win *nativeWindow) cursorPosition() (float64, float64) {
+func (win *nativeWindow) CursorPosition() (float64, float64) {
 	switch {
-	case win != nil && win.cursorMode == pointer.Disabled:
+	case win != nil && win.pointerMode == pointer.Disabled:
 		return win.virtualX, win.virtualY
 	case win != nil && win.hwnd != 0:
 		return win.pointerPoint()
@@ -1367,7 +1392,7 @@ func (win *nativeWindow) cursorPosition() (float64, float64) {
 	}
 }
 
-func (win *nativeWindow) scrollTotal() (float64, float64) {
+func (win *nativeWindow) ScrollTotal() (float64, float64) {
 	if win != nil {
 		return win.scrollX, win.scrollY
 	}
@@ -1381,7 +1406,7 @@ func (w *nativeWindow) applyCursorMode(previous pointer.Mode) {
 	var cursor point
 	win32GetCursorPos(&cursor)
 	win32SetCursorPos(cursor.x, cursor.y)
-	if w.cursorMode == pointer.Disabled && win32IsWindowVisible(w.hwnd) {
+	if w.pointerMode == pointer.Disabled && win32IsWindowVisible(w.hwnd) {
 		w.clipCursor(w.active)
 		w.warpToCenter()
 	}
@@ -1389,15 +1414,15 @@ func (w *nativeWindow) applyCursorMode(previous pointer.Mode) {
 
 var uiThread uint32
 
-func (win *nativeWindow) setCursorMode(mode pointer.Mode) {
-	if win == nil || win.cursorMode == mode {
+func (win *nativeWindow) SetCursorMode(mode pointer.Mode) {
+	if win == nil || win.pointerMode == mode {
 		return
 	}
-	previous := win.cursorMode
+	previous := win.pointerMode
 	if mode == pointer.Disabled {
-		win.virtualX, win.virtualY = win.cursorPosition()
+		win.virtualX, win.virtualY = win.CursorPosition()
 	}
-	win.cursorMode = mode
+	win.pointerMode = mode
 	if win32GetCurrentThreadID() == uiThread {
 		win.applyCursorMode(previous)
 		return
@@ -1411,18 +1436,18 @@ func (win *nativeWindow) setCursorMode(mode pointer.Mode) {
 
 // ---- Extended window contract ----
 
-func (win *nativeWindow) setAcceptFiles(accept bool) {
+func (win *nativeWindow) SetAcceptFiles(accept bool) {
 	if win != nil && win.hwnd != 0 {
 		win.acceptFiles = accept
 		win32DragAcceptFiles(win.hwnd, accept)
 	}
 }
 
-func (win *nativeWindow) canBecomeKey() bool {
+func (win *nativeWindow) CanBecomeKey() bool {
 	return win != nil && win.hwnd != 0 && win32IsWindowEnabled(win.hwnd)
 }
 
-func (win *nativeWindow) setSizeLimits(minWidth int, minHeight int, maxWidth int, maxHeight int) {
+func (win *nativeWindow) SetSizeLimits(minWidth int, minHeight int, maxWidth int, maxHeight int) {
 	if win == nil {
 		return
 	}
@@ -1430,7 +1455,7 @@ func (win *nativeWindow) setSizeLimits(minWidth int, minHeight int, maxWidth int
 	win.minHeight = max(minHeight, 0)
 	win.maxWidth = max(maxWidth, 0)
 	win.maxHeight = max(maxHeight, 0)
-	width, height := win.size()
+	width, height := win.Size()
 	clampedWidth, clampedHeight := width, height
 	if win.minWidth > 0 && clampedWidth < win.minWidth {
 		clampedWidth = win.minWidth
@@ -1445,14 +1470,14 @@ func (win *nativeWindow) setSizeLimits(minWidth int, minHeight int, maxWidth int
 		clampedHeight = win.maxHeight
 	}
 	if clampedWidth != width || clampedHeight != height {
-		win.setSize(clampedWidth, clampedHeight)
+		win.SetSize(clampedWidth, clampedHeight)
 	}
 }
 
 // restyle applies the style of the window after a setting changes, keeping its
 // content size.
 func (w *nativeWindow) restyle() {
-	width, height := w.size()
+	width, height := w.Size()
 	visible := win32GetWindowLongPtr(w.hwnd, gwlStyle) & wsVisible
 	win32SetWindowLongPtr(w.hwnd, gwlStyle, uintptr(w.style())|visible)
 	win32SetWindowLongPtr(w.hwnd, gwlExStyle, uintptr(w.exStyle()))
@@ -1466,7 +1491,7 @@ func (w *nativeWindow) restyle() {
 	}
 }
 
-func (win *nativeWindow) setStyle(resizable bool, borderless bool) {
+func (win *nativeWindow) SetStyle(resizable bool, borderless bool) {
 	if win == nil {
 		return
 	}
@@ -1475,7 +1500,7 @@ func (win *nativeWindow) setStyle(resizable bool, borderless bool) {
 	win.restyle()
 }
 
-func (win *nativeWindow) setAlwaysOnTop(alwaysOnTop bool) {
+func (win *nativeWindow) SetAlwaysOnTop(alwaysOnTop bool) {
 	if win == nil {
 		return
 	}
@@ -1487,11 +1512,11 @@ func (win *nativeWindow) setAlwaysOnTop(alwaysOnTop bool) {
 	win32SetWindowPos(win.hwnd, after, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
 }
 
-func (win *nativeWindow) isMinimized() bool {
+func (win *nativeWindow) IsMinimized() bool {
 	return win != nil && win.shown && win32IsIconic(win.hwnd)
 }
 
-func (win *nativeWindow) minimize() bool {
+func (win *nativeWindow) Minimize() bool {
 	if win == nil {
 		return false
 	}
@@ -1507,7 +1532,7 @@ func (win *nativeWindow) minimize() bool {
 	return win32IsIconic(win.hwnd)
 }
 
-func (win *nativeWindow) isMaximized() bool {
+func (win *nativeWindow) IsMaximized() bool {
 	if win == nil || win.fullscreen {
 		return false
 	}
@@ -1520,7 +1545,7 @@ func (win *nativeWindow) isMaximized() bool {
 	return win32IsZoomed(win.hwnd)
 }
 
-func (win *nativeWindow) maximize() bool {
+func (win *nativeWindow) Maximize() bool {
 	if win == nil || win.fullscreen {
 		return false
 	}
@@ -1541,12 +1566,12 @@ func (win *nativeWindow) maximize() bool {
 	return true
 }
 
-func (win *nativeWindow) restore() bool {
+func (win *nativeWindow) Restore() bool {
 	if win == nil {
 		return false
 	}
 	if win.fullscreen {
-		win.setFullscreen(false)
+		win.SetFullscreen(false)
 	}
 	placement := windowPlacement{}
 	placement.length = uint32(unsafe.Sizeof(placement))
@@ -1565,11 +1590,11 @@ func (win *nativeWindow) restore() bool {
 	return !win32IsIconic(win.hwnd)
 }
 
-func (win *nativeWindow) isFullscreen() bool {
+func (win *nativeWindow) IsFullscreen() bool {
 	return win != nil && win.fullscreen
 }
 
-func (win *nativeWindow) setFullscreen(fullscreen bool) bool {
+func (win *nativeWindow) SetFullscreen(fullscreen bool) bool {
 	if win == nil || win.hwnd == 0 {
 		return false
 	}
@@ -1622,21 +1647,13 @@ func (win *nativeWindow) setFullscreen(fullscreen bool) bool {
 	}
 	win.layout()
 	win.reportSize()
-	win.notify(fullscreenEvent{fullscreen: fullscreen})
+	win.notify(component.FullscreenEvent{Fullscreen: fullscreen})
 	return true
 }
 
 // ---- Screens ----
 
-// screenInfo describes the screen of a window in logical units.
-type screenInfo struct {
-	x, y, width, height                 float64
-	workX, workY, workWidth, workHeight float64
-	scale, dpi, refresh                 float64
-	name                                string
-}
-
-func (win *nativeWindow) screen() screenInfo {
+func (win *nativeWindow) Screen() component.ScreenInfo {
 	var monitor uintptr
 	if win != nil && win.hwnd != 0 {
 		monitor = win32MonitorFromWindow(win.hwnd, monitorDefaultToNearest)
@@ -1658,48 +1675,36 @@ func (win *nativeWindow) screen() screenInfo {
 		refresh = float64(mode.dmDisplayFrequency)
 	}
 	bounds, work := info.rcMonitor, info.rcWork
-	screen := screenInfo{
-		x:          float64(bounds.left) / scale,
-		y:          float64(bounds.top) / scale,
-		width:      float64(bounds.right-bounds.left) / scale,
-		height:     float64(bounds.bottom-bounds.top) / scale,
-		workX:      float64(work.left) / scale,
-		workY:      float64(work.top) / scale,
-		workWidth:  float64(work.right-work.left) / scale,
-		workHeight: float64(work.bottom-work.top) / scale,
-		scale:      scale,
-		dpi:        float64(dpiX),
-		refresh:    refresh,
-		name:       goString(info.szDevice[:]),
+	screen := component.ScreenInfo{
+		X:          float64(bounds.left) / scale,
+		Y:          float64(bounds.top) / scale,
+		Width:      float64(bounds.right-bounds.left) / scale,
+		Height:     float64(bounds.bottom-bounds.top) / scale,
+		WorkX:      float64(work.left) / scale,
+		WorkY:      float64(work.top) / scale,
+		WorkWidth:  float64(work.right-work.left) / scale,
+		WorkHeight: float64(work.bottom-work.top) / scale,
+		Scale:      scale,
+		Dpi:        float64(dpiX),
+		Refresh:    refresh,
+		Name:       goString(info.szDevice[:]),
 	}
 	if scale <= 0 {
-		screen.scale = 1
+		screen.Scale = 1
 	}
 	device := displayDevice{}
 	device.cb = uint32(unsafe.Sizeof(device))
 	if win32EnumDisplayDevices(&info.szDevice[0], 0, &device, 0) && device.DeviceString[0] != 0 {
-		screen.name = goString(device.DeviceString[:])
+		screen.Name = goString(device.DeviceString[:])
 	}
 	return screen
 }
 
-// systemPreferenceValues are the preferences of the system that the Go layer
-// reports.
-type systemPreferenceValues struct {
-	theme              int
-	textScale          float64
-	highContrast       bool
-	reduceMotion       bool
-	reduceTransparency bool
-	accent             themeColor
-	rightToLeft        bool
-	locale             string
-}
-
 // systemPreferences returns the preferences of the system, with the theme of a
 // window, or of the system for nil.
-func systemPreferenceValuesOf(win *nativeWindow) systemPreferenceValues {
-	values := systemPreferenceValues{theme: win.themeOf()}
+func (platform) SystemPreferenceValuesOf(winValue component.NativeWindow) component.SystemPreferenceValues {
+	win, _ := winValue.(*nativeWindow)
+	values := component.SystemPreferenceValues{Theme: win.themeOf()}
 	textScale := uint32(100)
 	size := uint32(4)
 	if win32RegGetValue(hkeyCurrentUser, `Software\Microsoft\Accessibility`, "TextScaleFactor", rrfRtRegDword, nil,
@@ -1718,29 +1723,30 @@ func systemPreferenceValuesOf(win *nativeWindow) systemPreferenceValues {
 	contrast.cbSize = uint32(unsafe.Sizeof(contrast))
 	high := win32SystemParametersInfo(spiGetHighContrast, contrast.cbSize, unsafe.Pointer(&contrast), 0) &&
 		contrast.dwFlags&hcfHighContrastOn != 0
-	values.textScale = 1
+	values.TextScale = 1
 	if textScale > 0 {
-		values.textScale = float64(textScale) / 100
+		values.TextScale = float64(textScale) / 100
 	}
-	values.highContrast = high
-	values.reduceMotion = animations == 0
-	values.reduceTransparency = transparency == 0
-	values.accent = accentColor()
+	values.HighContrast = high
+	values.ReduceMotion = animations == 0
+	values.ReduceTransparency = transparency == 0
+	values.Accent = component.ThemeColor(accentColor())
 	var name [localeNameMaxLength]uint16
 	locale := "en-US"
 	if win32GetUserDefaultLocaleName(&name[0], localeNameMaxLength) != 0 && name[0] != 0 {
 		locale = goString(name[:])
 	}
 	var layout uint32
-	values.rightToLeft = win32GetLocaleInfoEx(locale, localeIReadingLayout|localeReturnNumber,
+	values.RightToLeft = win32GetLocaleInfoEx(locale, localeIReadingLayout|localeReturnNumber,
 		(*uint16)(unsafe.Pointer(&layout)), 2) != 0 && layout == 1
-	values.locale = locale
+	values.Locale = locale
 	return values
 }
 
 // ---- Focus tracking ----
 
-func trackFocus(win *nativeWindow) {
+// TrackFocus reports a change of the focused view since the last check.
+func (win *nativeWindow) TrackFocus() {
 	if !windowLive(win) || win.destroyed {
 		return
 	}
@@ -1758,21 +1764,23 @@ func trackFocus(win *nativeWindow) {
 	previous := win.focus
 	win.focus = view
 	if previous.live() {
-		send(previous.receiver, blurEvent{})
+		component.Send(previous.receiver, component.BlurEvent{})
 	}
 	if view != nil {
-		send(view.receiver, focusEvent{})
+		component.Send(view.receiver, component.FocusEvent{})
 	}
 }
 
 // afterPoll runs after each event-loop pass.
 func afterPoll() {
 	for _, win := range append([]*nativeWindow(nil), windowList...) {
-		trackFocus(win)
+		win.TrackFocus()
 	}
 }
 
-func (win *nativeWindow) forgetFocus(receiver eventReceiver) {
+// ForgetFocus makes the window forget its focused view when receiver gets
+// its events, so that a later change of focus reports nothing to it.
+func (win *nativeWindow) ForgetFocus(receiver component.EventReceiver) {
 	if !windowLive(win) {
 		return
 	}
@@ -1784,7 +1792,7 @@ func (win *nativeWindow) forgetFocus(receiver eventReceiver) {
 
 // ---- Canvas capture and scale ----
 
-func (view *nativeView) captureCanvasPointer(capture bool) bool {
+func (view *nativeView) CaptureCanvasPointer(capture bool) bool {
 	if capture {
 		if !view.live() || windowOf(view.outer) == nil {
 			return false
@@ -1800,7 +1808,7 @@ func (view *nativeView) captureCanvasPointer(capture bool) bool {
 	return true
 }
 
-func (view *nativeView) hasCapture() bool {
+func (view *nativeView) HasCapture() bool {
 	return view != nil && captureView == view
 }
 
@@ -1809,4 +1817,28 @@ func releaseCapture(view *nativeView) {
 	if captureView == view {
 		captureView = nil
 	}
+}
+
+// CursorMode returns how the cursor behaves over the window.
+func (w *nativeWindow) CursorMode() pointer.Mode {
+	return w.pointerMode
+}
+
+// ReportsReopen returns false. Windows starts a new process when the user
+// opens a running application again, so the running application gets no
+// reopen request.
+func (platform) ReportsReopen() bool {
+	return false
+}
+
+// ReportsQuitRequests returns true. Windows asks the application to quit when
+// the user signs out or shuts down.
+func (platform) ReportsQuitRequests() bool {
+	return true
+}
+
+// SetReceiver sets the receiver of the events of the window. A nil receiver
+// stops the events.
+func (win *nativeWindow) SetReceiver(receiver component.EventReceiver) {
+	win.receiver = receiver
 }

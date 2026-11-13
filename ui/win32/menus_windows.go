@@ -4,6 +4,9 @@ import (
 	"math"
 	"slices"
 	"unsafe"
+
+	"github.com/bluescreen10/gamekit/ui"
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // A menu is a model of items, separators, and submenus. The backend builds a
@@ -37,7 +40,7 @@ type actionState struct {
 }
 
 type nativeMenu struct {
-	receiver eventReceiver
+	receiver component.EventReceiver
 	root     *nativeMenu
 	title    string
 	entries  []menuEntry
@@ -155,7 +158,7 @@ func menuInvoke(menu *nativeMenu, id string) {
 	if state.checkable {
 		state.checked = !state.checked
 	}
-	send(root.receiver, actionEvent{id: id})
+	component.Send(root.receiver, component.ActionEvent{ID: id})
 }
 
 // menuNative builds a pop-up menu of a menu. Command n performs commands[n-1].
@@ -195,17 +198,19 @@ func (m *nativeMenu) changed() {
 	}
 }
 
-func newNativeMenu(receiver eventReceiver, title string) *nativeMenu {
-	return &nativeMenu{receiver: receiver, title: title, actions: map[string]*actionState{}}
+func (platform) NewNativeMenu(receiver component.EventReceiver, title string) component.NativeMenu {
+	return componentMenu(&nativeMenu{receiver: receiver, title: title, actions: map[string]*actionState{}})
 }
 
-func (menu *nativeMenu) setReceiver(receiver eventReceiver) {
+// Release detaches the menu from its receiver. A Windows menu is built each
+// time it opens, so it holds no system object.
+func (menu *nativeMenu) Release() {
 	if root := menu.rootMenu(); root != nil {
-		root.receiver = receiver
+		root.receiver = nil
 	}
 }
 
-func (menu *nativeMenu) clear() {
+func (menu *nativeMenu) Clear() {
 	if menu == nil {
 		return
 	}
@@ -217,7 +222,11 @@ func (menu *nativeMenu) clear() {
 	menu.changed()
 }
 
-func (menu *nativeMenu) addItem(actionID string, title string, enabled bool, checked bool, key string, modifiers int, icon *iconImage, tooltip string) {
+// AddItem adds an item for an action. Windows menus here show no icons, so
+// source is not used.
+func (menu *nativeMenu) AddItem(actionID string, title string, enabled bool, checked bool,
+	shortcut ui.Shortcut, source ui.IconSource, tooltip string) {
+	key, modifiers := keyEquivalent(shortcut)
 	if menu == nil {
 		return
 	}
@@ -232,26 +241,26 @@ func (menu *nativeMenu) addItem(actionID string, title string, enabled bool, che
 	menu.changed()
 }
 
-func (menu *nativeMenu) addSeparator() {
+func (menu *nativeMenu) AddSeparator() {
 	if menu != nil {
 		menu.entries = append(menu.entries, menuEntry{typ: menuSeparator})
 		menu.changed()
 	}
 }
 
-// addSubmenu adds a submenu, which the parent menu owns.
-func (menu *nativeMenu) addSubmenu(title string) *nativeMenu {
+// AddSubmenu adds a submenu, which the parent menu owns.
+func (menu *nativeMenu) AddSubmenu(title string) component.NativeMenu {
 	if menu == nil {
 		return nil
 	}
 	submenu := &nativeMenu{root: menu.rootMenu(), title: title}
 	menu.entries = append(menu.entries, menuEntry{typ: menuSubmenu, title: title, submenu: submenu})
 	menu.changed()
-	return submenu
+	return componentMenu(submenu)
 }
 
-// setActionState sets the state of an action; -1 keeps a value.
-func (menu *nativeMenu) setActionState(actionID string, enabled int, checked int) {
+// SetActionState sets the state of an action; -1 keeps a value.
+func (menu *nativeMenu) SetActionState(actionID string, enabled int, checked int) {
 	root := menu.rootMenu()
 	if root == nil {
 		return
@@ -272,7 +281,8 @@ func (menu *nativeMenu) setActionState(actionID string, enabled int, checked int
 	root.changed()
 }
 
-func (menu *nativeMenu) popup(view *nativeView, x float64, y float64) {
+func (menu *nativeMenu) Popup(viewValue component.NativeView, x float64, y float64) {
+	view, _ := viewValue.(*nativeView)
 	if !view.live() || view.outer == 0 {
 		return
 	}
@@ -286,18 +296,24 @@ func (menu *nativeMenu) popup(view *nativeView, x float64, y float64) {
 
 const menuBarFirst = 0x1000
 
+// barItem is a menu of a menu bar and its title.
+type barItem struct {
+	title string
+	menu  *nativeMenu
+}
+
 type nativeMenuBar struct {
-	receiver  eventReceiver
+	receiver  component.EventReceiver
 	win       *nativeWindow
 	bar       hmenu
 	installed bool
-	menus     []barMenu
+	menus     []barItem
 	// commands holds the action of command n at n - menuBarFirst.
 	commands []menuCommandEntry
 	bitmaps  []hbitmap
 }
 
-func (b *nativeMenuBar) destroy() {
+func (b *nativeMenuBar) Destroy() {
 	menuBars = slices.DeleteFunc(menuBars, func(other *nativeMenuBar) bool { return other == b })
 	if b.installed && b.win != nil && !b.win.destroyed && b.win.menubar == b.bar {
 		setMenuBar(b.win, 0)
@@ -318,12 +334,12 @@ var menuBars []*nativeMenuBar
 // setMenuBar shows a menu on a window, or none, and keeps the size of the
 // content of the window.
 func setMenuBar(win *nativeWindow, menu hmenu) {
-	width, height := win.size()
+	width, height := win.Size()
 	win.menubar = menu
 	if !win.fullscreen {
 		win32SetMenu(win.hwnd, menu)
 		if !win32IsZoomed(win.hwnd) && width > 0 && height > 0 {
-			win.setSize(width, height)
+			win.SetSize(width, height)
 		}
 	}
 	win32DrawMenuBar(win.hwnd)
@@ -357,33 +373,30 @@ func (b *nativeMenuBar) rebuild() {
 	}
 }
 
-// barMenu is a menu of a menu bar, with its title.
-type barMenu struct {
-	title string
-	menu  *nativeMenu
-}
-
-// newMenuBar creates the menu bar of a window, or returns nil when a menu is
+// NewMenuBar creates the menu bar of a window, or returns nil when a menu is
 // in another menu bar.
-func (win *nativeWindow) newMenuBar(menus []barMenu) *nativeMenuBar {
+func (win *nativeWindow) NewMenuBar(menus []component.BarMenu) component.NativeMenuBar {
 	if win == nil {
 		return nil
 	}
-	for _, item := range menus {
-		if item.menu == nil || item.menu.inBar != nil {
+	items := make([]barItem, len(menus))
+	for i, named := range menus {
+		menu, _ := named.Menu.(*nativeMenu)
+		if menu == nil || menu.inBar != nil {
 			return nil
 		}
+		items[i] = barItem{title: named.Title, menu: menu}
 	}
-	bar := &nativeMenuBar{win: win, menus: menus}
-	for _, item := range menus {
+	bar := &nativeMenuBar{win: win, menus: items}
+	for _, item := range items {
 		item.menu.inBar = bar
 	}
 	bar.rebuild()
 	menuBars = append(menuBars, bar)
-	return bar
+	return componentMenuBar(bar)
 }
 
-func (bar *nativeMenuBar) install() {
+func (bar *nativeMenuBar) Install() {
 	if bar == nil || bar.win == nil {
 		return
 	}

@@ -8,6 +8,7 @@ package win32
 
 import (
 	"fmt"
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 	"math"
 	"runtime"
 	"sync"
@@ -38,11 +39,6 @@ func deactivate(cookie uintptr) {
 
 // ---- Theme ----
 
-// themeColor is a straight (not premultiplied) RGBA color.
-type themeColor struct {
-	r, g, b, a float32
-}
-
 // rgbColor returns an opaque color from 0xRRGGBB.
 func rgbColor(value uint32) themeColor {
 	return rgbAlpha(value, 1)
@@ -50,34 +46,40 @@ func rgbColor(value uint32) themeColor {
 
 func rgbAlpha(value uint32, alpha float32) themeColor {
 	return themeColor{
-		r: float32((value>>16)&0xff) / 255,
-		g: float32((value>>8)&0xff) / 255,
-		b: float32(value&0xff) / 255,
-		a: alpha,
+		R: float32((value>>16)&0xff) / 255,
+		G: float32((value>>8)&0xff) / 255,
+		B: float32(value&0xff) / 255,
+		A: alpha,
 	}
 }
 
 // mix returns above drawn over below.
 func mix(below, above themeColor) themeColor {
-	a := above.a
+	a := above.A
 	return themeColor{
-		r: below.r*(1-a) + above.r*a,
-		g: below.g*(1-a) + above.g*a,
-		b: below.b*(1-a) + above.b*a,
-		a: 1,
+		R: below.R*(1-a) + above.R*a,
+		G: below.G*(1-a) + above.G*a,
+		B: below.B*(1-a) + above.B*a,
+		A: 1,
 	}
 }
 
 // colorRef returns a color as a COLORREF.
+// themeColor is a color of the palette of the backend, with components from 0
+// to 1.
+type themeColor struct {
+	R, G, B, A float32
+}
+
 func (c themeColor) colorRef() uint32 {
-	r := uint32(math.Round(float64(c.r) * 255))
-	g := uint32(math.Round(float64(c.g) * 255))
-	b := uint32(math.Round(float64(c.b) * 255))
+	r := uint32(math.Round(float64(c.R) * 255))
+	g := uint32(math.Round(float64(c.G) * 255))
+	b := uint32(math.Round(float64(c.B) * 255))
 	return r | g<<8 | b<<16
 }
 
 func (c themeColor) d2d() d2d1ColorF {
-	return d2d1ColorF{r: c.r, g: c.g, b: c.b, a: c.a}
+	return d2d1ColorF{r: c.R, g: c.G, b: c.B, a: c.A}
 }
 
 // systemDark reports whether apps use the dark theme in the system settings.
@@ -362,7 +364,7 @@ func systemMessageFont() fontSpec {
 	metrics.cbSize = uint32(unsafe.Sizeof(metrics))
 	if win32SystemParametersInfoForDpi(spiGetNonClientMetrics, metrics.cbSize, unsafe.Pointer(&metrics), 0, 96) {
 		font.family = goString(metrics.lfMessageFont.lfFaceName[:])
-		font.size = float32(abs(int(metrics.lfMessageFont.lfHeight)))
+		font.size = float32(magnitude(int(metrics.lfMessageFont.lfHeight)))
 	}
 	if font.family == "" {
 		font.family = "Segoe UI"
@@ -1207,7 +1209,7 @@ func (baseExtension) free() {
 
 // nativeView is a view: a native control or a window that the backend draws.
 type nativeView struct {
-	receiver eventReceiver
+	receiver component.EventReceiver
 	id       uintptr
 	// outer is the window that the parent layout positions.
 	outer hwnd
@@ -1306,14 +1308,14 @@ func (v *nativeView) live() bool {
 	return v != nil && views[v.id] == v
 }
 
-// destroy frees the view and its windows. The views inside it stay; see below.
-func (v *nativeView) destroy() {
+// Destroy frees the view and its windows. The views inside it stay; see below.
+func (v *nativeView) Destroy() {
 	if !v.live() {
 		return
 	}
 	releaseCapture(v)
 	if section := sectionOf(v); section != nil && section.headerView != nil {
-		section.headerView.destroy()
+		section.headerView.Destroy()
 		section.headerView = nil
 	}
 	delete(views, v.id)
@@ -1583,7 +1585,7 @@ func ctlColor(control hwnd, dc hdc, message uint32) uintptr {
 // nothing while the view applies a change of the Go layer.
 func (v *nativeView) report(event any) {
 	if v != nil && v.suppress == 0 {
-		send(v.receiver, event)
+		component.Send(v.receiver, event)
 	}
 }
 
@@ -1730,11 +1732,11 @@ type batchMove struct {
 
 var batchMoves []batchMove
 
-func beginBatch() {
+func (platform) BeginBatch() {
 	batchDepth++
 }
 
-func endBatch() {
+func (platform) EndBatch() {
 	if batchDepth == 0 {
 		return
 	}
@@ -2538,4 +2540,12 @@ func signedHiword(value uintptr) int {
 // another; 0 is the screen.
 func mapWindowRect(from, to hwnd, r *rect) {
 	win32MapWindowPoints(from, to, (*point)(unsafe.Pointer(r)), 2)
+}
+
+// magnitude returns the absolute value of an integer.
+func magnitude(value int) int {
+	if value < 0 {
+		return -value
+	}
+	return value
 }

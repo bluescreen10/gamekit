@@ -29,7 +29,9 @@ func checkGTKPrinting() error {
 	picture := image.NewNRGBA(image.Rect(0, 0, 2, 2))
 	copy(picture.Pix, []byte{255, 0, 0, 128, 0, 255, 0, 255, 0, 0, 255, 64, 255, 255, 255, 255})
 	pages, err := gtk.ExportPrint(ui.PrintOptions{
-		PageCount: func() int { return 2 },
+		PageCount: func() int {
+			return 2
+		},
 		RenderPage: func(page int, canvas ui.PrintCanvas) error {
 			rendered = append(rendered, page)
 			if canvas.Size().Width <= 0 || canvas.Size().Height <= 0 {
@@ -56,8 +58,12 @@ func checkGTKPrinting() error {
 	}
 	renderError := errors.New("render page failed")
 	_, err = gtk.ExportPrint(ui.PrintOptions{
-		PageCount:  func() int { return 1 },
-		RenderPage: func(int, ui.PrintCanvas) error { return renderError },
+		PageCount: func() int {
+			return 1
+		},
+		RenderPage: func(int, ui.PrintCanvas) error {
+			return renderError
+		},
 	}, filepath.Join(directory, "cancelled.pdf"))
 	if !errors.Is(err, renderError) {
 		return fmt.Errorf("print error = %v, want renderer error", err)

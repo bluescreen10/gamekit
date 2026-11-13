@@ -1,12 +1,14 @@
 package win32
 
 import (
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 	"math"
 	"slices"
 	"unsafe"
 )
 
-func (parent *nativeView) addChild(view *nativeView) {
+func (parent *nativeView) AddChild(viewValue component.NativeView) {
+	view, _ := viewValue.(*nativeView)
 	if !parent.live() || !view.live() {
 		return
 	}
@@ -18,11 +20,11 @@ func (parent *nativeView) addChild(view *nativeView) {
 	}
 }
 
-func (win *nativeWindow) newClipView() *nativeView {
+func (win *nativeWindow) NewClipView() component.NativeView {
 	host := newLayout(parking())
 	view := newView(host, 0, kindClip, win)
 	view.body = host
-	return view
+	return componentView(view)
 }
 
 // ---- Group box ----
@@ -139,7 +141,7 @@ func groupOf(view *nativeView) *groupBoxExtension {
 	return box
 }
 
-func (win *nativeWindow) newGroupBox(title string, subtitle string) *nativeView {
+func (win *nativeWindow) NewGroupBox(title string, subtitle string) component.NativeView {
 	host := newLayout(parking())
 	view := newView(host, 0, kindGroupBox, win)
 	box := &groupBoxExtension{subtitleText: subtitle}
@@ -155,10 +157,10 @@ func (win *nativeWindow) newGroupBox(title string, subtitle string) *nativeView 
 	box.subtitle = makeNative(wcStatic, subtitle, ssLeft|ssNoPrefix, 0, view.body)
 	applyThemeTo(box.frame, view.theme(), "")
 	box.themeChanged(view)
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) setGroupBoxTitle(title string, subtitle string) {
+func (view *nativeView) SetGroupBoxTitle(title string, subtitle string) {
 	box := groupOf(view)
 	if box == nil {
 		return
@@ -170,7 +172,7 @@ func (view *nativeView) setGroupBoxTitle(title string, subtitle string) {
 	box.layout(view)
 }
 
-func (view *nativeView) groupBoxChrome() (int, int) {
+func (view *nativeView) GroupBoxChrome() (int, int) {
 	box := groupOf(view)
 	if box == nil {
 		return 0, 0
@@ -178,21 +180,21 @@ func (view *nativeView) groupBoxChrome() (int, int) {
 	return 2 * groupInset, box.titleHeight(view) + 4 + groupInset
 }
 
-func (view *nativeView) groupBoxSubtitleHeight(width int) int {
+func (view *nativeView) GroupBoxSubtitleHeight(width int) int {
 	if box := groupOf(view); box != nil {
 		return box.subtitleHeight(view, width)
 	}
 	return 0
 }
 
-func (view *nativeView) groupBoxBody() (width, height, top int) {
+func (view *nativeView) GroupBoxBody() (width, height, top int) {
 	if groupOf(view) == nil {
 		return 0, 0, 0
 	}
-	chromeWidth, chromeHeight := view.groupBoxChrome()
+	chromeWidth, chromeHeight := view.GroupBoxChrome()
 	width = max(0, view.width-chromeWidth)
 	height = max(0, view.height-chromeHeight)
-	return width, height, view.groupBoxSubtitleHeight(width)
+	return width, height, view.GroupBoxSubtitleHeight(width)
 }
 
 // ---- Split view ----
@@ -219,11 +221,11 @@ func (s *splitExtension) free() {
 	for _, record := range s.records {
 		if record != nil {
 			record.outer = 0
-			record.destroy()
+			record.Destroy()
 		}
 	}
 	for _, divider := range s.dividers {
-		divider.destroy()
+		divider.Destroy()
 	}
 }
 
@@ -376,7 +378,7 @@ func (d *dividerExtension) message(view *nativeView, h hwnd, message uint32, wpa
 		if d.dragging {
 			data.clamp(d.split, d.index, d.along(view, data, lparam)-d.offset)
 			data.arrange(d.split)
-			send(d.split.receiver, layoutChangeEvent{})
+			component.Send(d.split.receiver, component.LayoutChangeEvent{})
 		}
 	case wmLButtonUp, wmCaptureChanged:
 		if d.dragging {
@@ -390,7 +392,7 @@ func (d *dividerExtension) message(view *nativeView, h hwnd, message uint32, wpa
 	return false
 }
 
-func (win *nativeWindow) newSplitView(vertical bool, panes int) *nativeView {
+func (win *nativeWindow) NewSplitView(vertical bool, panes int) component.NativeView {
 	host := newLayout(parking())
 	view := newView(host, 0, kindSplit, win)
 	split := &splitExtension{vertical: vertical, count: max(panes, 1)}
@@ -408,10 +410,10 @@ func (win *nativeWindow) newSplitView(vertical bool, panes int) *nativeView {
 		reparent(record.outer, host)
 		split.dividers = append(split.dividers, record)
 	}
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) paneView(index int) *nativeView {
+func (view *nativeView) PaneView(index int) component.NativeView {
 	split := splitOf(view)
 	if split == nil || index < 0 || index >= split.count {
 		return nil
@@ -422,10 +424,10 @@ func (view *nativeView) paneView(index int) *nativeView {
 		record.body = split.panes[index]
 		split.records[index] = record
 	}
-	return split.records[index]
+	return componentView(split.records[index])
 }
 
-func (view *nativeView) configurePane(index int, minimum float64, collapsible bool) {
+func (view *nativeView) ConfigurePane(index int, minimum float64, collapsible bool) {
 	split := splitOf(view)
 	if split == nil || index < 0 || index >= split.count {
 		return
@@ -434,7 +436,7 @@ func (view *nativeView) configurePane(index int, minimum float64, collapsible bo
 	split.collapsible[index] = collapsible
 }
 
-func (view *nativeView) paneFrame(index int) (x, y, width, height int) {
+func (view *nativeView) PaneFrame(index int) (x, y, width, height int) {
 	split := splitOf(view)
 	if split == nil || index < 0 || index >= split.count {
 		return 0, 0, 0, 0
@@ -448,7 +450,7 @@ func (view *nativeView) paneFrame(index int) (x, y, width, height int) {
 	return 0, int(start), cross, int(length)
 }
 
-func (view *nativeView) dividerPosition(index int) float64 {
+func (view *nativeView) DividerPosition(index int) float64 {
 	split := splitOf(view)
 	if split == nil || index < 0 || index >= split.count-1 {
 		return 0
@@ -457,7 +459,7 @@ func (view *nativeView) dividerPosition(index int) float64 {
 	return split.positions[index]
 }
 
-func (view *nativeView) setDividerPosition(index int, position float64) {
+func (view *nativeView) SetDividerPosition(index int, position float64) {
 	split := splitOf(view)
 	if split == nil || index < 0 || index >= split.count-1 {
 		return
@@ -474,7 +476,7 @@ func (view *nativeView) setDividerPosition(index int, position float64) {
 // look of the active window while it shows.
 
 type nativePopover struct {
-	receiver  eventReceiver
+	receiver  component.EventReceiver
 	popup     hwnd
 	owner     hwnd
 	record    *nativeView
@@ -500,16 +502,16 @@ func (p *nativePopover) close(report bool) {
 		win32SetForegroundWindow(p.owner)
 	}
 	if report {
-		send(p.receiver, closeEvent{})
+		component.Send(p.receiver, component.CloseEvent{})
 	}
 }
 
-func (p *nativePopover) destroy() {
+func (p *nativePopover) Destroy() {
 	p.receiver = nil
 	popovers = slices.DeleteFunc(popovers, func(other *nativePopover) bool { return other == p })
 	if p.record != nil {
 		p.record.outer = 0
-		p.record.destroy()
+		p.record.Destroy()
 	}
 	if p.popup != 0 && win32IsWindow(p.popup) {
 		delete(popoversByHWND, p.popup)
@@ -565,7 +567,7 @@ func popoverOwns(owner hwnd) bool {
 	return false
 }
 
-func newPopover(receiver eventReceiver, transient bool) *nativePopover {
+func (platform) NewPopover(receiver component.EventReceiver, transient bool) component.NativePopover {
 	if !popoverClassLoaded {
 		popoverClassLoaded = true
 		class := wndClassEx{
@@ -589,17 +591,18 @@ func newPopover(receiver eventReceiver, transient bool) *nativePopover {
 	popover.record.outer = body
 	popover.record.body = body
 	popovers = append(popovers, popover)
-	return popover
+	return componentPopover(popover)
 }
 
-func (popover *nativePopover) body() *nativeView {
+func (popover *nativePopover) Body() component.NativeView {
 	if popover != nil {
-		return popover.record
+		return componentView(popover.record)
 	}
 	return nil
 }
 
-func (popover *nativePopover) show(anchor *nativeView, edge int, width int, height int) bool {
+func (popover *nativePopover) Show(anchorValue component.NativeView, edge int, width int, height int) bool {
+	anchor, _ := anchorValue.(*nativeView)
 	var win *nativeWindow
 	if anchor.live() {
 		win = windowOf(anchor.outer)
@@ -648,7 +651,12 @@ func (popover *nativePopover) show(anchor *nativeView, edge int, width int, heig
 	return true
 }
 
-func (popover *nativePopover) hide() {
+// IsShown reports whether the popover shows.
+func (popover *nativePopover) IsShown() bool {
+	return popover.shown
+}
+
+func (popover *nativePopover) Hide() {
 	if popover != nil {
 		popover.close(true)
 	}
@@ -700,7 +708,7 @@ func (a *accessoryBarExtension) layout(view *nativeView) {
 }
 
 type nativeAccessory struct {
-	receiver eventReceiver
+	receiver component.EventReceiver
 	win      *nativeWindow
 	bar      *nativeView
 	view     *nativeView
@@ -722,9 +730,10 @@ func accessoryBarUpdate(win *nativeWindow, bar *nativeView) {
 	data.layout(bar)
 }
 
-// addTitleAccessory adds a view to the accessory bar of a window and
+// AddTitleAccessory adds a view to the accessory bar of a window and
 // returns the controller that removes it.
-func (win *nativeWindow) addTitleAccessory(view *nativeView, alignment int, width int, height int) *nativeAccessory {
+func (win *nativeWindow) AddTitleAccessory(viewValue component.NativeView, alignment int, width int, height int) component.NativeAccessory {
+	view, _ := viewValue.(*nativeView)
 	if win == nil || !view.live() || win.borderless {
 		return nil
 	}
@@ -743,18 +752,10 @@ func (win *nativeWindow) addTitleAccessory(view *nativeView, alignment int, widt
 	reparent(view.outer, bar.outer)
 	win32ShowWindow(view.outer, swShowNA)
 	accessoryBarUpdate(win, bar)
-	return &nativeAccessory{win: win, bar: bar, view: view}
+	return componentAccessory(&nativeAccessory{win: win, bar: bar, view: view})
 }
 
-// layout places the accessories of the bar again, after the Go layer has
-// given one its size.
-func (accessory *nativeAccessory) layout() {
-	if accessory != nil && accessory.bar != nil && accessory.bar.ext != nil {
-		accessory.bar.ext.layout(accessory.bar)
-	}
-}
-
-func (accessory *nativeAccessory) remove() {
+func (accessory *nativeAccessory) Remove() {
 	if accessory == nil {
 		return
 	}

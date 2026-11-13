@@ -8,6 +8,7 @@ import (
 	"unsafe"
 
 	"github.com/bluescreen10/gamekit/ui"
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // imageList makes an image list of icons at a size in logical units, or
@@ -70,15 +71,6 @@ func listColors(list hwnd, pal *palette) {
 
 // ---- Tables and lists ----
 
-// tableRow is a row of a table or an item of a list: the text of each column,
-// or the text, detail, and icon of an item.
-type tableRow struct {
-	id     string
-	cells  []string
-	detail string
-	icon   *iconImage
-}
-
 type tableExtension struct {
 	baseExtension
 	isList    bool
@@ -135,7 +127,7 @@ func (t *tableExtension) notify(view *nativeView, header *nmhdr, result *uintptr
 		return false
 	case lvnItemChanged:
 		if selectionChanged((*nmListView)(unsafe.Pointer(header))) {
-			view.report(changeEvent{})
+			view.report(component.ChangeEvent{})
 		}
 		*result = 0
 		return true
@@ -146,7 +138,7 @@ func (t *tableExtension) notify(view *nativeView, header *nmhdr, result *uintptr
 			index = int(int32(win32SendMessage(view.outer, lvmGetNextItem, ^uintptr(0), lvniFocused)))
 		}
 		if index >= 0 && index < len(t.ids) {
-			send(view.receiver, activateEvent{id: t.ids[index]})
+			component.Send(view.receiver, component.ActivateEvent{ID: t.ids[index]})
 		}
 		*result = 0
 		return true
@@ -162,7 +154,7 @@ func (t *tableExtension) notify(view *nativeView, header *nmhdr, result *uintptr
 			t.ascending = true
 		}
 		t.showSort(view)
-		view.report(sortEvent{column: t.sortColumn, ascending: t.ascending})
+		view.report(component.SortEvent{Column: t.sortColumn, Ascending: t.ascending})
 		*result = 0
 		return true
 	case nmCustomDraw:
@@ -209,9 +201,9 @@ func tableOf(view *nativeView) *tableExtension {
 	return table
 }
 
-// newTable creates a table with columns, or a list, which shows the text and
+// NewTable creates a table with columns, or a list, which shows the text and
 // the detail of its items.
-func (win *nativeWindow) newTable(list bool, columns []ui.TableColumn, selection ui.SelectionMode) *nativeView {
+func (win *nativeWindow) NewTable(list bool, columns []ui.TableColumn, selection ui.SelectionMode) component.NativeView {
 	table := &tableExtension{isList: list, selection: selection, columns: columns, ascending: true}
 	if list {
 		table.columns = []ui.TableColumn{{}, {}}
@@ -241,7 +233,7 @@ func (win *nativeWindow) newTable(list bool, columns []ui.TableColumn, selection
 		win32SendMessage(h, lvmInsertColumn, uintptr(i), uintptr(unsafe.Pointer(&header)))
 	}
 	table.themeChanged(view)
-	return view
+	return componentView(view)
 }
 
 // selectedIDs returns the identifiers of the selected items of a list view.
@@ -290,7 +282,7 @@ func at(values []string, i int) string {
 	return ""
 }
 
-func (view *nativeView) setRows(rows []tableRow) {
+func (view *nativeView) SetRows(rows []component.TableRow) {
 	table := tableOf(view)
 	if table == nil {
 		return
@@ -303,8 +295,8 @@ func (view *nativeView) setRows(rows []tableRow) {
 	table.ids = make([]string, len(rows))
 	icons := make([]*iconImage, len(rows))
 	for i, row := range rows {
-		table.ids[i] = row.id
-		icons[i] = row.icon
+		table.ids[i] = row.ID
+		icons[i] = newIcon(row.Icon, 16)
 	}
 	if table.images != 0 {
 		win32SendMessage(list, lvmSetImageList, lvsilSmall, 0)
@@ -316,17 +308,17 @@ func (view *nativeView) setRows(rows []tableRow) {
 		win32SendMessage(list, lvmSetImageList, lvsilSmall, uintptr(table.images))
 	}
 	for i, row := range rows {
-		item := lvItem{mask: lvifText, iItem: int32(i), pszText: wide(at(row.cells, 0)), iImage: int32(i)}
+		item := lvItem{mask: lvifText, iItem: int32(i), pszText: wide(at(row.Cells, 0)), iImage: int32(i)}
 		if table.images != 0 {
 			item.mask |= lvifImage
 		}
 		win32SendMessage(list, lvmInsertItem, 0, uintptr(unsafe.Pointer(&item)))
 		if table.isList {
-			setItemText(list, i, 1, row.detail)
+			setItemText(list, i, 1, row.Detail)
 			continue
 		}
-		for column := 1; column < len(row.cells) && column < len(table.columns); column++ {
-			setItemText(list, i, column, row.cells[column])
+		for column := 1; column < len(row.Cells) && column < len(table.columns); column++ {
+			setItemText(list, i, column, row.Cells[column])
 		}
 	}
 	if table.isList {
@@ -338,14 +330,14 @@ func (view *nativeView) setRows(rows []tableRow) {
 	view.suppress--
 }
 
-func (view *nativeView) selectedRows() []string {
+func (view *nativeView) SelectedRows() []string {
 	if table := tableOf(view); table != nil {
 		return selectedIDs(view.outer, table.ids)
 	}
 	return nil
 }
 
-func (view *nativeView) selectRows(ids []string) {
+func (view *nativeView) SelectRows(ids []string) {
 	table := tableOf(view)
 	if table == nil || table.selection == 0 {
 		return
@@ -355,7 +347,7 @@ func (view *nativeView) selectRows(ids []string) {
 	view.suppress--
 }
 
-func (view *nativeView) scrollToRow(identifier string) bool {
+func (view *nativeView) ScrollToRow(identifier string) bool {
 	table := tableOf(view)
 	if table == nil {
 		return false
@@ -474,7 +466,7 @@ func (o *outlineExtension) notify(view *nativeView, header *nmhdr, result *uintp
 			for _, other := range o.selected {
 				o.mark(tree, other, true)
 			}
-			view.report(changeEvent{})
+			view.report(component.ChangeEvent{})
 		}
 		*result = 0
 		return true
@@ -483,7 +475,7 @@ func (o *outlineExtension) notify(view *nativeView, header *nmhdr, result *uintp
 		node := o.nodeOf(tree, change.itemNew.hItem)
 		if node != nil && change.action == tveExpand && node.hasChildren && !node.loaded &&
 			treeNext(tree, tvgnChild, node.item) == 0 {
-			view.report(expandEvent{id: node.id, expanded: true})
+			view.report(component.ExpandEvent{ID: node.id, Expanded: true})
 		}
 		*result = 0
 		return true
@@ -595,7 +587,7 @@ func outlineOf(view *nativeView) *outlineExtension {
 	return outline
 }
 
-func (win *nativeWindow) newOutline(navigation bool, multiple bool) *nativeView {
+func (win *nativeWindow) NewOutline(navigation bool, multiple bool) component.NativeView {
 	outline := &outlineExtension{navigation: navigation, multiple: multiple}
 	style := uint32(wsTabStop | tvsShowSelAlways | tvsHasButtons | tvsTrackSelect)
 	var exStyle uint32
@@ -617,7 +609,7 @@ func (win *nativeWindow) newOutline(navigation bool, multiple bool) *nativeView 
 	rowHeight := float64(measureGDI("Ag", bodyFont(), 0, 0).cy+padding) * scaleOf(h)
 	win32SendMessage(h, tvmSetItemHeight, uintptr(math.Round(rowHeight)), 0)
 	outline.themeChanged(view)
-	return view
+	return componentView(view)
 }
 
 func (o *outlineExtension) forget(tree hwnd, item uintptr) {
@@ -638,10 +630,10 @@ func (o *outlineExtension) setChildren(tree hwnd, item uintptr, children bool) {
 	win32SendMessage(tree, tvmSetItem, 0, uintptr(unsafe.Pointer(&info)))
 }
 
-// setOutlineNodes replaces the children of a node, or the roots for
+// SetOutlineNodes replaces the children of a node, or the roots for
 // parent nil, with nodes in depth-first order. Flag 1 marks a node with
 // children, flag 2 a group.
-func (view *nativeView) setOutlineNodes(parent *string, nodes []outlineNode) {
+func (view *nativeView) SetOutlineNodes(parent *string, nodes []component.OutlineNode) {
 	outline := outlineOf(view)
 	if outline == nil {
 		return
@@ -674,7 +666,7 @@ func (view *nativeView) setOutlineNodes(parent *string, nodes []outlineNode) {
 	imageIndex := make([]int, len(nodes))
 	for i, node := range nodes {
 		imageIndex[i] = -1
-		if icon := newIcon(node.icon, 16); icon != nil {
+		if icon := newIcon(node.Icon, 16); icon != nil {
 			outline.icons = append(outline.icons, icon)
 			imageIndex[i] = len(outline.icons) - 1
 		}
@@ -690,13 +682,13 @@ func (view *nativeView) setOutlineNodes(parent *string, nodes []outlineNode) {
 		outline.nextKey++
 		record := &nativeOutlineNode{
 			key:         outline.nextKey,
-			id:          node.id,
-			text:        node.text,
-			badge:       node.badge,
-			hasChildren: node.hasChildren,
-			group:       node.group,
+			id:          node.ID,
+			text:        node.Text,
+			badge:       node.Badge,
+			hasChildren: node.HasChildren,
+			group:       node.Group,
 		}
-		for len(stack) > node.depth {
+		for len(stack) > node.Depth {
 			stack = stack[:len(stack)-1]
 			records = records[:len(records)-1]
 		}
@@ -760,7 +752,7 @@ func (view *nativeView) setOutlineNodes(parent *string, nodes []outlineNode) {
 	view.suppress--
 }
 
-func (view *nativeView) selectedOutlineItems() []string {
+func (view *nativeView) SelectedOutlineItems() []string {
 	outline := outlineOf(view)
 	if outline == nil {
 		return nil
@@ -784,7 +776,7 @@ func outlineReveal(tree hwnd, item uintptr) {
 	}
 }
 
-func (view *nativeView) selectOutlineItems(ids []string) {
+func (view *nativeView) SelectOutlineItems(ids []string) {
 	outline := outlineOf(view)
 	if outline == nil {
 		return
@@ -828,7 +820,7 @@ func (view *nativeView) selectOutlineItems(ids []string) {
 	view.suppress--
 }
 
-func (view *nativeView) isOutlineItemExpanded(identifier string) bool {
+func (view *nativeView) IsOutlineItemExpanded(identifier string) bool {
 	outline := outlineOf(view)
 	if outline == nil {
 		return false
@@ -837,7 +829,7 @@ func (view *nativeView) isOutlineItemExpanded(identifier string) bool {
 	return node != nil && win32SendMessage(view.outer, tvmGetItemState, node.item, tvisExpanded)&tvisExpanded != 0
 }
 
-func (view *nativeView) setOutlineItemExpanded(identifier string, expanded bool) bool {
+func (view *nativeView) SetOutlineItemExpanded(identifier string, expanded bool) bool {
 	outline := outlineOf(view)
 	if outline == nil {
 		return false
@@ -886,14 +878,14 @@ func (c *collectionExtension) notify(view *nativeView, header *nmhdr, result *ui
 		}
 	case lvnItemChanged:
 		if selectionChanged((*nmListView)(unsafe.Pointer(header))) {
-			view.report(changeEvent{})
+			view.report(component.ChangeEvent{})
 		}
 		*result = 0
 		return true
 	case lvnItemActivate:
 		activate := (*nmItemActivate)(unsafe.Pointer(header))
 		if activate.iItem >= 0 && int(activate.iItem) < len(c.ids) {
-			send(view.receiver, activateEvent{id: c.ids[activate.iItem]})
+			component.Send(view.receiver, component.ActivateEvent{ID: c.ids[activate.iItem]})
 		}
 		*result = 0
 		return true
@@ -918,7 +910,7 @@ func collectionOf(view *nativeView) *collectionExtension {
 	return collection
 }
 
-func (win *nativeWindow) newCollection(width int, height int, selection ui.SelectionMode) *nativeView {
+func (win *nativeWindow) NewCollection(width int, height int, selection ui.SelectionMode) component.NativeView {
 	collection := &collectionExtension{width: width, height: height, selection: selection}
 	if width <= 0 {
 		collection.width = 96
@@ -938,10 +930,10 @@ func (win *nativeWindow) newCollection(width int, height int, selection ui.Selec
 	win32SendMessage(h, lvmSetIconSpacing, 0, makeWParam(int(math.Round(float64(collection.width+12)*scale)),
 		int(math.Round(float64(collection.height+12)*scale))))
 	collection.themeChanged(view)
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) setCollectionItems(items []ui.CollectionItem) {
+func (view *nativeView) SetCollectionItems(items []ui.CollectionItem) {
 	collection := collectionOf(view)
 	if collection == nil {
 		return
@@ -985,14 +977,14 @@ func (view *nativeView) setCollectionItems(items []ui.CollectionItem) {
 	view.suppress--
 }
 
-func (view *nativeView) selectedCollectionItems() []string {
+func (view *nativeView) SelectedCollectionItems() []string {
 	if collection := collectionOf(view); collection != nil {
 		return selectedIDs(view.outer, collection.ids)
 	}
 	return nil
 }
 
-func (view *nativeView) selectCollectionItems(ids []string) {
+func (view *nativeView) SelectCollectionItems(ids []string) {
 	collection := collectionOf(view)
 	if collection == nil || collection.selection == 0 {
 		return
@@ -1019,7 +1011,7 @@ func (b *breadcrumbsExtension) notify(view *nativeView, header *nmhdr, result *u
 		return false
 	}
 	link := (*nmLink)(unsafe.Pointer(header))
-	view.report(activateEvent{index: int(link.item.iLink)})
+	view.report(component.ActivateEvent{Index: int(link.item.iLink)})
 	*result = 0
 	return true
 }
@@ -1029,17 +1021,17 @@ func (b *breadcrumbsExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: float32(size.cx + 4), height: float32(size.cy + 4)}, true
 }
 
-func (win *nativeWindow) newBreadcrumbs() *nativeView {
+func (win *nativeWindow) NewBreadcrumbs() component.NativeView {
 	h := makeNative(wcLink, "", wsTabStop|lwsTransparent|lwsNoPrefix, 0, 0)
 	view := adoptView(win, h, 0, kindBreadcrumbs)
 	view.ext = &breadcrumbsExtension{}
 	if view.accessibleName == "" {
 		view.accessibleName = "Breadcrumbs"
 	}
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) setBreadcrumbs(titles []string) {
+func (view *nativeView) SetBreadcrumbs(titles []string) {
 	if !view.live() || view.kind != kindBreadcrumbs {
 		return
 	}
@@ -1130,7 +1122,7 @@ func (p *paginationExtension) choose(view *nativeView, page int) {
 			p.update(view)
 		}
 	})
-	view.report(pageChangeEvent{page: page})
+	view.report(component.PageChangeEvent{Page: page})
 }
 
 func (p *paginationExtension) layout(view *nativeView) {
@@ -1178,7 +1170,7 @@ func (p *paginationExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 	return d2d1SizeF{width: 2*32 + 12 + middle, height: height}, true
 }
 
-func (win *nativeWindow) newPagination(count int, selected int, compact bool) *nativeView {
+func (win *nativeWindow) NewPagination(count int, selected int, compact bool) component.NativeView {
 	host := newLayout(parking())
 	view := newView(host, 0, kindPagination, win)
 	pagination := &paginationExtension{compact: compact}
@@ -1197,10 +1189,10 @@ func (win *nativeWindow) newPagination(count int, selected int, compact bool) *n
 	pagination.selected = max(0, min(selected, pagination.count-1))
 	view.accessibleName = "Pagination"
 	pagination.update(view)
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) setPagination(count int, selected int) {
+func (view *nativeView) SetPagination(count int, selected int) {
 	if !view.live() || view.kind != kindPagination {
 		return
 	}

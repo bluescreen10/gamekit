@@ -10,6 +10,7 @@ import (
 	"unsafe"
 
 	"github.com/bluescreen10/gamekit/ui"
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // ---- Accessibility ----
@@ -43,9 +44,12 @@ func annotate(h hwnd, property *guid, value string) {
 	win32AccPropServicesSetHwndPropStr(services, h, objidClient, childidSelf, property, value)
 }
 
-func (view *nativeView) setAccessibility(identifier string, name string, description string, value string, required bool, hidden bool, invalid bool, describedBy []*nativeView) {
+// SetAccessibility sets what assistive technologies read for the view.
+// Windows names a control by its own label, so labeledBy is not used.
+func (view *nativeView) SetAccessibility(identifier string, name string, description string, value string,
+	required bool, hidden bool, invalid bool, labeledBy []component.NativeView, describedBy []component.NativeView) error {
 	if !view.live() {
-		return
+		return nil
 	}
 	view.accessibleID = identifier
 	view.accessibleName = name
@@ -55,7 +59,8 @@ func (view *nativeView) setAccessibility(identifier string, name string, descrip
 	view.accessibleHidden = hidden
 	view.accessibleInvalid = invalid
 	described := description
-	for _, related := range describedBy {
+	for _, other := range describedBy {
+		related, _ := other.(*nativeView)
 		if !related.live() {
 			continue
 		}
@@ -76,6 +81,7 @@ func (view *nativeView) setAccessibility(identifier string, name string, descrip
 	if view.accessibleValue != "" {
 		annotate(target, propidAccValue, view.accessibleValue)
 	}
+	return nil
 }
 
 // ---- Accessibility tree ----
@@ -204,9 +210,9 @@ func viewValueText(view *nativeView) string {
 	}
 	switch view.kind {
 	case kindTextField, kindTextArea, kindSearch, kindCombo, kindSelect:
-		return view.currentText()
+		return view.CurrentText()
 	case kindCheckBox, kindToggle, kindSwitch:
-		if view.isChecked() {
+		if view.IsChecked() {
 			return "1"
 		}
 		return "0"
@@ -328,14 +334,14 @@ func (w *treeWriter) window(h hwnd, depth int) {
 	w.children(view.container(), depth+1)
 }
 
-// accessibilityTree returns the accessibility tree of a window: records
+// AccessibilityTree returns the accessibility tree of a window: records
 // separated by 0x1e of fields separated by 0x1f.
-func (win *nativeWindow) accessibilityTree() string {
+func (win *nativeWindow) AccessibilityTree() string {
 	if win == nil || win.hwnd == 0 {
 		return ""
 	}
 	writer := treeWriter{root: win.root, scale: win.scale()}
-	width, height := win.size()
+	width, height := win.Size()
 	fmt.Fprintf(&writer.out, "0\x1fWindow\x1f\x1f\x1f%s\x1f\x1f0\x1f0\x1f%d\x1f%d\x1e", treeText(windowText(win.hwnd)),
 		width, height)
 	for _, bar := range win.chrome {
@@ -370,7 +376,7 @@ func firstFocusable(parent hwnd) hwnd {
 	return 0
 }
 
-func (view *nativeView) focus() bool {
+func (view *nativeView) Focus() bool {
 	if !view.live() {
 		return false
 	}
@@ -389,7 +395,7 @@ func (view *nativeView) focus() bool {
 	return win32GetFocus() == target
 }
 
-func (view *nativeView) isFocused() bool {
+func (view *nativeView) IsFocused() bool {
 	if !view.live() {
 		return false
 	}
@@ -429,7 +435,7 @@ func tooltipFor(h hwnd, text string) {
 	win32SendMessage(tooltip, ttmAddTool, 0, uintptr(unsafe.Pointer(&info)))
 }
 
-func (view *nativeView) setTooltip(text string) {
+func (view *nativeView) SetTooltip(text string) {
 	if !view.live() {
 		return
 	}
@@ -472,7 +478,7 @@ func cursorSubclass() uintptr {
 	})
 }
 
-func (view *nativeView) setCursor(cursor int) {
+func (view *nativeView) SetCursor(cursor int) {
 	if !view.live() {
 		return
 	}
@@ -511,9 +517,9 @@ func (v *nativeView) resolveStyle() {
 	}
 }
 
-// setStyle sets the style of a view. A nil color uses the semantic color
+// SetStyle sets the style of a view. A nil color uses the semantic color
 // of its role. It reports false for a font family that is not installed.
-func (view *nativeView) setStyle(family string, size float64, weight int, italic bool, foreground int, background int, foregroundRGBA *[4]float64, backgroundRGBA *[4]float64, cornerRadius float64) bool {
+func (view *nativeView) SetStyle(family string, size float64, weight int, italic bool, foreground int, background int, foregroundRGBA *[4]float64, backgroundRGBA *[4]float64, cornerRadius float64) bool {
 	if !view.live() {
 		return false
 	}
@@ -584,7 +590,8 @@ func menuSubclass() uintptr {
 	})
 }
 
-func (view *nativeView) setMenu(menu *nativeMenu) {
+func (view *nativeView) SetMenu(menuValue component.NativeMenu) {
+	menu, _ := menuValue.(*nativeMenu)
 	if !view.live() {
 		return
 	}
@@ -786,7 +793,7 @@ func pixelsFromDIB(block []byte) (pixels []byte, width, height int, ok bool) {
 	copy(unsafe.Slice((*byte)(unsafe.Pointer(&header)), unsafe.Sizeof(header)), block)
 	w, h := int(header.biWidth), int(header.biHeight)
 	bottomUp := h > 0
-	h = abs(h)
+	h = magnitude(h)
 	bits := int(header.biBitCount)
 	if w <= 0 || h <= 0 || (bits != 32 && bits != 24) {
 		return nil, 0, 0, false
@@ -909,7 +916,7 @@ func startDrag(source ui.DragSource) {
 		data.add(cfHDrop, fileList(source.Files))
 	}
 	if source.Image != nil && !source.Image.Bounds().Empty() {
-		data.add(cfDIB, dib(rgbaPixels(source.Image)))
+		data.add(cfDIB, dib(component.RGBAPixels(source.Image)))
 	}
 	for mime, value := range source.Custom {
 		data.add(customFormat(mime), value)
@@ -946,8 +953,8 @@ func dragTrack(message *msg) bool {
 	}
 	var cursor point
 	win32GetCursorPos(&cursor)
-	if abs(int(cursor.x-dragStart.x)) < int(win32GetSystemMetrics(smCXDrag)) &&
-		abs(int(cursor.y-dragStart.y)) < int(win32GetSystemMetrics(smCYDrag)) {
+	if magnitude(int(cursor.x-dragStart.x)) < int(win32GetSystemMetrics(smCXDrag)) &&
+		magnitude(int(cursor.y-dragStart.y)) < int(win32GetSystemMetrics(smCYDrag)) {
 		return false
 	}
 	view := dragView
@@ -963,9 +970,9 @@ func dragTrack(message *msg) bool {
 	return true
 }
 
-// setDragSource makes a view the source of a drag. A source without data
+// SetDragSource makes a view the source of a drag. A source without data
 // stops it.
-func (view *nativeView) setDragSource(source ui.DragSource) {
+func (view *nativeView) SetDragSource(source ui.DragSource) {
 	if !view.live() {
 		return
 	}
@@ -1111,9 +1118,7 @@ func (t *dropTarget) drop(data comObject, keys uint32, at point, effect *uint32)
 			event.Custom[mimeType] = block
 		}
 	}
-	if widget, ok := view.receiver.(*widgetBase); ok {
-		widget.dispatchDrop(event)
-	}
+	component.Send(view.receiver, event)
 }
 
 var dropTargetTable []uintptr
@@ -1196,7 +1201,7 @@ func dropTargetMethods() []uintptr {
 	}
 }
 
-func (view *nativeView) setDropTarget(target ui.DropTarget) {
+func (view *nativeView) SetDropTarget(target ui.DropTarget) {
 	if !view.live() || view.outer == 0 {
 		return
 	}

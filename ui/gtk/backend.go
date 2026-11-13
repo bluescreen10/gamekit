@@ -7,7 +7,7 @@ type Backend struct{}
 
 // CreateWindow creates a GTK top-level window.
 func (b *Backend) CreateWindow(options ui.WindowOptions) (ui.Window, error) {
-	return createWindow(options)
+	return newWindow(options)
 }
 
 var _ ui.Backend = (*Backend)(nil)

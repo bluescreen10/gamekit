@@ -7,6 +7,7 @@ import (
 	"unsafe"
 
 	"github.com/bluescreen10/gamekit/ui"
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // ---- Labels ----
@@ -157,10 +158,12 @@ func (labelExtension) themeChanged(view *nativeView) {
 	win32SendMessage(view.outer, wmSetFont, uintptr(view.font), 1)
 }
 
-func (view *nativeView) configureLabel(alignment int, wrap bool, truncation int, selectable bool, style int, maximumLines int) {
+func (view *nativeView) ConfigureLabel(alignment int, wrapMode int, truncation int, selectable bool, style int,
+	maximumLines int) {
 	if !view.live() || view.kind != kindLabel {
 		return
 	}
+	wrap := wrapMode != int(ui.WrapNone)
 	state := labelStateOf(view)
 	wasSelectable := state.selectable
 	state.alignment = alignment
@@ -224,7 +227,7 @@ func (view *nativeView) configureLabel(alignment int, wrap bool, truncation int,
 	win32InvalidateRect(view.outer, nil, true)
 }
 
-func (view *nativeView) labelPreferredWidth(width int) {
+func (view *nativeView) LabelPreferredWidth(width int) {
 	if view.live() {
 		view.preferredWidth = max(width, 0)
 	}
@@ -401,7 +404,7 @@ func applyButtonIcon(view *nativeView) {
 }
 
 func luminance(color themeColor) float32 {
-	return 0.2126*color.r + 0.7152*color.g + 0.0722*color.b
+	return 0.2126*color.R + 0.7152*color.G + 0.0722*color.B
 }
 
 // shade moves a color toward white or black, away from its own lightness, by
@@ -411,9 +414,9 @@ func shade(color themeColor, amount float32) themeColor {
 	if luminance(color) < 0.5 {
 		target = 1
 	}
-	color.r += (target - color.r) * amount
-	color.g += (target - color.g) * amount
-	color.b += (target - color.b) * amount
+	color.R += (target - color.R) * amount
+	color.G += (target - color.G) * amount
+	color.B += (target - color.B) * amount
 	return color
 }
 
@@ -459,7 +462,7 @@ func buttonCustomDraw(view *nativeView, header *nmhdr, result *uintptr) bool {
 			opacity = 1
 		}
 		face := fill
-		face.a *= opacity
+		face.A *= opacity
 		canvas.fillRound(0, 0, canvas.width, canvas.height, radius, face)
 		if !view.style.hasBackground {
 			canvas.strokeRound(0.5, 0.5, canvas.width-1, canvas.height-1, radius, pal.controlStroke, 1)
@@ -471,7 +474,7 @@ func buttonCustomDraw(view *nativeView, header *nmhdr, result *uintptr) bool {
 			return
 		}
 		color := ink
-		color.a *= opacity
+		color.A *= opacity
 		var iconSize, gap, textWidth float32
 		if icon != nil {
 			iconSize = 16
@@ -606,7 +609,9 @@ func (b *badgePainterExtension) message(view *nativeView, h hwnd, message uint32
 	return false
 }
 
-func (view *nativeView) configureButton(icon *iconImage, placement int, role int, key string, modifiers int) {
+func (view *nativeView) ConfigureButton(source ui.IconSource, placement int, role int, shortcut ui.Shortcut) {
+	icon := newIcon(source, 0)
+	key, modifiers := keyEquivalent(shortcut)
 	if !view.live() || (view.kind != kindButton && view.kind != kindToggle) {
 		return
 	}
@@ -625,24 +630,24 @@ func (view *nativeView) configureButton(icon *iconImage, placement int, role int
 		win32SetWindowLongPtr(button, gwlStyle, style)
 		win32InvalidateRect(button, nil, true)
 	}
-	var shortcut accelerator
+	var binding accelerator
 	switch {
 	case key != "":
-		shortcut.key = virtualKey(key)
-		shortcut.modifiers = modifiers
+		binding.key = virtualKey(key)
+		binding.modifiers = modifiers
 	case role == 1:
-		shortcut.key = vkReturn
+		binding.key = vkReturn
 	case role == 2:
-		shortcut.key = vkEscape
+		binding.key = vkEscape
 	}
-	if shortcut.key != 0 {
-		accelerators[view] = shortcut
+	if binding.key != 0 {
+		accelerators[view] = binding
 	} else {
 		delete(accelerators, view)
 	}
 }
 
-func (view *nativeView) setButtonBusy(busy bool) {
+func (view *nativeView) SetButtonBusy(busy bool) {
 	if !view.live() || (view.kind != kindButton && view.kind != kindToggle) {
 		return
 	}
@@ -655,7 +660,7 @@ func (view *nativeView) setButtonBusy(busy bool) {
 		win32SetWindowLongPtr(view.outer, gwlStyle, win32GetWindowLongPtr(view.outer, gwlStyle)|wsClipChildren)
 	}
 	if parts.spinner != nil {
-		parts.spinner.setActivityRunning(busy)
+		parts.spinner.SetActivityRunning(busy)
 	}
 	applyButtonIcon(view)
 	buttonLayout(view)
@@ -671,7 +676,7 @@ func buttonBusy(view *nativeView) bool {
 	return parts != nil && parts.busy
 }
 
-func (view *nativeView) setButtonBadge(text string) {
+func (view *nativeView) SetButtonBadge(text string) {
 	if !view.live() || (view.kind != kindButton && view.kind != kindToggle) {
 		return
 	}
@@ -718,10 +723,10 @@ func forgetButton(view *nativeView) {
 		win32ImageListDestroy(parts.images)
 	}
 	if parts.spinner != nil {
-		parts.spinner.destroy()
+		parts.spinner.Destroy()
 	}
 	if parts.badge != nil {
-		parts.badge.destroy()
+		parts.badge.Destroy()
 	}
 }
 
@@ -762,7 +767,7 @@ func affixLabel(view *nativeView, field *fieldExtension, suffix bool) hwnd {
 	return *label
 }
 
-func (view *nativeView) configureTextField(readOnly bool, maximumLength int, purpose int, alignment int, prefix string, suffix string, spellCheck bool) {
+func (view *nativeView) ConfigureTextField(readOnly bool, maximumLength int, purpose int, alignment int, prefix string, suffix string, spellCheck bool) {
 	field := fieldOf(view)
 	if field == nil {
 		return
@@ -811,10 +816,10 @@ func editText(edit hwnd) []uint16 {
 	return text[:length]
 }
 
-// textSelection returns the selection of a text view in the code units
+// TextSelection returns the selection of a text view in the code units
 // of the Go layer, which count a line break as one unit where an edit control
 // counts two.
-func (view *nativeView) textSelection() (start, length int) {
+func (view *nativeView) TextSelection() (start, length int) {
 	edit := textControl(view)
 	if edit == 0 {
 		return 0, 0
@@ -835,7 +840,7 @@ func (view *nativeView) textSelection() (start, length int) {
 	return start, logical(to) - start
 }
 
-func (view *nativeView) setTextSelection(start int, length int) {
+func (view *nativeView) SetTextSelection(start int, length int) {
 	edit := textControl(view)
 	if edit == 0 {
 		return
@@ -888,7 +893,8 @@ func textAreaTabMovesFocus(view *nativeView) bool {
 	return true
 }
 
-func (view *nativeView) configureTextArea(wrap bool, maximumLength int, tabMovesFocus bool, spellCheck bool) {
+func (view *nativeView) ConfigureTextArea(wrapMode int, maximumLength int, tabMovesFocus bool, spellCheck bool) {
+	wrap := wrapMode != int(ui.WrapNone)
 	if !view.live() || view.kind != kindTextArea {
 		return
 	}
@@ -961,13 +967,15 @@ func scrollingWindow(view *nativeView) hwnd {
 	return 0
 }
 
-func (view *nativeView) scrollPosition() (int, int) {
+// ScrollOffset returns the position of the content of a scroll view, or of
+// the text of a text view.
+func (view *nativeView) ScrollOffset() (int, int) {
 	if !view.live() {
 		return 0, 0
 	}
 	if view.kind == kindScroll {
-		ox, oy := scrollOffsetOf(view)
-		return int(math.Floor(ox)), int(math.Floor(oy))
+		x, y := scrollOffsetOf(view)
+		return int(math.Round(x)), int(math.Round(y))
 	}
 	target := scrollingWindow(view)
 	if target == 0 {
@@ -991,7 +999,7 @@ func makeWParam(low, high int) uintptr {
 	return uintptr(uint16(low)) | uintptr(uint16(high))<<16
 }
 
-func (view *nativeView) setScrollPosition(x int, y int, animated bool) {
+func (view *nativeView) SetScrollPosition(x int, y int, animated bool) {
 	if !view.live() {
 		return
 	}
@@ -1050,7 +1058,7 @@ type checkState struct {
 
 var checkStates = map[*nativeView]*checkState{}
 
-func (view *nativeView) configureCheckBox(allowsMixed bool, state int, labelBefore bool, text string, description string) {
+func (view *nativeView) ConfigureCheckBox(allowsMixed bool, state int, labelBefore bool, text string, description string) {
 	if !view.live() || view.kind != kindCheckBox {
 		return
 	}
@@ -1085,7 +1093,7 @@ func (view *nativeView) configureCheckBox(allowsMixed bool, state int, labelBefo
 	win32InvalidateRect(box, nil, true)
 }
 
-func (view *nativeView) checkBoxState() int {
+func (view *nativeView) CheckBoxState() int {
 	if !view.live() || view.kind != kindCheckBox {
 		return 0
 	}
@@ -1131,7 +1139,7 @@ func forgetCheckBox(view *nativeView) {
 
 // ---- Choices ----
 
-func (view *nativeView) setChoices(choices []ui.Choice) {
+func (view *nativeView) SetChoices(choices []ui.Choice) {
 	if !view.live() {
 		return
 	}
@@ -1153,20 +1161,20 @@ func (view *nativeView) setChoices(choices []ui.Choice) {
 	view.suppress--
 }
 
-func (view *nativeView) configureRadioGroup(horizontal bool, label string) {
+func (view *nativeView) ConfigureRadioGroup(horizontal bool, label string) {
 	if view.live() && view.kind == kindRadioGroup {
 		radioGroupConfigure(view, horizontal, label)
 	}
 }
 
-func (view *nativeView) configureSelect(placeholder string, popupWidth int) {
+func (view *nativeView) ConfigureSelect(placeholder string, popupWidth int) {
 	if view.live() && selectCombo(view) != 0 {
 		view.placeholder = placeholder
 		selectConfigure(view, placeholder, popupWidth)
 	}
 }
 
-func (view *nativeView) setVisibleRows(rows int) {
+func (view *nativeView) SetVisibleRows(rows int) {
 	selection := selectOf(view)
 	if selection == nil {
 		return
@@ -1181,7 +1189,7 @@ func (view *nativeView) setVisibleRows(rows int) {
 
 // ---- Value controls ----
 
-func (view *nativeView) configureSlider(vertical bool, minimum float64, maximum float64, frequency float64, snap bool) {
+func (view *nativeView) ConfigureSlider(vertical bool, minimum float64, maximum float64, frequency float64, snap bool) {
 	slider := sliderOf(view)
 	if slider == nil {
 		return
@@ -1204,7 +1212,7 @@ func (view *nativeView) configureSlider(vertical bool, minimum float64, maximum 
 	view.suppress--
 }
 
-func (view *nativeView) setSliderInverted(inverted bool) {
+func (view *nativeView) SetSliderInverted(inverted bool) {
 	if slider := sliderOf(view); slider != nil {
 		view.inverted = inverted
 		view.suppress++
@@ -1220,7 +1228,7 @@ type progressView struct {
 
 var progressStates = map[*nativeView]*progressView{}
 
-func (view *nativeView) configureProgress(indeterminate bool, vertical bool, text string, state int) {
+func (view *nativeView) ConfigureProgress(indeterminate bool, vertical bool, text string, state int) {
 	if !view.live() || view.kind != kindProgress {
 		return
 	}
@@ -1261,18 +1269,18 @@ func forgetProgress(view *nativeView) {
 	delete(progressStates, view)
 }
 
-func (view *nativeView) configureActivity(size int, label string) {
+func (view *nativeView) ConfigureActivity(size int, label string) {
 	if !view.live() || view.kind != kindActivity {
 		return
 	}
 	setActivitySize(view, size)
-	view.setTooltip(label)
+	view.SetTooltip(label)
 	if view.accessibleName == "" || view.accessibleName == view.text {
 		view.text = label
 	}
 }
 
-func (view *nativeView) configureSeparator(vertical bool, label string, inset bool, thickness int) {
+func (view *nativeView) ConfigureSeparator(vertical bool, label string, inset bool, thickness int) {
 	if !view.live() || view.kind != kindSeparator {
 		return
 	}
@@ -1284,7 +1292,7 @@ func (view *nativeView) configureSeparator(vertical bool, label string, inset bo
 	view.text = label
 }
 
-func (view *nativeView) configureImage(alignment int, nearest bool, alternative string, scale float64) {
+func (view *nativeView) ConfigureImage(alignment int, nearest bool, alternative string, scale float64) {
 	if !view.live() || view.kind != kindImage {
 		return
 	}
@@ -1302,7 +1310,9 @@ func (view *nativeView) configureImage(alignment int, nearest bool, alternative 
 
 // ---- Links ----
 
-func (view *nativeView) configureLink(visited bool, icon *iconImage) {
+// ConfigureLink sets the visited state of a link. A SysLink control shows no
+// icon, so source is not used.
+func (view *nativeView) ConfigureLink(visited bool, source ui.IconSource) {
 	if !view.live() || view.kind != kindLink {
 		return
 	}
@@ -1318,8 +1328,8 @@ func (view *nativeView) configureLink(visited bool, icon *iconImage) {
 	win32InvalidateRect(view.outer, nil, true)
 }
 
-// openURL opens a URL with the default program.
-func openURL(target string, background bool) bool {
+// OpenURL opens a URL with the default program.
+func (platform) OpenURL(target string, background bool) bool {
 	if target == "" {
 		return false
 	}
@@ -1353,7 +1363,7 @@ func openURL(target string, background bool) bool {
 
 // ---- Scroll views ----
 
-func (view *nativeView) configureScroll(axes int, policy int, top int, right int, bottom int, left int, overscroll bool) {
+func (view *nativeView) ConfigureScroll(axes int, policy int, top int, right int, bottom int, left int, overscroll bool) {
 	if !view.live() || view.kind != kindScroll {
 		return
 	}
@@ -1380,7 +1390,7 @@ func (view *nativeView) configureScroll(axes int, policy int, top int, right int
 	}
 }
 
-func (view *nativeView) setZoom(zoom float64) {
+func (view *nativeView) SetZoom(zoom float64) {
 	if scroll := scrollOf(view); scroll != nil {
 		scroll.zoom = zoom
 		if zoom <= 0 {
@@ -1390,14 +1400,15 @@ func (view *nativeView) setZoom(zoom float64) {
 	}
 }
 
-func (view *nativeView) zoomFactor() float64 {
+func (view *nativeView) ZoomFactor() float64 {
 	if scroll := scrollOf(view); scroll != nil {
 		return scroll.zoom
 	}
 	return 1
 }
 
-func (scrollView *nativeView) scrollToView(target *nativeView, animated bool) bool {
+func (scrollView *nativeView) ScrollToView(targetValue component.NativeView, animated bool) bool {
+	target, _ := targetValue.(*nativeView)
 	if !scrollView.live() || !target.live() || scrollView.kind != kindScroll || scrollView.body == 0 {
 		return false
 	}

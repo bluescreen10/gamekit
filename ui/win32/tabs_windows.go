@@ -1,6 +1,7 @@
 package win32
 
 import (
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 	"math"
 	"unsafe"
 )
@@ -121,7 +122,7 @@ func (t *tabsExtension) selectTab(view *nativeView, index int, report bool) {
 	view.suppress--
 	t.showPage()
 	if report {
-		view.report(changeEvent{})
+		view.report(component.ChangeEvent{})
 	}
 }
 
@@ -225,7 +226,7 @@ func insertTab(strip hwnd, index int, title string) {
 	win32SendMessage(strip, tcmInsertItem, uintptr(index), uintptr(unsafe.Pointer(&item)))
 }
 
-func (win *nativeWindow) newTabs() *nativeView {
+func (win *nativeWindow) NewTabs() component.NativeView {
 	host := newLayout(parking())
 	view := newView(host, 0, kindTabs, win)
 	tabs := &tabsExtension{overflow: 1, selected: -1}
@@ -233,10 +234,11 @@ func (win *nativeWindow) newTabs() *nativeView {
 	tabs.content = newLayout(host)
 	view.body = tabs.content
 	buildTabs(view)
-	return view
+	return componentView(view)
 }
 
-func (view *nativeView) addTab(title string, page *nativeView) bool {
+func (view *nativeView) AddTab(title string, pageValue component.NativeView) bool {
+	page, _ := pageValue.(*nativeView)
 	tabs := tabsOf(view)
 	if tabs == nil || !page.live() {
 		return false
@@ -259,20 +261,20 @@ func (view *nativeView) addTab(title string, page *nativeView) bool {
 	return true
 }
 
-func (view *nativeView) selectedTab() int {
+func (view *nativeView) SelectedTab() int {
 	if tabs := tabsOf(view); tabs != nil {
 		return tabs.selected
 	}
 	return -1
 }
 
-func (view *nativeView) selectTab(index int) {
+func (view *nativeView) SelectTab(index int) {
 	if tabs := tabsOf(view); tabs != nil && index >= 0 && index < len(tabs.titles) {
 		tabs.selectTab(view, index, false)
 	}
 }
 
-func (view *nativeView) tabContentSize() (int, int) {
+func (view *nativeView) TabContentSize() (int, int) {
 	tabs := tabsOf(view)
 	if tabs == nil {
 		return 0, 0
@@ -281,14 +283,14 @@ func (view *nativeView) tabContentSize() (int, int) {
 	return int(math.Floor(w)), int(math.Floor(h))
 }
 
-func (view *nativeView) configureTabs(placement int) {
+func (view *nativeView) ConfigureTabs(placement int) {
 	if tabs := tabsOf(view); tabs != nil && tabs.placement != placement {
 		tabs.placement = placement
 		buildTabs(view)
 	}
 }
 
-func (view *nativeView) setTabOverflow(policy int) {
+func (view *nativeView) SetTabOverflow(policy int) {
 	if tabs := tabsOf(view); tabs != nil && tabs.overflow != policy {
 		tabs.overflow = policy
 		buildTabs(view)

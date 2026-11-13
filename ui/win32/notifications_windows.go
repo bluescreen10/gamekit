@@ -1,6 +1,8 @@
 package win32
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -13,6 +15,7 @@ import (
 	"unsafe"
 
 	"github.com/bluescreen10/gamekit/ui"
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // Notifications are Windows toast notifications, which the backend reaches
@@ -26,7 +29,7 @@ import (
 const notificationGroup = "gamekit"
 
 var (
-	notificationReceiver eventReceiver
+	notificationReceiver component.EventReceiver
 	// scheduled holds the timers of the notifications that wait for their
 	// delivery time.
 	scheduled = map[string]uintptr{}
@@ -102,13 +105,23 @@ func history() comObject {
 	return toastHistory
 }
 
-func notificationsAvailable() bool {
-	return notifier() != 0
+// errNotBundled wraps ErrNotSupported when Windows cannot send the
+// notifications of the application.
+var errNotBundled = errors.Join(ui.ErrNotSupported,
+	errors.New("ui/win32: Windows cannot send toast notifications for this application"))
+
+// CheckNotifications returns errNotBundled when Windows cannot create a
+// notifier for the application.
+func (platform) CheckNotifications() error {
+	if notifier() == 0 {
+		return errNotBundled
+	}
+	return nil
 }
 
-// setNotificationReceiver sets the receiver of the activations of
+// SetNotificationReceiver sets the receiver of the activations of
 // notifications.
-func setNotificationReceiver(receiver eventReceiver) {
+func (platform) SetNotificationReceiver(receiver component.EventReceiver) {
 	notificationReceiver = receiver
 }
 
@@ -122,10 +135,15 @@ func toastsEnabled() bool {
 	return enabled != 0
 }
 
-// notificationAuthorization returns the authorization of the
+// NotificationAuthorization returns the authorization of the
 // notifications of the application. Windows does not ask the user; it allows
 // the notifications of an application until the user turns them off.
-func notificationAuthorization() ui.NotificationAuthorization {
+func (platform) NotificationAuthorization(ctx context.Context) (ui.NotificationAuthorization, error) {
+	return toastAuthorization(), nil
+}
+
+// toastAuthorization returns the toast setting of the application.
+func toastAuthorization() ui.NotificationAuthorization {
 	toasts := notifier()
 	if toasts == 0 {
 		return ui.NotificationDenied
@@ -148,8 +166,10 @@ func notificationAuthorization() ui.NotificationAuthorization {
 	return ui.NotificationDenied
 }
 
-func requestNotificationAuthorization() ui.NotificationAuthorization {
-	return notificationAuthorization()
+// RequestNotificationAuthorization returns the authorization. Windows has
+// no request for the user.
+func (platform) RequestNotificationAuthorization(ctx context.Context) (ui.NotificationAuthorization, error) {
+	return toastAuthorization(), nil
 }
 
 func xmlText(text string) string {
@@ -265,7 +285,7 @@ func toastActivated(id string, value comObject) {
 	action := argument(arguments, "action")
 	later(func() {
 		if notificationReceiver != nil {
-			send(notificationReceiver, notificationEvent{activation: ui.NotificationActivation{
+			component.Send(notificationReceiver, component.NotificationEvent{Activation: ui.NotificationActivation{
 				NotificationID: id,
 				ActionID:       action,
 				ReplyText:      reply,
@@ -374,11 +394,11 @@ func toastXML(n ui.Notification, attachment string) string {
 	return xml.String()
 }
 
-// sendNotification sends a notification, or schedules it for its delivery
+// SendNotification sends a notification, or schedules it for its delivery
 // time. The thread of a notification groups it in the notification center.
 // Windows has no notification categories; the actions of a notification come
 // with it. attachment is the path of the image of the notification.
-func sendNotification(n ui.Notification, attachment string) error {
+func (platform) SendNotification(ctx context.Context, n ui.Notification, attachment string) error {
 	group := notificationGroup
 	if n.ThreadID != "" {
 		group = truncate(n.ThreadID, 64)
@@ -399,25 +419,31 @@ func sendNotification(n ui.Notification, attachment string) error {
 		return nil
 	}
 	if result := toastShow(n.ID, xml); result.failed() {
-		return fmt.Errorf("the notification could not be sent (0x%08x)", uint32(result))
+		return fmt.Errorf("ui/win32: the notification could not be sent (0x%08x)", uint32(result))
 	}
 	return nil
 }
 
-// pendingNotifications returns the notifications that wait for their
+// PendingNotifications returns the notifications that wait for their
 // delivery time.
-func pendingNotifications() []string {
+func (platform) PendingNotifications(ctx context.Context) ([]string, error) {
 	ids := make([]string, 0, len(scheduled))
 	for id := range scheduled {
 		ids = append(ids, id)
 	}
-	return ids
+	return ids, nil
 }
 
-// deliveredNotifications returns the notifications in the notification
+// DeliveredNotifications returns the notifications in the notification
 // center. Every notification in the history of the application ID is one that
 // the application sent.
-func deliveredNotifications() []string {
+func (platform) DeliveredNotifications(ctx context.Context) ([]string, error) {
+	return toastHistoryIDs(), nil
+}
+
+// toastHistoryIDs returns the IDs of the notifications in the history of the
+// application ID.
+func toastHistoryIDs() []string {
 	var ids []string
 	recorded := history()
 	if recorded == 0 {
@@ -454,7 +480,7 @@ func deliveredNotifications() []string {
 	return ids
 }
 
-func withdrawNotifications(ids []string) {
+func (platform) WithdrawNotifications(ids []string) {
 	app := win32WindowsCreateString(appID())
 	defer win32WindowsDeleteString(app)
 	for _, id := range ids {
@@ -567,7 +593,7 @@ func taskbarList() comObject {
 	return taskbar
 }
 
-func setBadge(badge string) {
+func (platform) SetBadge(badge string) {
 	badgeText = badge
 	list := taskbarList()
 	if list == 0 {

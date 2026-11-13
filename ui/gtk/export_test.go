@@ -4,27 +4,27 @@ package gtk
 
 import (
 	"time"
-	"unsafe"
 
 	"github.com/bluescreen10/gamekit/ui"
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // CanBecomeKey reports whether GTK lets window take keyboard focus.
 func CanBecomeKey(window ui.Window) bool {
-	native, ok := window.(*Window)
-	return ok && native.canBecomeKey()
+	native, ok := window.(*component.Window)
+	return ok && component.CanBecomeKey(native)
 }
 
 // ExportPrint exercises the print callbacks without opening a print dialog or
 // requiring a printer. The caller must run on GTK's main thread.
 func ExportPrint(options ui.PrintOptions, path string) (int, error) {
-	job := &printJob{options: options}
-	operation := gtkPrintOperationNew()
-	defer gObjectUnref(unsafe.Pointer(operation))
-	gtkPrintOperationSetUnit(operation, gtkUnitPoints)
-	gtkPrintOperationSetExportFilename(operation, stringPointer(path))
-	pages := executeNativePrint(job, operation, gtkPrintOperationActionExport, nil)
-	return pages, job.err
+	pageCount, page, err := component.PrintCallbacks(options)
+	operation := newGTKPrintOperation()
+	defer objectUnref(operation)
+	operation.setUnit(gtkUnitPoints)
+	operation.setExportFilename(path)
+	pages := runPrintOperation(operation, gtkPrintOperationActionExport, nil, pageCount, page)
+	return pages, err()
 }
 
 // ScheduleNativeResponse clicks a real GTK button after a dialog or popover
@@ -37,25 +37,25 @@ func ScheduleNativeResponse(title, button, text string, closeWindow bool) func()
 		defer gListFree(windows)
 		for item := windows; item != nil; item = item.next {
 			window := (*gtkWindow)(item.data)
-			widget := (*gtkWidget)(unsafe.Pointer(window))
-			if goString(gtkWindowGetTitle(window)) != title || gtkWidgetGetVisible(widget) == 0 {
+			widget := window.asWidget()
+			if window.title() != title || !widget.isVisible() {
 				continue
 			}
 			if closeWindow {
-				gtkWindowClose(window)
+				window.close()
 				id = 0
 				return false
 			}
 			var visit func(*gtkWidget) *gtkWidget
 			visit = func(widget *gtkWidget) *gtkWidget {
-				name := goString(gtkWidgetGetName(widget))
+				name := widget.name()
 				if name == "GtkEntry" || name == "GtkPasswordEntry" {
-					gtkEditableSetText((*gtkEditable)(unsafe.Pointer(widget)), stringPointer(text))
+					widget.asEditable().setText(text)
 				}
-				if name == "GtkLabel" && goString(gtkLabelGetText((*gtkLabel)(unsafe.Pointer(widget)))) == button {
+				if name == "GtkLabel" && widget.asLabel().text() == button {
 					return widget
 				}
-				for child := gtkWidgetGetFirstChild(widget); child != nil; child = gtkWidgetGetNextSibling(child) {
+				for child := widget.firstChild(); child != nil; child = child.nextSibling() {
 					if found := visit(child); found != nil {
 						return found
 					}
@@ -64,9 +64,9 @@ func ScheduleNativeResponse(title, button, text string, closeWindow bool) func()
 			}
 			if label := visit(widget); label != nil {
 				// A label can be wrapped in the share button's icon row.
-				for parent := gtkWidgetGetParent(label); parent != nil; parent = gtkWidgetGetParent(parent) {
-					if goString(gtkWidgetGetName(parent)) == "GtkButton" {
-						gtkWidgetActivate(parent)
+				for parent := label.parent(); parent != nil; parent = parent.parent() {
+					if parent.name() == "GtkButton" {
+						parent.activate()
 						id = 0
 						return false
 					}
