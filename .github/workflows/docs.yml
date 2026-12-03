@@ -77,7 +77,7 @@ jobs:
           <meta charset="utf-8">
           <meta http-equiv="refresh" content="0; url=latest/">
           <link rel="canonical" href="$BASE_URL/latest/">
-          <a href="latest/">pix documentation</a>
+          <a href="latest/">GameKit documentation</a>
           EOF
 
       - name: Upload site

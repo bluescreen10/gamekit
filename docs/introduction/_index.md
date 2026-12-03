@@ -1,0 +1,56 @@
+---
+title: Introduction
+weight: 1
+---
+
+GameKit gives a Go program direct access to the parts of the operating system
+and GPU that games and graphical tools commonly need. It is a library rather
+than an engine: it does not impose a scene graph, game loop, entity system, or
+asset format.
+
+## What GameKit provides
+
+- Native application windows and utility windows.
+- Native controls through Cocoa on macOS, Win32 on Windows, and GTK on Linux.
+- Portable keyboard, text, pointer, touch, pen, and gesture input.
+- GPU rendering and compute through Vulkan and Metal.
+- Native dialogs and services such as the clipboard, notifications, menus,
+  printing, and the system tray.
+- A canvas that embeds GPU-rendered content in a native interface.
+
+## Packages
+
+The public API is divided by responsibility:
+
+- `ui` defines windows, controls, layout, events, and platform services.
+- `ui/default` selects the native UI backend for the current platform.
+- `keyboard` defines portable physical keys and keyboard state.
+- `pointer` defines portable pointer buttons and pointer modes.
+- `gpu` defines the backend-neutral rendering hardware interface.
+- `gpu/vulkan` and `gpu/metal` provide the GPU implementations.
+
+Most applications should import `ui/default` and should not need to know how UI
+backends are registered.
+
+## Native UI and rendered content
+
+GameKit supports three common application shapes:
+
+1. A native application made entirely from platform controls.
+2. A game that renders into an entire window.
+3. A graphical tool that combines native controls with one or more rendered
+   canvases.
+
+The same `ui.Window` can create controls and GPU presentation targets. This
+keeps windowing, input, and display scaling consistent between the UI and the
+renderer.
+
+## Deliberately low-level
+
+GameKit exposes explicit lifetimes, event polling, command recording, GPU
+synchronization, and native platform behavior. Applications remain responsible
+for their update loop, renderer architecture, application state, and asset
+pipeline.
+
+Continue with [Getting started](../getting-started/_index.md) to create a window and a
+small native UI.

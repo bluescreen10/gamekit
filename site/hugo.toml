@@ -17,6 +17,17 @@ locale = "en-US"
     source = "static"
     target = "static"
 
+  # The guides live in docs/ at the repository root, so that they read well on
+  # GitHub too. Links between them name the Markdown files, and the theme
+  # resolves those links to pages.
+  [[module.mounts]]
+    source = "content"
+    target = "content"
+
+  [[module.mounts]]
+    source = "../docs"
+    target = "content/docs"
+
 [markup.goldmark.renderer]
   unsafe = true
 

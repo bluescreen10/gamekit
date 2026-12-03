@@ -45,7 +45,9 @@ users     []User
 companies map[string]*Company
 ```
 
-Use `MixedCaps`, never snake_case. Preserve conventional capitalization of initialisms:
+Use `MixedCaps`, never snake_case. The one exception is a name that copies a C API: a binding keeps the C name, with only its framework prefix lowered, so that a reader can find it in the native documentation. `MTLPixelFormatBC1_RGBA` is `mtlPixelFormatBC1_RGBA`, and `VK_API_VERSION_1_3` is `vkAPIVersion1_3`.
+
+Preserve conventional capitalization of initialisms:
 
 ```go
 userID

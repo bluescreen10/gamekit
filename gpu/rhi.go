@@ -627,10 +627,10 @@ type DepthAttachment struct {
 // Callers own resource destruction. Wait for GPU completion, then destroy each
 // resource before its final Backend.Destroy call. Destroy does not release caller-owned resources.
 type Backend interface {
-	// Init gets the device, its queues and the bindless heap. There is one
-	// backend instance for each process (see Instance), which everything that
-	// uses it shares. Each Init adds a user, and a Destroy removes one. The
-	// device lives until the last user is gone. Only the first Init does work.
+	// Init gets the device, its queues and the bindless heap. Everything that
+	// uses one Backend value shares its device. Each Init adds a user, and a
+	// Destroy removes one. The device lives until the last user is gone. Only
+	// the first Init does work.
 	Init() error
 	// SupportedFormats lists the Format values this backend can create textures
 	// with (a subset of the full Format catalog above). Query it before choosing
