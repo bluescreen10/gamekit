@@ -256,6 +256,47 @@ var panelClass = sync.OnceValue(func() id {
 	return objc.DefineClass("GKPanel", "NSPanel", []string{"NSWindowDelegate"}, windowMethods()...)
 })
 
+// launchDelegateClass is GKLaunchDelegate, the delegate of the application
+// while launch runs the application. When the application finishes launching,
+// the delegate stops the run loop. A stop takes effect after the next event,
+// so the delegate also posts an empty event.
+var launchDelegateClass = sync.OnceValue(func() id {
+	return objc.DefineClass("GKLaunchDelegate", "NSObject", []string{"NSApplicationDelegate"},
+		objc.Method{Selector: "applicationDidFinishLaunching:", Shape: "v:o", Function: func(id, uintptr) {
+			const nsEventTypeApplicationDefined = 15
+			app := sharedApplication()
+			objc.SendVO(app.id, selStop, 0)
+			event := objc.SendOOPODOOOOO(classNSEvent, selOtherEventWithTypeLocationModifierFlagsTimestampWindowNumberContextSubtypeData1Data2,
+				nsEventTypeApplicationDefined, nsPoint{}, 0, 0, 0, 0, 0, 0, 0)
+			objc.SendVOO(app.id, selPostEventAtStart, event, boolArgument(true))
+		}},
+	)
+})
+
+// launch makes the process a regular application with a Dock icon and a menu
+// bar, and finishes its launch once, before the first window. macOS registers
+// a program without an application bundle as a regular application
+// asynchronously. A window that asks for activation before the registration
+// completes can stay inactive, and then clicks do not activate it. Run
+// returns only after the launch is complete. An application that the host
+// already launched, such as a program with its own run loop, does not run
+// again.
+var launch = sync.OnceFunc(func() {
+	const nsApplicationActivationPolicyRegular = 0
+	app := sharedApplication()
+	objc.SendVO(app.id, selSetActivationPolicy, nsApplicationActivationPolicyRegular)
+	running := id(objc.SendO(classNSRunningApplication, selCurrentApplication))
+	if objc.SendB(running, selIsFinishedLaunching) {
+		return
+	}
+	previous := id(objc.SendO(app.id, selDelegate))
+	delegate := newObject(launchDelegateClass())
+	objc.SendVO(app.id, selSetDelegate, uintptr(delegate))
+	objc.SendV(app.id, selRun)
+	objc.SendVO(app.id, selSetDelegate, uintptr(previous))
+	(nsObject{delegate}).release()
+})
+
 // errNotMainThread is the error of a window that a thread other than the
 // main thread creates.
 var errNotMainThread = errors.New("ui/cocoa: Cocoa windows must be created on the main thread")
@@ -269,10 +310,7 @@ func (platform) NewNativeWindow(title string, width, height int, options compone
 		return nil, errNotMainThread
 	}
 	defer objc.AutoreleasePool()()
-	app := sharedApplication()
-	const nsApplicationActivationPolicyRegular = 0
-	objc.SendVO(app.id, selSetActivationPolicy, nsApplicationActivationPolicyRegular)
-	objc.SendV(app.id, selFinishLaunching)
+	launch()
 
 	isUtility := options.Kind == ui.WindowUtility
 	class := windowClass()

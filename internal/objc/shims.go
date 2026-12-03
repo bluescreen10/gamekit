@@ -222,6 +222,10 @@ func SendOUOO(object ID, selector Sel, a0 unsafe.Pointer, a1 uintptr, a2 uintptr
 	return uintptr(C.gk_send_o_uoo(C.gk_obj(object), C.gk_sel(selector), a0, C.uintptr_t(a1), C.uintptr_t(a2)))
 }
 
+func SendOOPODOOOOO(object ID, selector Sel, a0 uintptr, a1 Point, a2 uintptr, a3 float64, a4 uintptr, a5 uintptr, a6 uintptr, a7 uintptr, a8 uintptr) uintptr {
+	return uintptr(C.gk_send_o_opodooooo(C.gk_obj(object), C.gk_sel(selector), C.uintptr_t(a0), a1.c(), C.uintptr_t(a2), C.double(a3), C.uintptr_t(a4), C.uintptr_t(a5), C.uintptr_t(a6), C.uintptr_t(a7), C.uintptr_t(a8)))
+}
+
 func SendOUOOOOOOOOOO(object ID, selector Sel, a0 unsafe.Pointer, a1 uintptr, a2 uintptr, a3 uintptr, a4 uintptr, a5 uintptr, a6 uintptr, a7 uintptr, a8 uintptr, a9 uintptr, a10 uintptr) uintptr {
 	return uintptr(C.gk_send_o_uoooooooooo(C.gk_obj(object), C.gk_sel(selector), a0, C.uintptr_t(a1), C.uintptr_t(a2), C.uintptr_t(a3), C.uintptr_t(a4), C.uintptr_t(a5), C.uintptr_t(a6), C.uintptr_t(a7), C.uintptr_t(a8), C.uintptr_t(a9), C.uintptr_t(a10)))
 }

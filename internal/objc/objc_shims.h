@@ -211,6 +211,10 @@ static inline uintptr_t gk_send_o_uoo(gk_obj o, gk_sel s, void * a0, uintptr_t a
     return ((uintptr_t (*)(id, SEL, void *, uintptr_t, uintptr_t))objc_msgSend)((id)o, (SEL)s, a0, a1, a2);
 }
 
+static inline uintptr_t gk_send_o_opodooooo(gk_obj o, gk_sel s, uintptr_t a0, CGPoint a1, uintptr_t a2, double a3, uintptr_t a4, uintptr_t a5, uintptr_t a6, uintptr_t a7, uintptr_t a8) {
+    return ((uintptr_t (*)(id, SEL, uintptr_t, CGPoint, uintptr_t, double, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))objc_msgSend)((id)o, (SEL)s, a0, a1, a2, a3, a4, a5, a6, a7, a8);
+}
+
 static inline uintptr_t gk_send_o_uoooooooooo(gk_obj o, gk_sel s, void * a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t a4, uintptr_t a5, uintptr_t a6, uintptr_t a7, uintptr_t a8, uintptr_t a9, uintptr_t a10) {
     return ((uintptr_t (*)(id, SEL, void *, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))objc_msgSend)((id)o, (SEL)s, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10);
 }
