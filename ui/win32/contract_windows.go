@@ -86,9 +86,9 @@ func (view *nativeView) SetAccessibility(identifier string, name string, descrip
 
 // ---- Accessibility tree ----
 //
-// The tree comes from the views of the window: each view reports the UI
-// Automation control type of its control and the name of its component, which
-// the Go layer maps to roles.
+// The tree comes from the views of the window. Each view reports the UI
+// Automation control type of its control and the name of its component. The Go
+// layer maps these to roles.
 
 func controlType(view *nativeView) string {
 	switch view.kind {
@@ -826,9 +826,9 @@ func pixelsFromDIB(block []byte) (pixels []byte, width, height int, ok bool) {
 	return pixels, w, h, true
 }
 
-// dibHasAlpha reports whether a 32-bit DIB has an alpha channel: a V5 header
-// says so with its alpha mask; another header has one when an alpha byte is
-// not zero.
+// dibHasAlpha reports whether a 32-bit DIB has an alpha channel. A V5 header
+// tells this with its alpha mask. With another header, the DIB has one when an
+// alpha byte is not zero.
 func dibHasAlpha(block []byte, header bitmapInfoHeader, width, height, offset, stride int) bool {
 	if header.biSize >= uint32(unsafe.Sizeof(bitmapV5Header{})) {
 		return (*bitmapV5Header)(unsafe.Pointer(&block[0])).bV5AlphaMask != 0

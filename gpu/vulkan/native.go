@@ -11,12 +11,13 @@ import (
 	"github.com/bluescreen10/gamekit/gpu"
 )
 
-// The package calls Vulkan directly through the declarations in vk.go, and builds the
-// structs Vulkan takes in Go. Two rules follow from cgo's pointer rules.
-// A struct passed by pointer may point at other Go memory only while that memory is
-// pinned, so the structs a call chains together are pinned for the call (pinned), or
-// live in the backend's scratch, which is pinned for the backend's life. And no C
-// helper allocates: strings and arrays are Go memory, pinned the same way.
+// The package calls Vulkan directly through the declarations in vk.go, and
+// builds the structs that Vulkan takes in Go. Two rules follow from the pointer
+// rules of cgo. First, a struct passed by pointer can point at other Go memory
+// only while that memory is pinned. So the structs that a call chains together
+// are pinned for the call (pinned). Or they live in the scratch of the backend,
+// which stays pinned while the backend lives. Second, no C helper allocates.
+// Strings and arrays are Go memory, pinned in the same way.
 
 // noQueueFamily and noMemoryType mark a search that found nothing.
 const (

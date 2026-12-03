@@ -108,15 +108,15 @@ func newBackend(t *testing.T) *gputest.Backend {
 	return b
 }
 
-// TestRegistersAtLowPriority: importing the package for its side effect must never
-// silently outrank a real backend — a caller has to ask for "test" by name.
-func TestRegistersAtLowPriority(t *testing.T) {
-	b, ok := gpu.Lookup("test")
-	if !ok {
-		t.Fatal(`gpu.Lookup("test") found nothing — the package did not register itself`)
+// TestRegistersByName: an import registers the backend, which a caller creates
+// by its name.
+func TestRegistersByName(t *testing.T) {
+	b, err := gpu.New(&gpu.Config{Backend: gputest.BackendName})
+	if err != nil {
+		t.Fatalf("New(%q): %v", gputest.BackendName, err)
 	}
 	if _, ok := b.(*gputest.Backend); !ok {
-		t.Fatalf("registered backend is a %T, not *test.Backend", b)
+		t.Fatalf("New(%q) = %T, want *test.Backend", gputest.BackendName, b)
 	}
 }
 
@@ -144,10 +144,9 @@ func TestHostAllocHasMappedPointer(t *testing.T) {
 	}
 }
 
-// TestDeviceAllocHasNoMappedPointer pins the documented Buffer contract: a
-// MemoryDevice allocation has no Ptr, so code that only ever reaches memory through
-// Write (never Ptr directly) still needs a real backing store, which is what
-// CopyBuffer below exercises.
+// TestDeviceAllocHasNoMappedPointer checks the documented contract of Buffer: a
+// MemoryDevice allocation has no Ptr. Code that reaches the memory only through
+// Write still needs real storage, and CopyBuffer below tests that storage.
 func TestDeviceAllocHasNoMappedPointer(t *testing.T) {
 	b := newBackend(t)
 
@@ -193,9 +192,9 @@ func TestCopyBufferMovesBytesIntoADeviceBuffer(t *testing.T) {
 }
 
 // TestTextureRoundTripsThroughBufferCopies checks CopyBufferToTexture and
-// CopyTextureToBuffer against each other: upload pixels, read them back, expect the
-// same bytes — the RGBA8 upload/readback path textures.Store and Renderer.Capture
-// both depend on.
+// CopyTextureToBuffer against each other. It uploads pixels, reads them back
+// and expects the same bytes. textures.Store and Renderer.Capture both use this
+// RGBA8 upload and readback path.
 func TestTextureRoundTripsThroughBufferCopies(t *testing.T) {
 	b := newBackend(t)
 

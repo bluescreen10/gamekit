@@ -2,28 +2,22 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 type mtlRenderPassAttachmentDescriptor id
 
-func (d mtlRenderPassAttachmentDescriptor) release() {
-	release(d)
-}
-
-func newMTLRenderPassAttachmentDescriptor() mtlRenderPassAttachmentDescriptor {
-	return mtlRenderPassAttachmentDescriptor(newObject("MTLRenderPassAttachmentDescriptor"))
-}
-
 func (d mtlRenderPassAttachmentDescriptor) setTexture(t mtlTexture) {
-	renderPassAttachmentDescriptorSetTexture(d, t)
+	objc.SendVO(objc.ID(d), selSetTexture, uintptr(t))
 }
 
 func (d mtlRenderPassAttachmentDescriptor) setResolveTexture(t mtlTexture) {
-	renderPassAttachmentDescriptorSetResolveTexture(d, t)
+	objc.SendVO(objc.ID(d), selSetResolveTexture, uintptr(t))
 }
 
 func (d mtlRenderPassAttachmentDescriptor) setLoadAction(v mtlLoadAction) {
-	renderPassAttachmentDescriptorSetLoadAction(d, v)
+	objc.SendVO(objc.ID(d), selSetLoadAction, uintptr(v))
 }
 
 func (d mtlRenderPassAttachmentDescriptor) setStoreAction(v mtlStoreAction) {
-	renderPassAttachmentDescriptorSetStoreAction(d, v)
+	objc.SendVO(objc.ID(d), selSetStoreAction, uintptr(v))
 }

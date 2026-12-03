@@ -4,16 +4,12 @@ package gtk
 
 import "unsafe"
 
-// The methods and the constructors of the GTK classes. Each one calls the
-// function of GTK with the same name, and has Go parameter types: a string
-// for a C string, a bool for a gboolean, and an int or a float64 for a number.
+// The methods and the constructors of the GTK classes. Each one calls the GTK
+// function with the same name, and has Go parameter types. A C string is a
+// string, a gboolean is a bool, and a number is an int or a float64.
 
 func newGCancellable() *gCancellable {
 	return gCancellableNew()
-}
-
-func newGDBusConnectionForAddressSync(address string, flags gDBusConnectionFlags, observer *gDBusAuthObserver, cancellable *gCancellable, error **gError) *gDBusConnection {
-	return gDBusConnectionNewForAddressSync(stringPointer(address), flags, observer, cancellable, error)
 }
 
 func newGDBusNodeInfoForXml(xml_data string, error **gError) *gDBusNodeInfo {
@@ -58,10 +54,6 @@ func newGDateTimeUtc(year int, month int, day int, hour int, minute int, seconds
 
 func newGFileForPath(path string) *gFile {
 	return gFileNewForPath(stringPointer(path))
-}
-
-func newGFileForURI(uri string) *gFile {
-	return gFileNewForURI(stringPointer(uri))
 }
 
 func newGListStore(kind gType) *gListStore {
@@ -468,10 +460,6 @@ func (connection *gDBusConnection) closeSync(cancellable *gCancellable, error **
 	return gDBusConnectionCloseSync(connection, cancellable, error) != 0
 }
 
-func (connection *gDBusConnection) emitSignal(destination string, path string, iface string, signal string, parameters *gVariant, err **gError) bool {
-	return gDBusConnectionEmitSignal(connection, stringPointer(destination), stringPointer(path), stringPointer(iface), stringPointer(signal), parameters, err) != 0
-}
-
 func (connection *gDBusConnection) flushSync(cancellable *gCancellable, err **gError) bool {
 	return gDBusConnectionFlushSync(connection, cancellable, err) != 0
 }
@@ -566,10 +554,6 @@ func (context *gMainContext) iteration(block bool) bool {
 
 func (menu *gMenu) appendItem(item *gMenuItem) {
 	gMenuAppendItem(menu, item)
-}
-
-func (menu *gMenu) appendSection(label string, section *gMenuModel) {
-	gMenuAppendSection(menu, stringPointer(label), section)
 }
 
 func (menu *gMenu) appendSubmenu(label string, submenu *gMenuModel) {
@@ -900,10 +884,6 @@ func (next *gskTransform) scale(factor_x float32, factor_y float32) *gskTransfor
 	return gskTransformScale(next, cFloat(factor_x), cFloat(factor_y))
 }
 
-func (next *gskTransform) translate(point *graphenePoint) *gskTransform {
-	return gskTransformTranslate(next, point)
-}
-
 func (dialog *gtkAboutDialog) setComments(comments string) {
 	gtkAboutDialogSetComments(dialog, stringPointer(comments))
 }
@@ -914,10 +894,6 @@ func (dialog *gtkAboutDialog) setCopyright(copyright string) {
 
 func (dialog *gtkAboutDialog) setLogo(logo *gdkPaintable) {
 	gtkAboutDialogSetLogo(dialog, logo)
-}
-
-func (dialog *gtkAboutDialog) setProgramName(name string) {
-	gtkAboutDialogSetProgramName(dialog, stringPointer(name))
 }
 
 func (dialog *gtkAboutDialog) setVersion(version string) {
@@ -1800,10 +1776,6 @@ func (arg0 *gtkRange) value() float64 {
 	return float64(gtkRangeGetValue(arg0))
 }
 
-func (info *gtkRecentInfo) hasApplication(application string) bool {
-	return gtkRecentInfoHasApplication(info, stringPointer(application)) != 0
-}
-
 func (info *gtkRecentInfo) unref() {
 	gtkRecentInfoUnref(info)
 }
@@ -1812,16 +1784,8 @@ func (info *gtkRecentInfo) uri() string {
 	return goString(gtkRecentInfoGetURI(info))
 }
 
-func (manager *gtkRecentManager) addItem(uri string) bool {
-	return gtkRecentManagerAddItem(manager, stringPointer(uri)) != 0
-}
-
 func (manager *gtkRecentManager) items() *gList {
 	return gtkRecentManagerGetItems(manager)
-}
-
-func (manager *gtkRecentManager) removeItem(uri string, err **gError) bool {
-	return gtkRecentManagerRemoveItem(manager, stringPointer(uri), err) != 0
 }
 
 func (revealer *gtkRevealer) setChild(child *gtkWidget) {
@@ -1842,10 +1806,6 @@ func (revealer *gtkRevealer) setTransitionType(transition gtkRevealerTransitionT
 
 func (self *gtkRoot) focus() *gtkWidget {
 	return gtkRootGetFocus(self)
-}
-
-func (scale *gtkScale) addMark(value float64, position gtkPositionType, markup string) {
-	gtkScaleAddMark(scale, cDouble(value), position, stringPointer(markup))
 }
 
 func (scale *gtkScale) clearMarks() {
@@ -2326,10 +2286,6 @@ func (widget *gtkWidget) setCanTarget(can_target bool) {
 
 func (widget *gtkWidget) setChildVisible(child_visible bool) {
 	gtkWidgetSetChildVisible(widget, nativeBool(child_visible))
-}
-
-func (widget *gtkWidget) setCursorFromName(name string) {
-	gtkWidgetSetCursorFromName(widget, stringPointer(name))
 }
 
 func (widget *gtkWidget) setDirection(dir gtkTextDirection) {

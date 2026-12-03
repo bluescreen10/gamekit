@@ -7,6 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/bluescreen10/gamekit/internal/objc"
 	"github.com/bluescreen10/gamekit/ui"
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
@@ -65,18 +66,18 @@ func symbolName(name string) string {
 // iconImage returns a retained NSImage for source, or nil. A system name is a
 // symbol, or an image of the application when no symbol has the name.
 func iconImage(source ui.IconSource, pointSize float64) nsImage {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	var image nsImage
 	if source.SystemName != "" {
 		name := symbolName(source.SystemName)
 		if pointSize > 0 {
 			image = symbolImage(name, pointSize)
 		} else {
-			image = nsImage{nsObject{id(sendOOO(classNamed("NSImage"),
-				selector("imageWithSystemSymbolName:accessibilityDescription:"), uintptr(newString(name).id), 0))}}
+			image = nsImage{nsObject{id(objc.SendOOO(classNSImage,
+				selImageWithSystemSymbolNameAccessibilityDescription, uintptr(newString(name).id), 0))}}
 		}
 		if image.isNil() {
-			image = nsImage{nsObject{id(sendOO(classNamed("NSImage"), selector("imageNamed:"),
+			image = nsImage{nsObject{id(objc.SendOO(classNSImage, selImageNamed,
 				uintptr(newString(name).id)))}}
 		}
 	}
@@ -85,7 +86,7 @@ func iconImage(source ui.IconSource, pointSize float64) nsImage {
 		image = imageFromPixels(pixels, width, height)
 		if pointSize > 0 {
 			scale := pointSize / float64(max(width, height))
-			image.setSize(nsSize{width: float64(width) * scale, height: float64(height) * scale})
+			image.setSize(nsSize{Width: float64(width) * scale, Height: float64(height) * scale})
 		}
 	}
 	if !image.isNil() {

@@ -2,20 +2,18 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 type mtl4LibraryFunctionDescriptor id
 
-func (d mtl4LibraryFunctionDescriptor) release() {
-	release(d)
-}
-
 func newMTL4LibraryFunctionDescriptor() mtl4LibraryFunctionDescriptor {
-	return mtl4LibraryFunctionDescriptor(newObject("MTL4LibraryFunctionDescriptor"))
+	return mtl4LibraryFunctionDescriptor(newObject(classMTL4LibraryFunctionDescriptor))
 }
 
 func (d mtl4LibraryFunctionDescriptor) setLibrary(l mtlLibrary) {
-	libraryFunctionDescriptorSetLibrary(d, l)
+	objc.SendVO(objc.ID(d), selSetLibrary, uintptr(l))
 }
 
 func (d mtl4LibraryFunctionDescriptor) setName(name id) {
-	libraryFunctionDescriptorSetName(d, name)
+	objc.SendVO(objc.ID(d), selSetName, uintptr(name))
 }

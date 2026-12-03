@@ -2,6 +2,8 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 type mtlComputePipelineState id
 
 func (p mtlComputePipelineState) release() {
@@ -9,9 +11,9 @@ func (p mtlComputePipelineState) release() {
 }
 
 func (p mtlComputePipelineState) maxTotalThreadsPerThreadgroup() uint {
-	return computePipelineStateMaxTotalThreadsPerThreadgroup(p)
+	return uint(objc.SendO(objc.ID(p), selMaxTotalThreadsPerThreadgroup))
 }
 
 func (p mtlComputePipelineState) reflection() id {
-	return computePipelineStateReflection(p)
+	return id(objc.SendO(objc.ID(p), selReflection))
 }

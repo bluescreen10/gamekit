@@ -2,48 +2,42 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 type mtl4RenderPipelineColorAttachmentDescriptor id
 
-func (d mtl4RenderPipelineColorAttachmentDescriptor) release() {
-	release(d)
-}
-
-func newMTL4RenderPipelineColorAttachmentDescriptor() mtl4RenderPipelineColorAttachmentDescriptor {
-	return mtl4RenderPipelineColorAttachmentDescriptor(newObject("MTL4RenderPipelineColorAttachmentDescriptor"))
-}
-
 func (d mtl4RenderPipelineColorAttachmentDescriptor) setPixelFormat(v mtlPixelFormat) {
-	renderPipelineColorAttachmentDescriptorSetPixelFormat(d, v)
+	objc.SendVO(objc.ID(d), selSetPixelFormat, uintptr(v))
 }
 
 func (d mtl4RenderPipelineColorAttachmentDescriptor) setWriteMask(v mtlColorWriteMask) {
-	renderPipelineColorAttachmentDescriptorSetWriteMask(d, v)
+	objc.SendVO(objc.ID(d), selSetWriteMask, uintptr(v))
 }
 
 func (d mtl4RenderPipelineColorAttachmentDescriptor) setBlendingState(v mtl4BlendState) {
-	renderPipelineColorAttachmentDescriptorSetBlendingState(d, v)
+	objc.SendVO(objc.ID(d), selSetBlendingState, uintptr(v))
 }
 
 func (d mtl4RenderPipelineColorAttachmentDescriptor) setSourceRGBBlendFactor(v mtlBlendFactor) {
-	renderPipelineColorAttachmentDescriptorSetSourceRGBBlendFactor(d, v)
+	objc.SendVO(objc.ID(d), selSetSourceRGBBlendFactor, uintptr(v))
 }
 
 func (d mtl4RenderPipelineColorAttachmentDescriptor) setDestinationRGBBlendFactor(v mtlBlendFactor) {
-	renderPipelineColorAttachmentDescriptorSetDestinationRGBBlendFactor(d, v)
+	objc.SendVO(objc.ID(d), selSetDestinationRGBBlendFactor, uintptr(v))
 }
 
 func (d mtl4RenderPipelineColorAttachmentDescriptor) setRgbBlendOperation(v mtlBlendOperation) {
-	renderPipelineColorAttachmentDescriptorSetRGBBlendOperation(d, v)
+	objc.SendVO(objc.ID(d), selSetRgbBlendOperation, uintptr(v))
 }
 
 func (d mtl4RenderPipelineColorAttachmentDescriptor) setSourceAlphaBlendFactor(v mtlBlendFactor) {
-	renderPipelineColorAttachmentDescriptorSetSourceAlphaBlendFactor(d, v)
+	objc.SendVO(objc.ID(d), selSetSourceAlphaBlendFactor, uintptr(v))
 }
 
 func (d mtl4RenderPipelineColorAttachmentDescriptor) setDestinationAlphaBlendFactor(v mtlBlendFactor) {
-	renderPipelineColorAttachmentDescriptorSetDestinationAlphaBlendFactor(d, v)
+	objc.SendVO(objc.ID(d), selSetDestinationAlphaBlendFactor, uintptr(v))
 }
 
 func (d mtl4RenderPipelineColorAttachmentDescriptor) setAlphaBlendOperation(v mtlBlendOperation) {
-	renderPipelineColorAttachmentDescriptorSetAlphaBlendOperation(d, v)
+	objc.SendVO(objc.ID(d), selSetAlphaBlendOperation, uintptr(v))
 }

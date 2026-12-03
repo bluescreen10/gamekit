@@ -2,6 +2,8 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 // mtlResidencySet keeps the backend's allocations resident for its command queue.
 type mtlResidencySet id
 
@@ -10,19 +12,19 @@ func (s mtlResidencySet) release() {
 }
 
 func (s mtlResidencySet) addAllocation(allocation id) {
-	residencySetAddAllocation(s, allocation)
+	objc.SendVO(objc.ID(s), selAddAllocation, uintptr(allocation))
 }
 
 func (s mtlResidencySet) removeAllocation(allocation id) {
-	residencySetRemoveAllocation(s, allocation)
+	objc.SendVO(objc.ID(s), selRemoveAllocation, uintptr(allocation))
 }
 
 func (s mtlResidencySet) commit() {
-	residencySetCommit(s)
+	objc.SendV(objc.ID(s), selCommit)
 }
 
 func (s mtlResidencySet) requestResidency() {
-	residencySetRequestResidency(s)
+	objc.SendV(objc.ID(s), selRequestResidency)
 }
 
 // enrol adds an allocation and immediately commits and requests its residency.

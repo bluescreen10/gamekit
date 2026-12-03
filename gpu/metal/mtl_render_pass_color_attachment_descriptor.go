@@ -2,18 +2,12 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 type mtlRenderPassColorAttachmentDescriptor id
 
-func (d mtlRenderPassColorAttachmentDescriptor) release() {
-	release(d)
-}
-
-func newMTLRenderPassColorAttachmentDescriptor() mtlRenderPassColorAttachmentDescriptor {
-	return mtlRenderPassColorAttachmentDescriptor(newObject("MTLRenderPassColorAttachmentDescriptor"))
-}
-
 func (d mtlRenderPassColorAttachmentDescriptor) setClearColor(red, green, blue, alpha float64) {
-	renderPassColorAttachmentDescriptorSetClearColor(d, red, green, blue, alpha)
+	objc.SendVC(objc.ID(d), selSetClearColor, objc.MTLClearColor{Red: red, Green: green, Blue: blue, Alpha: alpha})
 }
 
 func (d mtlRenderPassColorAttachmentDescriptor) setTexture(t mtlTexture) {

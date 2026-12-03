@@ -16,6 +16,8 @@ type (
 	PointerButtonCallback func(w *Window, button pointer.Button, action pointer.ButtonAction, mods keyboard.ModifierKey)
 )
 
+// SetKeyCallback stores the key callback and returns the previous one. A build
+// without native windows reports no events.
 func (w *Window) SetKeyCallback(cb KeyCallback) KeyCallback {
 	if w == nil {
 		return nil
@@ -27,6 +29,8 @@ func (w *Window) SetKeyCallback(cb KeyCallback) KeyCallback {
 	return previous
 }
 
+// SetCharCallback stores the text callback and returns the previous one. A build
+// without native windows reports no events.
 func (w *Window) SetCharCallback(cb CharCallback) CharCallback {
 	if w == nil {
 		return nil
@@ -38,6 +42,8 @@ func (w *Window) SetCharCallback(cb CharCallback) CharCallback {
 	return previous
 }
 
+// SetScrollCallback stores the scroll callback and returns the previous one. A build
+// without native windows reports no events.
 func (w *Window) SetScrollCallback(cb ScrollCallback) ScrollCallback {
 	if w == nil {
 		return nil
@@ -49,6 +55,8 @@ func (w *Window) SetScrollCallback(cb ScrollCallback) ScrollCallback {
 	return previous
 }
 
+// SetPointerButtonCallback stores the pointer button callback and returns the previous one. A build
+// without native windows reports no events.
 func (w *Window) SetPointerButtonCallback(cb PointerButtonCallback) PointerButtonCallback {
 	if w == nil {
 		return nil
@@ -60,8 +68,8 @@ func (w *Window) SetPointerButtonCallback(cb PointerButtonCallback) PointerButto
 	return previous
 }
 
-// GetScroll returns zeroes when native windows are unavailable.
-func (w *Window) GetScroll() (x, y float64) {
+// ScrollOffset returns zeroes when native windows are unavailable.
+func (w *Window) ScrollOffset() (x, y float64) {
 	return 0, 0
 }
 
@@ -69,8 +77,8 @@ func (w *Window) GetScroll() (x, y float64) {
 func (w *Window) SetPointerMode(pointer.Mode) {
 }
 
-// GetPointerMode reports the normal cursor when native windows are unavailable.
-func (w *Window) GetPointerMode() pointer.Mode {
+// PointerMode reports the normal cursor when native windows are unavailable.
+func (w *Window) PointerMode() pointer.Mode {
 	return pointer.Normal
 }
 

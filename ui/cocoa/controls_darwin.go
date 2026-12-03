@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bluescreen10/gamekit/internal/objc"
 	"github.com/bluescreen10/gamekit/ui"
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 	"github.com/bluescreen10/gamekit/ui/internal/unsupported"
@@ -16,8 +17,8 @@ import (
 
 // ---- Targets ----
 
-// controlTarget is the state of GKControlTarget, which reports the actions
-// and the text changes of the controls of a view as the events of the view.
+// controlTarget is the state of GKControlTarget. It reports the actions and the
+// text changes of the controls of a view as the events of that view.
 type controlTarget struct {
 	owner id
 	// event returns the event of an action of a control.
@@ -25,42 +26,42 @@ type controlTarget struct {
 }
 
 var controlTargetClass = sync.OnceValue(func() id {
-	return defineClass("GKControlTarget", "NSObject",
+	return objc.DefineClass("GKControlTarget", "NSObject",
 		[]string{"NSTextFieldDelegate", "NSComboBoxDelegate", "NSSearchFieldDelegate"},
-		method{"fire:", "v:o", func(self id, sender uintptr) {
-			target := boundObject(self).(*controlTarget)
+		objc.Method{Selector: "fire:", Shape: "v:o", Function: func(self id, sender uintptr) {
+			target := objc.Bound(self).(*controlTarget)
 			sendFromView(target.owner, target.event(id(sender)))
 		}},
-		method{"controlTextDidChange:", "v:o", func(self id, _ uintptr) {
-			sendFromView(boundObject(self).(*controlTarget).owner, component.TextChangeEvent{})
+		objc.Method{Selector: "controlTextDidChange:", Shape: "v:o", Function: func(self id, _ uintptr) {
+			sendFromView(objc.Bound(self).(*controlTarget).owner, component.TextChangeEvent{})
 		}},
-		method{"comboBoxSelectionDidChange:", "v:o", func(self id, notification uintptr) {
-			combo := id(sendO(id(notification), selector("object")))
-			index := int(sendO(combo, selector("indexOfSelectedItem")))
-			if index < 0 || index >= int(sendO(combo, selector("numberOfItems"))) {
+		objc.Method{Selector: "comboBoxSelectionDidChange:", Shape: "v:o", Function: func(self id, notification uintptr) {
+			combo := id(objc.SendO(id(notification), selObject))
+			index := int(objc.SendO(combo, selIndexOfSelectedItem))
+			if index < 0 || index >= int(objc.SendO(combo, selNumberOfItems)) {
 				return
 			}
-			item := nsString{nsObject{id(sendOO(combo, selector("itemObjectValueAtIndex:"), uintptr(index)))}}
-			sendFromView(boundObject(self).(*controlTarget).owner, component.TextChangeEvent{Text: item.goString()})
+			item := nsString{nsObject{id(objc.SendOO(combo, selItemObjectValueAtIndex, uintptr(index)))}}
+			sendFromView(objc.Bound(self).(*controlTarget).owner, component.TextChangeEvent{Text: item.goString()})
 		}},
 		// controlTextDidBeginEditing: gives the field editor the spell
 		// checking and the pending selection of a GKTextField.
-		method{"controlTextDidBeginEditing:", "v:o", func(self id, notification uintptr) {
-			field := id(sendO(id(notification), selector("object")))
-			state, ok := boundObject(field).(*textField)
+		objc.Method{Selector: "controlTextDidBeginEditing:", Shape: "v:o", Function: func(self id, notification uintptr) {
+			field := id(objc.SendO(id(notification), selObject))
+			state, ok := objc.Bound(field).(*textField)
 			if !ok {
 				return
 			}
-			info := nsDictionary{nsObject{id(sendO(id(notification), selector("userInfo")))}}
+			info := nsDictionary{nsObject{id(objc.SendO(id(notification), selUserInfo))}}
 			if editor := info.objectForKey(newString("NSFieldEditor").id); editor != 0 {
 				state.beginEditing(editor)
 			}
 		}},
 		// choose: puts a suggestion of a search field into the field.
-		method{"choose:", "v:o", func(self id, item uintptr) {
-			owner := boundObject(self).(*controlTarget).owner
-			title := nsString{nsObject{id(sendO(id(item), selector("title")))}}
-			sendVO(owner, selector("setStringValue:"), uintptr(title.id))
+		objc.Method{Selector: "choose:", Shape: "v:o", Function: func(self id, item uintptr) {
+			owner := objc.Bound(self).(*controlTarget).owner
+			title := nsString{nsObject{id(objc.SendO(id(item), selTitle))}}
+			objc.SendVO(owner, selSetStringValue, uintptr(title.id))
 			sendFromView(owner, component.TextChangeEvent{})
 			sendFromView(owner, component.SubmitEvent{})
 		}},
@@ -72,9 +73,9 @@ var controlTargetClass = sync.OnceValue(func() id {
 // control does not retain.
 func newControlTarget(owner id, control nsControl, event func(sender id) any) id {
 	target := newObject(controlTargetClass())
-	bindObject(target, &controlTarget{owner: owner, event: event})
+	objc.Bind(target, &controlTarget{owner: owner, event: event})
 	control.setTarget(target)
-	control.setAction(selector("fire:"))
+	control.setAction(selFire)
 	return target
 }
 
@@ -106,39 +107,39 @@ func (win *nativeWindow) adoptControl(view nsView, targets ...id) *nativeView {
 // leave.
 var rowViewClass = sync.OnceValue(func() id {
 	layoutViewClass()
-	return defineClass("GKRowView", "GKLayoutView", nil,
-		method{"layout", "v:", func(self id) {
-			superSendV(self, layoutViewClass(), selector("layout"))
+	return objc.DefineClass("GKRowView", "GKLayoutView", nil,
+		objc.Method{Selector: "layout", Shape: "v:", Function: func(self id) {
+			objc.SuperSendV(self, layoutViewClass(), selLayout)
 			bounds := asView(self).bounds()
 			subviews := asView(self).subviews().objects()
 			x := 0.0
 			for i, object := range subviews {
 				view := asView(object)
 				size := view.fittingSize()
-				width := size.width
+				width := size.Width
 				if i == len(subviews)-1 {
-					width = max(size.width, bounds.size.width-x)
+					width = max(size.Width, bounds.Size.Width-x)
 				}
-				if i == 0 && len(subviews) > 1 && view.isKindOfClass(classNamed("NSTextField")) &&
+				if i == 0 && len(subviews) > 1 && view.isKindOfClass(classNSTextField) &&
 					(nsTextField{nsControl{view}}).isEditable() {
 					rest := 0.0
 					for _, other := range subviews[1:] {
-						rest += asView(other).fittingSize().width + 4
+						rest += asView(other).fittingSize().Width + 4
 					}
-					width = max(40, bounds.size.width-rest)
+					width = max(40, bounds.Size.Width-rest)
 				}
-				view.setFrame(makeRect(x, (bounds.size.height-size.height)/2, width, size.height))
+				view.setFrame(objc.MakeRect(x, (bounds.Size.Height-size.Height)/2, width, size.Height))
 				x += width + 4
 			}
 		}},
-		method{"fittingSize", "s:", func(self id) nsSize {
+		objc.Method{Selector: "fittingSize", Shape: "s:", Function: func(self id) nsSize {
 			var size nsSize
 			for _, object := range asView(self).subviews().objects() {
 				fitting := asView(object).fittingSize()
-				size.width += fitting.width + 4
-				size.height = max(size.height, fitting.height)
+				size.Width += fitting.Width + 4
+				size.Height = max(size.Height, fitting.Height)
 			}
-			size.width = max(0, size.width-4)
+			size.Width = max(0, size.Width-4)
 			return size
 		}},
 	)
@@ -147,7 +148,7 @@ var rowViewClass = sync.OnceValue(func() id {
 // ---- Toggle button ----
 
 func (win *nativeWindow) NewToggleButton(text string, source ui.IconSource, checked, toolbar bool) component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	const (
 		nsButtonTypePushOnPushOff   = 1
 		nsBezelStyleRounded         = 1
@@ -157,7 +158,7 @@ func (win *nativeWindow) NewToggleButton(text string, source ui.IconSource, chec
 	)
 	button := buttonWithTitle(text, 0, 0)
 	button.retain()
-	sendVO(button.id, selector("setButtonType:"), nsButtonTypePushOnPushOff)
+	objc.SendVO(button.id, selSetButtonType, nsButtonTypePushOnPushOff)
 	if toolbar {
 		button.setBezelStyle(nsBezelStyleTexturedRounded)
 	} else {
@@ -170,7 +171,7 @@ func (win *nativeWindow) NewToggleButton(text string, source ui.IconSource, chec
 	if !icon.isNil() {
 		position = nsImageLeading
 	}
-	sendVO(button.id, selector("setImagePosition:"), uintptr(position))
+	objc.SendVO(button.id, selSetImagePosition, uintptr(position))
 	button.setState(stateValue(checked))
 	target := newControlTarget(button.id, button.nsControl, constantEvent(component.ChangeEvent{}))
 	return componentView(win.adoptControl(button.nsView, target))
@@ -204,52 +205,52 @@ func (s *switchView) updateValue() {
 	if description != "" {
 		text = uintptr(newString(description).id)
 	}
-	sendVO(s.control.id, selector("setAccessibilityValueDescription:"), text)
+	objc.SendVO(s.control.id, selSetAccessibilityValueDescription, text)
 }
 
 var switchViewClass = sync.OnceValue(func() id {
 	layoutViewClass()
-	return defineClass("GKSwitchView", "GKLayoutView", nil,
-		method{"gkAccessibleElement", "o:", func(self id) uintptr {
-			return uintptr(boundObject(self).(*switchView).control.id)
+	return objc.DefineClass("GKSwitchView", "GKLayoutView", nil,
+		objc.Method{Selector: "gkAccessibleElement", Shape: "o:", Function: func(self id) uintptr {
+			return uintptr(objc.Bound(self).(*switchView).control.id)
 		}},
-		method{"layout", "v:", func(self id) {
-			superSendV(self, layoutViewClass(), selector("layout"))
-			state := boundObject(self).(*switchView)
+		objc.Method{Selector: "layout", Shape: "v:", Function: func(self id) {
+			objc.SuperSendV(self, layoutViewClass(), selLayout)
+			state := objc.Bound(self).(*switchView)
 			bounds := asView(self).bounds()
 			toggle := state.control.fittingSize()
-			state.control.setFrame(makeRect(bounds.size.width-toggle.width, (bounds.size.height-toggle.height)/2,
-				toggle.width, toggle.height))
+			state.control.setFrame(objc.MakeRect(bounds.Size.Width-toggle.Width, (bounds.Size.Height-toggle.Height)/2,
+				toggle.Width, toggle.Height))
 			text := state.label.fittingSize()
-			state.label.setFrame(makeRect(0, (bounds.size.height-text.height)/2,
-				max(0, bounds.size.width-toggle.width-8), text.height))
+			state.label.setFrame(objc.MakeRect(0, (bounds.Size.Height-text.Height)/2,
+				max(0, bounds.Size.Width-toggle.Width-8), text.Height))
 		}},
-		method{"fittingSize", "s:", func(self id) nsSize {
-			state := boundObject(self).(*switchView)
+		objc.Method{Selector: "fittingSize", Shape: "s:", Function: func(self id) nsSize {
+			state := objc.Bound(self).(*switchView)
 			toggle := state.control.fittingSize()
 			var text nsSize
 			if state.label.stringValue() != "" {
 				text = state.label.fittingSize()
 			}
 			gap := 0.0
-			if text.width > 0 {
+			if text.Width > 0 {
 				gap = 8
 			}
-			return nsSize{width: text.width + gap + toggle.width, height: max(text.height, toggle.height)}
+			return nsSize{Width: text.Width + gap + toggle.Width, Height: max(text.Height, toggle.Height)}
 		}},
 	)
 })
 
 func (win *nativeWindow) NewSwitch(text, onText, offText string, checked bool, size int) component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	view := newView(switchViewClass(), nsRect{})
-	control := nsControl{newView(classNamed("NSSwitch"), nsRect{})}
+	control := nsControl{newView(classNSSwitch, nsRect{})}
 	control.autorelease()
 	control.setControlSize(size)
 	control.setState(stateValue(checked))
 	control.setAccessibilityLabel(text)
 	state := &switchView{control: control, label: labelWithString(text), onText: onText, offText: offText}
-	bindObject(view.id, state)
+	objc.Bind(view.id, state)
 	state.updateValue()
 	view.addSubview(state.label.nsView)
 	view.addSubview(control.nsView)
@@ -261,7 +262,7 @@ func (win *nativeWindow) NewSwitch(text, onText, offText string, checked bool, s
 }
 
 func (view *nativeView) switchView() *switchView {
-	state, _ := boundObject(view.object).(*switchView)
+	state, _ := objc.Bound(view.object).(*switchView)
 	return state
 }
 
@@ -275,7 +276,7 @@ func (view *nativeView) ConfigureSwitch(text string, checked bool) {
 	if state == nil {
 		return
 	}
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	state.label.setStringValue(text)
 	state.control.setAccessibilityLabel(text)
 	state.control.setState(stateValue(checked))
@@ -317,29 +318,29 @@ func (p *passwordField) setRevealed(revealed bool) {
 
 var passwordFieldClass = sync.OnceValue(func() id {
 	layoutViewClass()
-	return defineClass("GKPasswordField", "GKLayoutView", nil,
-		method{"gkAccessibleElement", "o:", func(self id) uintptr {
-			return uintptr(boundObject(self).(*passwordField).active().id)
+	return objc.DefineClass("GKPasswordField", "GKLayoutView", nil,
+		objc.Method{Selector: "gkAccessibleElement", Shape: "o:", Function: func(self id) uintptr {
+			return uintptr(objc.Bound(self).(*passwordField).active().id)
 		}},
-		method{"layout", "v:", func(self id) {
-			superSendV(self, layoutViewClass(), selector("layout"))
-			state := boundObject(self).(*passwordField)
+		objc.Method{Selector: "layout", Shape: "v:", Function: func(self id) {
+			objc.SuperSendV(self, layoutViewClass(), selLayout)
+			state := objc.Bound(self).(*passwordField)
 			bounds := asView(self).bounds()
 			button := 0.0
 			if !state.reveal.isHidden() {
 				button = 24
 			}
-			field := makeRect(0, 0, max(0, bounds.size.width-button), bounds.size.height)
+			field := objc.MakeRect(0, 0, max(0, bounds.Size.Width-button), bounds.Size.Height)
 			state.secure.setFrame(field)
 			state.plain.setFrame(field)
-			state.reveal.setFrame(makeRect(bounds.size.width-22, (bounds.size.height-20)/2, 20, 20))
+			state.reveal.setFrame(objc.MakeRect(bounds.Size.Width-22, (bounds.Size.Height-20)/2, 20, 20))
 		}},
-		method{"fittingSize", "s:", func(self id) nsSize {
-			state := boundObject(self).(*passwordField)
-			return nsSize{width: 200, height: max(22, state.secure.fittingSize().height)}
+		objc.Method{Selector: "fittingSize", Shape: "s:", Function: func(self id) nsSize {
+			state := objc.Bound(self).(*passwordField)
+			return nsSize{Width: 200, Height: max(22, state.secure.fittingSize().Height)}
 		}},
-		method{"toggle:", "v:o", func(self id, _ uintptr) {
-			state := boundObject(self).(*passwordField)
+		objc.Method{Selector: "toggle:", Shape: "v:o", Function: func(self id, _ uintptr) {
+			state := objc.Bound(self).(*passwordField)
 			state.setRevealed(!state.isRevealed)
 			sendFromView(self, component.ExpandEvent{Expanded: state.isRevealed})
 		}},
@@ -347,16 +348,16 @@ var passwordFieldClass = sync.OnceValue(func() id {
 })
 
 func (win *nativeWindow) NewPasswordField(placeholder string, hasRevealButton bool) component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	view := newView(passwordFieldClass(), nsRect{})
 	state := &passwordField{
-		secure: nsTextField{nsControl{newView(classNamed("NSSecureTextField"), nsRect{})}},
-		plain:  nsTextField{nsControl{newView(classNamed("NSTextField"), nsRect{})}},
-		reveal: buttonWithImage(systemSymbol("eye", "Show password"), view.id, selector("toggle:")),
+		secure: nsTextField{nsControl{newView(classNSSecureTextField, nsRect{})}},
+		plain:  nsTextField{nsControl{newView(classNSTextField, nsRect{})}},
+		reveal: buttonWithImage(systemSymbol("eye", "Show password"), view.id, selToggle),
 	}
 	state.secure.autorelease()
 	state.plain.autorelease()
-	bindObject(view.id, state)
+	objc.Bind(view.id, state)
 	state.reveal.setBordered(false)
 	state.reveal.setHidden(!hasRevealButton)
 	var targets []id
@@ -373,7 +374,7 @@ func (win *nativeWindow) NewPasswordField(placeholder string, hasRevealButton bo
 }
 
 func (view *nativeView) passwordField() *passwordField {
-	state, _ := boundObject(view.object).(*passwordField)
+	state, _ := objc.Bound(view.object).(*passwordField)
 	return state
 }
 
@@ -382,7 +383,7 @@ func (view *nativeView) PasswordText() string {
 	if state == nil {
 		return ""
 	}
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	return state.active().stringValue()
 }
 
@@ -391,7 +392,7 @@ func (view *nativeView) SetPassword(text, placeholder string, isRevealed bool) {
 	if state == nil {
 		return
 	}
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	state.setRevealed(isRevealed)
 	state.active().setStringValue(text)
 	state.secure.setPlaceholderString(placeholder)
@@ -401,12 +402,12 @@ func (view *nativeView) SetPassword(text, placeholder string, isRevealed bool) {
 // ---- Search field ----
 
 func (win *nativeWindow) NewSearchField(text, placeholder string) component.NativeView {
-	defer autoreleasePool()()
-	field := nsTextField{nsControl{newView(classNamed("NSSearchField"), nsRect{})}}
+	defer objc.AutoreleasePool()()
+	field := nsTextField{nsControl{newView(classNSSearchField, nsRect{})}}
 	field.setStringValue(text)
 	field.setPlaceholderString(placeholder)
-	sendVO(field.id, selector("setSendsSearchStringImmediately:"), boolArgument(false))
-	sendVO(field.id, selector("setSendsWholeSearchString:"), boolArgument(true))
+	objc.SendVO(field.id, selSetSendsSearchStringImmediately, boolArgument(false))
+	objc.SendVO(field.id, selSetSendsWholeSearchString, boolArgument(true))
 	target := newControlTarget(field.id, field.nsControl, constantEvent(component.SubmitEvent{}))
 	field.setDelegate(target)
 	return componentView(win.adoptControl(field.nsView, target))
@@ -418,19 +419,19 @@ func (view *nativeView) SetSuggestions(suggestions []string) {
 	if view == nil || len(view.owned) == 0 {
 		return
 	}
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	menu := newMenu("Suggestions")
 	(nsObject{menu}).autorelease()
 	for _, suggestion := range suggestions {
-		item := newMenuItem(newString(suggestion), selector("choose:"), "")
-		sendVO(item, selector("setTarget:"), uintptr(view.owned[0]))
-		sendVO(menu, selector("addItem:"), uintptr(item))
+		item := newMenuItem(newString(suggestion), selChoose, "")
+		objc.SendVO(item, selSetTarget, uintptr(view.owned[0]))
+		objc.SendVO(menu, selAddItem, uintptr(item))
 	}
 	var template uintptr
 	if len(suggestions) > 0 {
 		template = uintptr(menu)
 	}
-	sendVO(view.object, selector("setSearchMenuTemplate:"), template)
+	objc.SendVO(view.object, selSetSearchMenuTemplate, template)
 }
 
 // ---- Number field ----
@@ -443,25 +444,25 @@ type numberField struct {
 
 var numberFieldClass = sync.OnceValue(func() id {
 	rowViewClass()
-	return defineClass("GKNumberField", "GKRowView", nil,
-		method{"gkAccessibleElement", "o:", func(self id) uintptr {
-			return uintptr(boundObject(self).(*numberField).field.id)
+	return objc.DefineClass("GKNumberField", "GKRowView", nil,
+		objc.Method{Selector: "gkAccessibleElement", Shape: "o:", Function: func(self id) uintptr {
+			return uintptr(objc.Bound(self).(*numberField).field.id)
 		}},
-		method{"fittingSize", "s:", func(self id) nsSize {
-			state := boundObject(self).(*numberField)
-			return nsSize{width: 120, height: max(22, state.stepper.fittingSize().height)}
+		objc.Method{Selector: "fittingSize", Shape: "s:", Function: func(self id) nsSize {
+			state := objc.Bound(self).(*numberField)
+			return nsSize{Width: 120, Height: max(22, state.stepper.fittingSize().Height)}
 		}},
-		method{"fieldChanged:", "v:o", func(self id, _ uintptr) {
-			state := boundObject(self).(*numberField)
-			minimum := sendD(state.stepper.id, selector("minValue"))
-			maximum := sendD(state.stepper.id, selector("maxValue"))
+		objc.Method{Selector: "fieldChanged:", Shape: "v:o", Function: func(self id, _ uintptr) {
+			state := objc.Bound(self).(*numberField)
+			minimum := objc.SendD(state.stepper.id, selMinValue)
+			maximum := objc.SendD(state.stepper.id, selMaxValue)
 			value := max(minimum, min(maximum, state.field.doubleValue()))
 			state.stepper.setDoubleValue(value)
 			state.field.setDoubleValue(value)
 			sendFromView(self, component.ChangeEvent{})
 		}},
-		method{"stepped:", "v:o", func(self id, _ uintptr) {
-			state := boundObject(self).(*numberField)
+		objc.Method{Selector: "stepped:", Shape: "v:o", Function: func(self id, _ uintptr) {
+			state := objc.Bound(self).(*numberField)
 			state.field.setDoubleValue(state.stepper.doubleValue())
 			sendFromView(self, component.ChangeEvent{})
 		}},
@@ -471,51 +472,51 @@ var numberFieldClass = sync.OnceValue(func() id {
 // newStepper returns a stepper from minimum to maximum by step, or by 1 for
 // a step that is not positive.
 func newStepper(minimum, maximum, value, step float64, wraps bool) nsControl {
-	stepper := nsControl{newView(classNamed("NSStepper"), nsRect{})}
-	sendVD(stepper.id, selector("setMinValue:"), minimum)
-	sendVD(stepper.id, selector("setMaxValue:"), maximum)
+	stepper := nsControl{newView(classNSStepper, nsRect{})}
+	objc.SendVD(stepper.id, selSetMinValue, minimum)
+	objc.SendVD(stepper.id, selSetMaxValue, maximum)
 	if step <= 0 {
 		step = 1
 	}
-	sendVD(stepper.id, selector("setIncrement:"), step)
-	sendVO(stepper.id, selector("setValueWraps:"), boolArgument(wraps))
+	objc.SendVD(stepper.id, selSetIncrement, step)
+	objc.SendVO(stepper.id, selSetValueWraps, boolArgument(wraps))
 	stepper.setDoubleValue(value)
 	return stepper
 }
 
 func (win *nativeWindow) NewNumberField(minimum, maximum, value, step float64, decimals int) component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	view := newView(numberFieldClass(), nsRect{})
-	formatter := newObject(classNamed("NSNumberFormatter"))
+	formatter := newObject(classNSNumberFormatter)
 	(nsObject{formatter}).autorelease()
 	const nsNumberFormatterDecimalStyle = 1
-	sendVO(formatter, selector("setNumberStyle:"), nsNumberFormatterDecimalStyle)
-	sendVO(formatter, selector("setMinimum:"), uintptr(numberWithDouble(minimum).id))
-	sendVO(formatter, selector("setMaximum:"), uintptr(numberWithDouble(maximum).id))
-	sendVO(formatter, selector("setMinimumFractionDigits:"), uintptr(decimals))
-	sendVO(formatter, selector("setMaximumFractionDigits:"), uintptr(decimals))
-	sendVO(formatter, selector("setUsesGroupingSeparator:"), boolArgument(false))
+	objc.SendVO(formatter, selSetNumberStyle, nsNumberFormatterDecimalStyle)
+	objc.SendVO(formatter, selSetMinimum, uintptr(numberWithDouble(minimum).id))
+	objc.SendVO(formatter, selSetMaximum, uintptr(numberWithDouble(maximum).id))
+	objc.SendVO(formatter, selSetMinimumFractionDigits, uintptr(decimals))
+	objc.SendVO(formatter, selSetMaximumFractionDigits, uintptr(decimals))
+	objc.SendVO(formatter, selSetUsesGroupingSeparator, boolArgument(false))
 	state := &numberField{
-		field:   nsTextField{nsControl{newView(classNamed("NSTextField"), nsRect{})}},
+		field:   nsTextField{nsControl{newView(classNSTextField, nsRect{})}},
 		stepper: newStepper(minimum, maximum, value, step, false),
 	}
 	state.field.autorelease()
 	state.stepper.autorelease()
-	bindObject(view.id, state)
-	sendVO(state.field.id, selector("setFormatter:"), uintptr(formatter))
+	objc.Bind(view.id, state)
+	objc.SendVO(state.field.id, selSetFormatter, uintptr(formatter))
 	state.field.setAlignment(nsTextAlignmentRight)
 	state.field.setDoubleValue(value)
 	state.field.setTarget(view.id)
-	state.field.setAction(selector("fieldChanged:"))
+	state.field.setAction(selFieldChanged)
 	state.stepper.setTarget(view.id)
-	state.stepper.setAction(selector("stepped:"))
+	state.stepper.setAction(selStepped)
 	view.addSubview(state.field.nsView)
 	view.addSubview(state.stepper.nsView)
 	return componentView(win.adoptControl(view))
 }
 
 func (view *nativeView) NumberFieldValue() float64 {
-	state, _ := boundObject(view.object).(*numberField)
+	state, _ := objc.Bound(view.object).(*numberField)
 	if state == nil {
 		return 0
 	}
@@ -523,7 +524,7 @@ func (view *nativeView) NumberFieldValue() float64 {
 }
 
 func (view *nativeView) SetNumberFieldValue(value float64) {
-	state, _ := boundObject(view.object).(*numberField)
+	state, _ := objc.Bound(view.object).(*numberField)
 	if state == nil {
 		return
 	}
@@ -534,11 +535,11 @@ func (view *nativeView) SetNumberFieldValue(value float64) {
 // ---- Editable combo ----
 
 func (win *nativeWindow) NewComboBox(text string, items []string) component.NativeView {
-	defer autoreleasePool()()
-	combo := nsTextField{nsControl{newView(classNamed("NSComboBox"), nsRect{})}}
-	sendVO(combo.id, selector("setUsesDataSource:"), boolArgument(false))
-	sendVO(combo.id, selector("setCompletes:"), boolArgument(true))
-	sendVO(combo.id, selector("addItemsWithObjectValues:"), uintptr(newStringArray(items).id))
+	defer objc.AutoreleasePool()()
+	combo := nsTextField{nsControl{newView(classNSComboBox, nsRect{})}}
+	objc.SendVO(combo.id, selSetUsesDataSource, boolArgument(false))
+	objc.SendVO(combo.id, selSetCompletes, boolArgument(true))
+	objc.SendVO(combo.id, selAddItemsWithObjectValues, uintptr(newStringArray(items).id))
 	combo.setStringValue(text)
 	target := newControlTarget(combo.id, combo.nsControl, constantEvent(component.SubmitEvent{}))
 	combo.setDelegate(target)
@@ -547,25 +548,25 @@ func (win *nativeWindow) NewComboBox(text string, items []string) component.Nati
 
 // SetComboItems replaces the items of a combo box and keeps its text.
 func (view *nativeView) SetComboItems(items []string) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	combo := nsControl{asView(view.object)}
 	text := combo.stringValue()
-	sendV(combo.id, selector("removeAllItems"))
-	sendVO(combo.id, selector("addItemsWithObjectValues:"), uintptr(newStringArray(items).id))
+	objc.SendV(combo.id, selRemoveAllItems)
+	objc.SendVO(combo.id, selAddItemsWithObjectValues, uintptr(newStringArray(items).id))
 	combo.setStringValue(text)
 }
 
 // ---- Segmented control ----
 
 func (win *nativeWindow) NewSegmentedControl(items []ui.Segment, mode ui.SelectionMode) component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	const (
 		nsSegmentSwitchTrackingSelectOne = 0
 		nsSegmentSwitchTrackingSelectAny = 1
 		nsSegmentSwitchTrackingMomentary = 2
 	)
-	control := nsControl{newView(classNamed("NSSegmentedControl"), nsRect{})}
-	sendVO(control.id, selector("setSegmentCount:"), uintptr(len(items)))
+	control := nsControl{newView(classNSSegmentedControl, nsRect{})}
+	objc.SendVO(control.id, selSetSegmentCount, uintptr(len(items)))
 	tracking := nsSegmentSwitchTrackingSelectOne
 	switch mode {
 	case 0:
@@ -573,55 +574,55 @@ func (win *nativeWindow) NewSegmentedControl(items []ui.Segment, mode ui.Selecti
 	case 2:
 		tracking = nsSegmentSwitchTrackingSelectAny
 	}
-	sendVO(control.id, selector("setTrackingMode:"), uintptr(tracking))
+	objc.SendVO(control.id, selSetTrackingMode, uintptr(tracking))
 	for i, item := range items {
-		sendVOO(control.id, selector("setLabel:forSegment:"), uintptr(newString(item.Text).id), uintptr(i))
+		objc.SendVOO(control.id, selSetLabelForSegment, uintptr(newString(item.Text).id), uintptr(i))
 		icon := iconImage(item.Icon, 0)
-		sendVOO(control.id, selector("setImage:forSegment:"), uintptr(icon.id), uintptr(i))
+		objc.SendVOO(control.id, selSetImageForSegment, uintptr(icon.id), uintptr(i))
 		icon.release()
-		sendVOO(control.id, selector("setEnabled:forSegment:"), boolArgument(item.Enabled), uintptr(i))
+		objc.SendVOO(control.id, selSetEnabledForSegment, boolArgument(item.Enabled), uintptr(i))
 	}
 	target := newControlTarget(control.id, control, constantEvent(component.ChangeEvent{}))
 	return componentView(win.adoptControl(control.nsView, target))
 }
 
 func (view *nativeView) IsSegmentSelected(index int) bool {
-	return sendBO(view.object, selector("isSelectedForSegment:"), uintptr(index))
+	return objc.SendBO(view.object, selIsSelectedForSegment, uintptr(index))
 }
 
 // ClickedSegment returns the index of the segment that the user clicked last,
 // or -1.
 func (view *nativeView) ClickedSegment() int {
-	return int(sendO(view.object, selector("selectedSegment")))
+	return int(objc.SendO(view.object, selSelectedSegment))
 }
 
 func (view *nativeView) SetSegmentSelected(index int, isSelected bool) {
-	sendVOO(view.object, selector("setSelected:forSegment:"), boolArgument(isSelected), uintptr(index))
+	objc.SendVOO(view.object, selSetSelectedForSegment, boolArgument(isSelected), uintptr(index))
 }
 
 // ---- Stepper and dial ----
 
 func (win *nativeWindow) NewStepper(minimum, maximum, value, step float64, wraps bool) component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	stepper := newStepper(minimum, maximum, value, step, wraps)
 	target := newControlTarget(stepper.id, stepper, constantEvent(component.ChangeEvent{}))
 	return componentView(win.adoptControl(stepper.nsView, target))
 }
 
-// NewDial makes a circular slider. The component wraps the values that it
-// sets; the circular slider of AppKit stops at its ends when the user drags
-// it, so wraps is not used here.
+// NewDial makes a circular slider. The component wraps the values that it sets.
+// The circular slider of AppKit stops at its ends when the user drags it, so
+// NewDial does not use wraps.
 func (win *nativeWindow) NewDial(minimum, maximum, value, step float64, wraps bool) component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	const nsSliderTypeCircular = 1
-	dial := nsControl{newView(classNamed("NSSlider"), nsRect{})}
-	sendVO(dial.id, selector("setSliderType:"), nsSliderTypeCircular)
-	sendVD(dial.id, selector("setMinValue:"), minimum)
-	sendVD(dial.id, selector("setMaxValue:"), maximum)
+	dial := nsControl{newView(classNSSlider, nsRect{})}
+	objc.SendVO(dial.id, selSetSliderType, nsSliderTypeCircular)
+	objc.SendVD(dial.id, selSetMinValue, minimum)
+	objc.SendVD(dial.id, selSetMaxValue, maximum)
 	dial.setDoubleValue(value)
 	if step > 0 {
-		sendVO(dial.id, selector("setNumberOfTickMarks:"), uintptr(math.Floor((maximum-minimum)/step)+1))
-		sendVO(dial.id, selector("setAllowsTickMarkValuesOnly:"), boolArgument(true))
+		objc.SendVO(dial.id, selSetNumberOfTickMarks, uintptr(math.Floor((maximum-minimum)/step)+1))
+		objc.SendVO(dial.id, selSetAllowsTickMarkValuesOnly, boolArgument(true))
 	}
 	target := newControlTarget(dial.id, dial, constantEvent(component.ChangeEvent{}))
 	return componentView(win.adoptControl(dial.nsView, target))
@@ -642,8 +643,8 @@ func (view *nativeView) SetControlValue(value float64) {
 type rangeSlider struct {
 	minimum, maximum, step float64
 	lower, upper           float64
-	// dragging is the knob that the mouse drags, and focusedKnob the knob
-	// that the arrow keys move: 0 for the lower and 1 for the upper.
+	// dragging is the knob that the mouse drags. focusedKnob is the knob that
+	// the arrow keys move. 0 is the lower knob and 1 is the upper knob.
 	dragging, focusedKnob int
 }
 
@@ -685,34 +686,34 @@ func (r *rangeSlider) report(slider id) {
 }
 
 var rangeSliderClass = sync.OnceValue(func() id {
-	return defineClass("GKRangeSlider", "NSControl", nil,
-		method{"isFlipped", "b:", func(id) bool { return true }},
-		method{"acceptsFirstResponder", "b:", func(id) bool { return true }},
-		method{"isAccessibilityElement", "b:", func(id) bool { return true }},
-		method{"accessibilityRole", "o:", func(id) uintptr {
+	return objc.DefineClass("GKRangeSlider", "NSControl", nil,
+		objc.Method{Selector: "isFlipped", Shape: "b:", Function: func(id) bool { return true }},
+		objc.Method{Selector: "acceptsFirstResponder", Shape: "b:", Function: func(id) bool { return true }},
+		objc.Method{Selector: "isAccessibilityElement", Shape: "b:", Function: func(id) bool { return true }},
+		objc.Method{Selector: "accessibilityRole", Shape: "o:", Function: func(id) uintptr {
 			return uintptr(constantString("NSAccessibilitySliderRole").id)
 		}},
-		method{"fittingSize", "s:", func(id) nsSize { return nsSize{width: 160, height: 22} }},
-		method{"drawRect:", "v:r", func(self id, _ nsRect) {
-			state := boundObject(self).(*rangeSlider)
+		objc.Method{Selector: "fittingSize", Shape: "s:", Function: func(id) nsSize { return nsSize{Width: 160, Height: 22} }},
+		objc.Method{Selector: "drawRect:", Shape: "v:r", Function: func(self id, _ nsRect) {
+			state := objc.Bound(self).(*rangeSlider)
 			view := asView(self)
 			bounds := view.bounds()
-			middle := bounds.size.height / 2
-			track := makeRect(rangeSliderInset, middle-2, max(0, bounds.size.width-rangeSliderInset*2), 4)
+			middle := bounds.Size.Height / 2
+			track := objc.MakeRect(rangeSliderInset, middle-2, max(0, bounds.Size.Width-rangeSliderInset*2), 4)
 			namedColor("tertiaryLabelColor").colorWithAlphaComponent(0.4).setFill()
 			bezierPathWithRoundedRect(track, 2).fill()
-			lower := state.position(state.lower, bounds.size.width)
-			upper := state.position(state.upper, bounds.size.width)
+			lower := state.position(state.lower, bounds.Size.Width)
+			upper := state.position(state.upper, bounds.Size.Width)
 			if (nsControl{view}).isEnabled() {
 				namedColor("controlAccentColor").setFill()
 			} else {
 				namedColor("disabledControlTextColor").setFill()
 			}
-			bezierPathWithRoundedRect(makeRect(lower, middle-2, upper-lower, 4), 2).fill()
+			bezierPathWithRoundedRect(objc.MakeRect(lower, middle-2, upper-lower, 4), 2).fill()
 			isFocused := view.window().firstResponder().id == self
 			for knob, x := range []float64{lower, upper} {
 				namedColor("whiteColor").setFill()
-				path := bezierPathWithOvalInRect(makeRect(x-8, middle-8, 16, 16))
+				path := bezierPathWithOvalInRect(objc.MakeRect(x-8, middle-8, 16, 16))
 				path.fill()
 				if isFocused && state.focusedKnob == knob {
 					namedColor("keyboardFocusIndicatorColor").setStroke()
@@ -723,15 +724,15 @@ var rangeSliderClass = sync.OnceValue(func() id {
 				path.stroke()
 			}
 		}},
-		method{"mouseDown:", "v:o", func(self id, event uintptr) {
+		objc.Method{Selector: "mouseDown:", Shape: "v:o", Function: func(self id, event uintptr) {
 			view := asView(self)
 			if !(nsControl{view}).isEnabled() {
 				return
 			}
-			state := boundObject(self).(*rangeSlider)
+			state := objc.Bound(self).(*rangeSlider)
 			view.window().makeFirstResponder(view.nsResponder)
-			width := view.bounds().size.width
-			x := view.convertPointFromView(nsEvent{nsObject{id(event)}}.locationInWindow(), nsView{}).x
+			width := view.bounds().Size.Width
+			x := view.convertPointFromView(nsEvent{nsObject{id(event)}}.locationInWindow(), nsView{}).X
 			lower := state.position(state.lower, width)
 			upper := state.position(state.upper, width)
 			state.dragging = 1
@@ -745,13 +746,13 @@ var rangeSliderClass = sync.OnceValue(func() id {
 				}
 			}
 			state.focusedKnob = state.dragging
-			sendVO(self, selector("mouseDragged:"), event)
+			objc.SendVO(self, selMouseDragged, event)
 		}},
-		method{"mouseDragged:", "v:o", func(self id, event uintptr) {
-			state := boundObject(self).(*rangeSlider)
+		objc.Method{Selector: "mouseDragged:", Shape: "v:o", Function: func(self id, event uintptr) {
+			state := objc.Bound(self).(*rangeSlider)
 			view := asView(self)
-			x := view.convertPointFromView(nsEvent{nsObject{id(event)}}.locationInWindow(), nsView{}).x
-			value := state.valueAt(x, view.bounds().size.width)
+			x := view.convertPointFromView(nsEvent{nsObject{id(event)}}.locationInWindow(), nsView{}).X
+			value := state.valueAt(x, view.bounds().Size.Width)
 			if state.dragging == 0 {
 				state.lower = min(value, state.upper)
 			} else {
@@ -759,7 +760,7 @@ var rangeSliderClass = sync.OnceValue(func() id {
 			}
 			state.report(self)
 		}},
-		method{"keyDown:", "v:o", func(self id, event uintptr) {
+		objc.Method{Selector: "keyDown:", Shape: "v:o", Function: func(self id, event uintptr) {
 			const (
 				keyTab   = 48
 				keyLeft  = 123
@@ -767,7 +768,7 @@ var rangeSliderClass = sync.OnceValue(func() id {
 				keyDown  = 125
 				keyUp    = 126
 			)
-			state := boundObject(self).(*rangeSlider)
+			state := objc.Bound(self).(*rangeSlider)
 			step := state.step
 			if step <= 0 {
 				step = (state.maximum - state.minimum) / 100
@@ -783,7 +784,7 @@ var rangeSliderClass = sync.OnceValue(func() id {
 				asView(self).setNeedsDisplay()
 				return
 			default:
-				superSendVO(self, classNamed("NSControl"), selector("keyDown:"), event)
+				objc.SuperSendVO(self, classNSControl, selKeyDown, event)
 				return
 			}
 			if state.focusedKnob == 0 {
@@ -797,16 +798,16 @@ var rangeSliderClass = sync.OnceValue(func() id {
 })
 
 func (win *nativeWindow) NewRangeSlider(minimum, maximum, lower, upper, step float64) component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	view := newView(rangeSliderClass(), nsRect{})
 	state := &rangeSlider{minimum: minimum, maximum: maximum, lower: lower, upper: upper, step: step}
-	bindObject(view.id, state)
+	objc.Bind(view.id, state)
 	state.describe(view.id)
 	return componentView(win.adoptControl(view))
 }
 
 func (view *nativeView) RangeValues() (lower, upper float64) {
-	state, _ := boundObject(view.object).(*rangeSlider)
+	state, _ := objc.Bound(view.object).(*rangeSlider)
 	if state == nil {
 		return 0, 0
 	}
@@ -814,11 +815,11 @@ func (view *nativeView) RangeValues() (lower, upper float64) {
 }
 
 func (view *nativeView) SetRange(lower, upper float64) {
-	state, _ := boundObject(view.object).(*rangeSlider)
+	state, _ := objc.Bound(view.object).(*rangeSlider)
 	if state == nil {
 		return
 	}
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	state.lower, state.upper = lower, upper
 	state.describe(view.object)
 	asView(view.object).setNeedsDisplay()
@@ -831,56 +832,56 @@ func (view *nativeView) SetRange(lower, upper float64) {
 
 // utcTimeZone returns the time zone of UTC.
 func utcTimeZone() id {
-	return id(sendOO(classNamed("NSTimeZone"), selector("timeZoneForSecondsFromGMT:"), 0))
+	return id(objc.SendOO(classNSTimeZone, selTimeZoneForSecondsFromGMT, 0))
 }
 
 // dateWithTimeIntervalSince1970 returns a date of seconds since 1970.
 func dateWithTimeIntervalSince1970(seconds float64) id {
-	return id(sendOD(classNamed("NSDate"), selector("dateWithTimeIntervalSince1970:"), seconds))
+	return id(objc.SendOD(classNSDate, selDateWithTimeIntervalSince1970, seconds))
 }
 
 // NewDatePicker makes an NSDatePicker. Style 1 is the graphical calendar. A
 // rangeMode of 1 selects a start date and an interval in seconds.
 func (win *nativeWindow) NewDatePicker(style, elements int, value, minimum, maximum float64,
 	rangeMode int, interval float64, clock int) component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	const (
 		nsDatePickerStyleTextFieldAndStepper = 0
 		nsDatePickerStyleClockAndCalendar    = 1
 		nsDatePickerModeSingle               = 0
 		nsDatePickerModeRange                = 1
 	)
-	picker := nsControl{newView(classNamed("NSDatePicker"), nsRect{})}
+	picker := nsControl{newView(classNSDatePicker, nsRect{})}
 	pickerStyle := nsDatePickerStyleTextFieldAndStepper
 	if style == 1 {
 		pickerStyle = nsDatePickerStyleClockAndCalendar
 	}
-	sendVO(picker.id, selector("setDatePickerStyle:"), uintptr(pickerStyle))
-	sendVO(picker.id, selector("setDatePickerElements:"), uintptr(elements))
-	sendVO(picker.id, selector("setTimeZone:"), uintptr(utcTimeZone()))
-	calendar := id(sendO(classNamed("NSCalendar"), selector("alloc")))
-	calendar = id(sendOO(calendar, selector("initWithCalendarIdentifier:"),
+	objc.SendVO(picker.id, selSetDatePickerStyle, uintptr(pickerStyle))
+	objc.SendVO(picker.id, selSetDatePickerElements, uintptr(elements))
+	objc.SendVO(picker.id, selSetTimeZone, uintptr(utcTimeZone()))
+	calendar := id(objc.SendO(classNSCalendar, selAlloc))
+	calendar = id(objc.SendOO(calendar, selInitWithCalendarIdentifier,
 		uintptr(constantString("NSCalendarIdentifierGregorian").id)))
 	(nsObject{calendar}).autorelease()
-	sendVO(calendar, selector("setTimeZone:"), uintptr(utcTimeZone()))
-	sendVO(picker.id, selector("setCalendar:"), uintptr(calendar))
+	objc.SendVO(calendar, selSetTimeZone, uintptr(utcTimeZone()))
+	objc.SendVO(picker.id, selSetCalendar, uintptr(calendar))
 	if clock == 1 || clock == 2 {
-		identifier := nsString{nsObject{id(sendO(id(sendO(classNamed("NSLocale"), selector("currentLocale"))),
-			selector("localeIdentifier")))}}.goString()
+		identifier := nsString{nsObject{id(objc.SendO(id(objc.SendO(classNSLocale, selCurrentLocale)),
+			selLocaleIdentifier))}}.goString()
 		if clock == 2 {
 			identifier += "@hours=h23"
 		} else {
 			identifier += "@hours=h12"
 		}
-		locale := sendOO(classNamed("NSLocale"), selector("localeWithLocaleIdentifier:"),
+		locale := objc.SendOO(classNSLocale, selLocaleWithLocaleIdentifier,
 			uintptr(newString(identifier).id))
-		sendVO(picker.id, selector("setLocale:"), locale)
+		objc.SendVO(picker.id, selSetLocale, locale)
 	}
 	if minimum != 0 {
-		sendVO(picker.id, selector("setMinDate:"), uintptr(dateWithTimeIntervalSince1970(minimum)))
+		objc.SendVO(picker.id, selSetMinDate, uintptr(dateWithTimeIntervalSince1970(minimum)))
 	}
 	if maximum != 0 {
-		sendVO(picker.id, selector("setMaxDate:"), uintptr(dateWithTimeIntervalSince1970(maximum)))
+		objc.SendVO(picker.id, selSetMaxDate, uintptr(dateWithTimeIntervalSince1970(maximum)))
 	}
 	mode := nsDatePickerModeSingle
 	if rangeMode != 0 {
@@ -888,9 +889,9 @@ func (win *nativeWindow) NewDatePicker(style, elements int, value, minimum, maxi
 	} else {
 		interval = 0
 	}
-	sendVO(picker.id, selector("setDatePickerMode:"), uintptr(mode))
-	sendVO(picker.id, selector("setDateValue:"), uintptr(dateWithTimeIntervalSince1970(value)))
-	sendVD(picker.id, selector("setTimeInterval:"), interval)
+	objc.SendVO(picker.id, selSetDatePickerMode, uintptr(mode))
+	objc.SendVO(picker.id, selSetDateValue, uintptr(dateWithTimeIntervalSince1970(value)))
+	objc.SendVD(picker.id, selSetTimeInterval, interval)
 	target := newControlTarget(picker.id, picker, constantEvent(component.ChangeEvent{}))
 	return componentView(win.adoptControl(picker.nsView, target))
 }
@@ -898,17 +899,17 @@ func (win *nativeWindow) NewDatePicker(style, elements int, value, minimum, maxi
 // PickedDate returns the date of a date picker and the interval of a range.
 func (view *nativeView) PickedDate() (value, interval float64) {
 	picker := view.object
-	date := id(sendO(picker, selector("dateValue")))
-	return sendD(date, selector("timeIntervalSince1970")), sendD(picker, selector("timeInterval"))
+	date := id(objc.SendO(picker, selDateValue))
+	return objc.SendD(date, selTimeIntervalSince1970), objc.SendD(picker, selTimeInterval)
 }
 
 func (view *nativeView) SetPickedDate(value, interval float64) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	const nsDatePickerModeRange = 1
 	picker := view.object
-	sendVO(picker, selector("setDateValue:"), uintptr(dateWithTimeIntervalSince1970(value)))
-	if sendO(picker, selector("datePickerMode")) == nsDatePickerModeRange {
-		sendVD(picker, selector("setTimeInterval:"), interval)
+	objc.SendVO(picker, selSetDateValue, uintptr(dateWithTimeIntervalSince1970(value)))
+	if objc.SendO(picker, selDatePickerMode) == nsDatePickerModeRange {
+		objc.SendVD(picker, selSetTimeInterval, interval)
 	}
 }
 
@@ -983,21 +984,21 @@ func (view *nativeView) SetVisibleMonth(month float64) {
 // colorWellClass is GKColorWell, a color well that shows the opacity in the
 // color panel when it allows alpha.
 var colorWellClass = sync.OnceValue(func() id {
-	return defineClass("GKColorWell", "NSColorWell", nil,
-		method{"activate:", "v:o", func(self id, exclusive uintptr) {
-			allowsAlpha, _ := boundObject(self).(bool)
-			panel := id(sendO(classNamed("NSColorPanel"), selector("sharedColorPanel")))
-			sendVO(panel, selector("setShowsAlpha:"), boolArgument(allowsAlpha))
-			superSendVO(self, classNamed("NSColorWell"), selector("activate:"), exclusive&0xff)
+	return objc.DefineClass("GKColorWell", "NSColorWell", nil,
+		objc.Method{Selector: "activate:", Shape: "v:o", Function: func(self id, exclusive uintptr) {
+			allowsAlpha, _ := objc.Bound(self).(bool)
+			panel := id(objc.SendO(classNSColorPanel, selSharedColorPanel))
+			objc.SendVO(panel, selSetShowsAlpha, boolArgument(allowsAlpha))
+			objc.SuperSendVO(self, classNSColorWell, selActivate, exclusive&0xff)
 		}},
 	)
 })
 
 func (win *nativeWindow) NewColorWell(red, green, blue, alpha float64, allowsAlpha bool) component.NativeView {
-	defer autoreleasePool()()
-	well := newView(colorWellClass(), makeRect(0, 0, 44, 24))
-	bindObject(well.id, allowsAlpha)
-	sendVO(well.id, selector("setColor:"), uintptr(colorWithSRGB(red, green, blue, alpha).id))
+	defer objc.AutoreleasePool()()
+	well := newView(colorWellClass(), objc.MakeRect(0, 0, 44, 24))
+	objc.Bind(well.id, allowsAlpha)
+	objc.SendVO(well.id, selSetColor, uintptr(colorWithSRGB(red, green, blue, alpha).id))
 	target := newControlTarget(well.id, nsControl{well}, constantEvent(component.ChangeEvent{}))
 	return componentView(win.adoptControl(well, target))
 }
@@ -1005,13 +1006,13 @@ func (win *nativeWindow) NewColorWell(red, green, blue, alpha float64, allowsAlp
 // ColorWellColor returns the red, green, blue and alpha of the color, from 0
 // to 1.
 func (view *nativeView) ColorWellColor() [4]float64 {
-	defer autoreleasePool()()
-	return nsColor{nsObject{id(sendO(view.object, selector("color")))}}.sRGBComponents()
+	defer objc.AutoreleasePool()()
+	return nsColor{nsObject{id(objc.SendO(view.object, selColor))}}.sRGBComponents()
 }
 
 func (view *nativeView) SetColorWellColor(red, green, blue, alpha float64) {
-	defer autoreleasePool()()
-	sendVO(view.object, selector("setColor:"), uintptr(colorWithSRGB(red, green, blue, alpha).id))
+	defer objc.AutoreleasePool()()
+	objc.SendVO(view.object, selSetColor, uintptr(colorWithSRGB(red, green, blue, alpha).id))
 }
 
 // ---- Font picker ----
@@ -1028,14 +1029,14 @@ func (f *fontPicker) setFont(view id, font nsFont) {
 	font.retain()
 	f.font.release()
 	f.font = font
-	name := nsString{nsObject{id(sendO(font.id, selector("displayName")))}}
+	name := nsString{nsObject{id(objc.SendO(font.id, selDisplayName))}}
 	if name.isNil() {
-		name = nsString{nsObject{id(sendO(font.id, selector("familyName")))}}
+		name = nsString{nsObject{id(objc.SendO(font.id, selFamilyName))}}
 	}
-	text := fmt.Sprintf("%s %g", name.goString(), sendD(font.id, selector("pointSize")))
+	text := fmt.Sprintf("%s %g", name.goString(), objc.SendD(font.id, selPointSize))
 	f.preview.setStringValue(text)
-	descriptor := sendO(font.id, selector("fontDescriptor"))
-	preview := nsFont{nsObject{id(sendOOD(classNamed("NSFont"), selector("fontWithDescriptor:size:"), descriptor,
+	descriptor := objc.SendO(font.id, selFontDescriptor)
+	preview := nsFont{nsObject{id(objc.SendOOD(classNSFont, selFontWithDescriptorSize, descriptor,
 		systemFontSize()))}}
 	if preview.isNil() {
 		preview = font
@@ -1046,25 +1047,25 @@ func (f *fontPicker) setFont(view id, font nsFont) {
 
 var fontPickerClass = sync.OnceValue(func() id {
 	rowViewClass()
-	return defineClass("GKFontPicker", "GKRowView", nil,
-		method{"dealloc", "v:", func(self id) {
-			if state, ok := boundObject(self).(*fontPicker); ok {
+	return objc.DefineClass("GKFontPicker", "GKRowView", nil,
+		objc.Method{Selector: "dealloc", Shape: "v:", Function: func(self id) {
+			if state, ok := objc.Bound(self).(*fontPicker); ok {
 				state.font.release()
 			}
-			unbindObject(self)
-			superSendV(self, classNamed("NSView"), selector("dealloc"))
+			objc.Unbind(self)
+			objc.SuperSendV(self, classNSView, selDealloc)
 		}},
-		method{"open:", "v:o", func(self id, _ uintptr) {
-			state := boundObject(self).(*fontPicker)
+		objc.Method{Selector: "open:", Shape: "v:o", Function: func(self id, _ uintptr) {
+			state := objc.Bound(self).(*fontPicker)
 			manager := sharedFontManager()
-			sendVO(manager, selector("setTarget:"), uintptr(self))
-			sendVO(manager, selector("setAction:"), uintptr(selector("changeFont:")))
-			sendVOO(manager, selector("setSelectedFont:isMultiple:"), uintptr(state.font.id), boolArgument(false))
-			sendVO(manager, selector("orderFrontFontPanel:"), uintptr(self))
+			objc.SendVO(manager, selSetTarget, uintptr(self))
+			objc.SendVO(manager, selSetAction, uintptr(selChangeFont))
+			objc.SendVOO(manager, selSetSelectedFontIsMultiple, uintptr(state.font.id), boolArgument(false))
+			objc.SendVO(manager, selOrderFrontFontPanel, uintptr(self))
 		}},
-		method{"changeFont:", "v:o", func(self id, sender uintptr) {
-			state := boundObject(self).(*fontPicker)
-			font := nsFont{nsObject{id(sendOO(id(sender), selector("convertFont:"), uintptr(state.font.id)))}}
+		objc.Method{Selector: "changeFont:", Shape: "v:o", Function: func(self id, sender uintptr) {
+			state := objc.Bound(self).(*fontPicker)
+			font := nsFont{nsObject{id(objc.SendOO(id(sender), selConvertFont, uintptr(state.font.id)))}}
 			state.setFont(self, font)
 			sendFromView(self, component.ChangeEvent{})
 		}},
@@ -1072,26 +1073,26 @@ var fontPickerClass = sync.OnceValue(func() id {
 })
 
 func (win *nativeWindow) NewFontPicker(family string, size float64, weight int, isItalic bool) component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	view := newView(fontPickerClass(), nsRect{})
 	state := &fontPicker{preview: labelWithString("")}
-	bindObject(view.id, state)
+	objc.Bind(view.id, state)
 	font := fontFor(family, size, weight, isItalic)
 	if font.isNil() {
 		font = systemFontOfSize(systemFontSize())
 	}
 	state.setFont(view.id, font)
 	view.addSubview(state.preview.nsView)
-	view.addSubview(buttonWithTitle("Choose…", view.id, selector("open:")).nsView)
+	view.addSubview(buttonWithTitle("Choose…", view.id, selOpen).nsView)
 	return componentView(win.adoptControl(view))
 }
 
 func (view *nativeView) SetPickedFont(family string, size float64, weight int, isItalic bool) {
-	state, _ := boundObject(view.object).(*fontPicker)
+	state, _ := objc.Bound(view.object).(*fontPicker)
 	if state == nil {
 		return
 	}
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	if font := fontFor(family, size, weight, isItalic); !font.isNil() {
 		state.setFont(view.object, font)
 	}
@@ -1100,16 +1101,16 @@ func (view *nativeView) SetPickedFont(family string, size float64, weight int, i
 // PickedFont returns the family, the size, the CSS weight and the style of
 // the chosen font. The family of the system font is "System".
 func (view *nativeView) PickedFont() (family string, size float64, weight int, isItalic bool) {
-	state, _ := boundObject(view.object).(*fontPicker)
+	state, _ := objc.Bound(view.object).(*fontPicker)
 	if state == nil {
 		return "", 0, 0, false
 	}
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	const nsItalicFontMask = 1
 	font := state.font.id
 	manager := sharedFontManager()
-	traits := sendOO(manager, selector("traitsOfFont:"), uintptr(font))
-	switch managerWeight := int(sendOO(manager, selector("weightOfFont:"), uintptr(font))); {
+	traits := objc.SendOO(manager, selTraitsOfFont, uintptr(font))
+	switch managerWeight := int(objc.SendOO(manager, selWeightOfFont, uintptr(font))); {
 	case managerWeight >= 9:
 		weight = 700
 	case managerWeight >= 6:
@@ -1117,11 +1118,11 @@ func (view *nativeView) PickedFont() (family string, size float64, weight int, i
 	default:
 		weight = 400
 	}
-	family = nsString{nsObject{id(sendO(font, selector("familyName")))}}.goString()
-	if (nsString{nsObject{id(sendO(font, selector("fontName")))}}).hasPrefix(".") {
+	family = nsString{nsObject{id(objc.SendO(font, selFamilyName))}}.goString()
+	if (nsString{nsObject{id(objc.SendO(font, selFontName))}}).hasPrefix(".") {
 		family = "System"
 	}
-	return family, sendD(font, selector("pointSize")), weight, traits&nsItalicFontMask != 0
+	return family, objc.SendD(font, selPointSize), weight, traits&nsItalicFontMask != 0
 }
 
 // ---- Key recorder ----
@@ -1190,26 +1191,26 @@ func (k *keyRecorder) startRecording(self id) {
 }
 
 var keyRecorderClass = sync.OnceValue(func() id {
-	return defineClass("GKKeyRecorder", "NSView", nil,
-		method{"isFlipped", "b:", func(id) bool { return true }},
-		method{"acceptsFirstResponder", "b:", func(id) bool { return true }},
-		method{"isAccessibilityElement", "b:", func(id) bool { return true }},
-		method{"accessibilityRole", "o:", func(id) uintptr {
+	return objc.DefineClass("GKKeyRecorder", "NSView", nil,
+		objc.Method{Selector: "isFlipped", Shape: "b:", Function: func(id) bool { return true }},
+		objc.Method{Selector: "acceptsFirstResponder", Shape: "b:", Function: func(id) bool { return true }},
+		objc.Method{Selector: "isAccessibilityElement", Shape: "b:", Function: func(id) bool { return true }},
+		objc.Method{Selector: "accessibilityRole", Shape: "o:", Function: func(id) uintptr {
 			return uintptr(constantString("NSAccessibilityButtonRole").id)
 		}},
-		method{"accessibilityLabel", "o:", func(id) uintptr {
+		objc.Method{Selector: "accessibilityLabel", Shape: "o:", Function: func(id) uintptr {
 			return uintptr(newString("Shortcut").id)
 		}},
-		method{"accessibilityValue", "o:", func(self id) uintptr {
-			return uintptr(newString(boundObject(self).(*keyRecorder).display).id)
+		objc.Method{Selector: "accessibilityValue", Shape: "o:", Function: func(self id) uintptr {
+			return uintptr(newString(objc.Bound(self).(*keyRecorder).display).id)
 		}},
-		method{"accessibilityPerformPress", "b:", func(self id) bool {
-			boundObject(self).(*keyRecorder).startRecording(self)
+		objc.Method{Selector: "accessibilityPerformPress", Shape: "b:", Function: func(self id) bool {
+			objc.Bound(self).(*keyRecorder).startRecording(self)
 			return true
 		}},
-		method{"fittingSize", "s:", func(id) nsSize { return nsSize{width: 140, height: 24} }},
-		method{"drawRect:", "v:r", func(self id, _ nsRect) {
-			state := boundObject(self).(*keyRecorder)
+		objc.Method{Selector: "fittingSize", Shape: "s:", Function: func(id) nsSize { return nsSize{Width: 140, Height: 24} }},
+		objc.Method{Selector: "drawRect:", Shape: "v:r", Function: func(self id, _ nsRect) {
+			state := objc.Bound(self).(*keyRecorder)
 			bounds := asView(self).bounds()
 			path := bezierPathWithRoundedRect(insetRect(bounds, 0.5, 0.5), 5)
 			namedColor("controlBackgroundColor").setFill()
@@ -1232,39 +1233,39 @@ var keyRecorderClass = sync.OnceValue(func() id {
 				[]id{systemFontOfSize(systemFontSize()).id, namedColor(color).id})
 			label := newString(text)
 			size := label.sizeWithAttributes(attributes)
-			label.drawAtPoint(nsPoint{x: bounds.size.width/2 - size.width/2, y: bounds.size.height/2 - size.height/2},
+			label.drawAtPoint(nsPoint{X: bounds.Size.Width/2 - size.Width/2, Y: bounds.Size.Height/2 - size.Height/2},
 				attributes)
 		}},
-		method{"mouseDown:", "v:o", func(self id, _ uintptr) {
-			boundObject(self).(*keyRecorder).startRecording(self)
+		objc.Method{Selector: "mouseDown:", Shape: "v:o", Function: func(self id, _ uintptr) {
+			objc.Bound(self).(*keyRecorder).startRecording(self)
 		}},
-		method{"resignFirstResponder", "b:", func(self id) bool {
-			boundObject(self).(*keyRecorder).isRecording = false
+		objc.Method{Selector: "resignFirstResponder", Shape: "b:", Function: func(self id) bool {
+			objc.Bound(self).(*keyRecorder).isRecording = false
 			asView(self).setNeedsDisplay()
 			return true
 		}},
-		method{"keyDown:", "v:o", func(self id, event uintptr) {
-			if !boundObject(self).(*keyRecorder).record(self, nsEvent{nsObject{id(event)}}) {
-				superSendVO(self, classNamed("NSView"), selector("keyDown:"), event)
+		objc.Method{Selector: "keyDown:", Shape: "v:o", Function: func(self id, event uintptr) {
+			if !objc.Bound(self).(*keyRecorder).record(self, nsEvent{nsObject{id(event)}}) {
+				objc.SuperSendVO(self, classNSView, selKeyDown, event)
 			}
 		}},
-		method{"performKeyEquivalent:", "b:o", func(self id, event uintptr) bool {
+		objc.Method{Selector: "performKeyEquivalent:", Shape: "b:o", Function: func(self id, event uintptr) bool {
 			return asView(self).window().firstResponder().id == self &&
-				boundObject(self).(*keyRecorder).record(self, nsEvent{nsObject{id(event)}})
+				objc.Bound(self).(*keyRecorder).record(self, nsEvent{nsObject{id(event)}})
 		}},
 	)
 })
 
 func (win *nativeWindow) NewKeyRecorder() component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	view := newView(keyRecorderClass(), nsRect{})
-	bindObject(view.id, &keyRecorder{})
+	objc.Bind(view.id, &keyRecorder{})
 	return componentView(win.adoptControl(view))
 }
 
 // SetRecordedKey shows the text of a shortcut.
 func (view *nativeView) SetRecordedKey(shortcutText string) {
-	if state, ok := boundObject(view.object).(*keyRecorder); ok {
+	if state, ok := objc.Bound(view.object).(*keyRecorder); ok {
 		state.display = shortcutText
 		asView(view.object).setNeedsDisplay()
 	}

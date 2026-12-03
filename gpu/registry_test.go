@@ -1,9 +1,8 @@
 package gpu_test
 
 import (
-	"math"
-	"os"
-	"os/exec"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/bluescreen10/gamekit/gpu"
@@ -12,53 +11,62 @@ import (
 // The registry tests only select backends. They never call their methods.
 type registryBackend struct {
 	gpu.Backend
+	name string
 }
 
-func TestBackendRegistry(t *testing.T) {
-	// Registration is permanent. A separate process protects the GPU tests from
-	// these high-priority entries, including in shuffled and repeated runs.
-	const marker = "GAMEKIT_TEST_GPU_REGISTRY"
-	if os.Getenv(marker) != "1" {
-		executable, err := os.Executable()
-		if err != nil {
-			t.Fatal(err)
-		}
-		cmd := exec.Command(executable, "-test.run=^TestBackendRegistry$")
-		cmd.Env = append(os.Environ(), marker+"=1")
-		if output, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("registry subprocess: %v\n%s", err, output)
-		}
-		return
+func registryFactory(name string) gpu.BackendFactory {
+	return func() gpu.Backend {
+		return &registryBackend{name: name}
+	}
+}
+
+func TestBackendRegistration(t *testing.T) {
+	t.Cleanup(gpu.IsolateRegistry())
+	gpu.RegisterBackend("registry-one", registryFactory("one"))
+	selected, err := gpu.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name := selected.(*registryBackend).name; name != "one" {
+		t.Fatalf("New(nil) with one backend = %q, want one", name)
 	}
 
-	low, high, tie := &registryBackend{}, &registryBackend{}, &registryBackend{}
-	gpu.RegisterBackend(low, "conformance-low", math.MaxInt-1)
-	gpu.RegisterBackend(high, "conformance-high", math.MaxInt)
-	gpu.RegisterBackend(tie, "conformance-tie", math.MaxInt)
-	if !gpu.HasBackend() {
-		t.Fatal("HasBackend is false after registration")
+	gpu.RegisterBackend("registry-two", registryFactory("two"))
+	if _, err := gpu.New(nil); err == nil || !strings.Contains(err.Error(), "multiple backends") {
+		t.Fatalf("New(nil) error = %v, want a multiple-backends error", err)
 	}
 
-	if got := gpu.Instance(nil); got != high {
-		t.Fatalf("automatic selection = %p, want first highest-priority backend %p", got, high)
+	selected, err = gpu.New(&gpu.Config{Backend: "registry-one"})
+	if err != nil {
+		t.Fatal(err)
 	}
-	empty := ""
-	if got := gpu.Instance(&empty); got != high {
-		t.Fatalf("empty-name selection = %p, want %p", got, high)
+	if name := selected.(*registryBackend).name; name != "one" {
+		t.Fatalf("New(registry-one) = %q, want one", name)
 	}
-	name := "conformance-low"
-	if got := gpu.Instance(&name); got != low {
-		t.Fatalf("explicit lower-priority selection = %p, want %p", got, low)
+
+	gpu.SetDefaultBackend("registry-two")
+	selected, err = gpu.New(nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got, ok := gpu.Lookup("conformance-tie"); !ok || got != tie {
-		t.Fatalf("Lookup = %p, %v; want %p, true", got, ok, tie)
+	if name := selected.(*registryBackend).name; name != "two" {
+		t.Fatalf("New(nil) with default = %q, want two", name)
 	}
-	if got, ok := gpu.Lookup("conformance-missing"); ok || got != nil {
-		t.Fatalf("unknown Lookup = %v, %v; want nil, false", got, ok)
+
+	names := gpu.RegisteredBackends()
+	if !slices.Contains(names, "registry-one") || !slices.Contains(names, "registry-two") {
+		t.Fatalf("RegisteredBackends() = %v, want registry-one and registry-two", names)
 	}
 
 	mustPanic(t, func() {
-		missing := "conformance-missing"
-		gpu.Instance(&missing)
+		gpu.RegisterBackend("registry-one", registryFactory("one"))
 	})
+}
+
+func TestNewRejectsUnknownBackend(t *testing.T) {
+	t.Cleanup(gpu.IsolateRegistry())
+	_, err := gpu.New(&gpu.Config{Backend: "registry-missing"})
+	if err == nil || !strings.Contains(err.Error(), `backend "registry-missing" is not registered`) {
+		t.Fatalf("New() error = %v, want a missing-backend error", err)
+	}
 }

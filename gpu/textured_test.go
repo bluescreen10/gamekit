@@ -18,9 +18,10 @@ type texRoot struct {
 	samp  uint32
 }
 
-// TestBindlessTexture uploads a 2x2 checkerboard into a heap texture and samples it
-// across a fullscreen quad, then checks the four quadrants read the four texels —
-// proving in-shader sampling through the bindless descriptor heap.
+// TestBindlessTexture uploads a 2x2 checkerboard into a heap texture and
+// samples it across a fullscreen quad. Then it checks that the four quadrants
+// read the four texels. This proves that shaders can sample through the
+// bindless descriptor heap.
 func TestBindlessTexture(t *testing.T) {
 	b := testBackend(t)
 

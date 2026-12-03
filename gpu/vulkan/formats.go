@@ -157,12 +157,12 @@ func formatOf(f gpu.Format) vkFormat {
 	}
 }
 
-// supportedFormats is the static set this backend accepts. The engine only ever
-// runs Vulkan here through KosmicKrisp on macOS (translated onto Metal, not a
-// native Vulkan driver), so support tracks the underlying Apple GPU rather than
-// the full Vulkan spec: BC and ASTC compressed formats are available (Apple
-// Silicon supports both natively), but ETC2/EAC are not (Metal never exposes
-// them, on any platform).
+// supportedFormats is the static set of formats that this backend accepts. The
+// engine runs Vulkan only through KosmicKrisp on macOS, which translates to
+// Metal and is not a native Vulkan driver. So support follows the Apple GPU,
+// not the full Vulkan specification. BC and ASTC compressed formats are
+// available, because Apple Silicon supports both natively. ETC2 and EAC are not
+// available, because Metal never exposes them, on any platform.
 var supportedFormats = []gpu.Format{
 	gpu.FormatR8Unorm, gpu.FormatRG8Unorm, gpu.FormatRGBA8Unorm, gpu.FormatBGRA8Unorm,
 	gpu.FormatRGBA8Srgb, gpu.FormatBGRA8Srgb,

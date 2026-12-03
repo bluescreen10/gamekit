@@ -61,7 +61,7 @@ func (b *Backend) CreateSwapchain(surface gpu.Surface, desc gpu.SwapchainDescrip
 		format = defaultSwapchainFormat(available)
 	}
 	if !slices.Contains(available, format) {
-		return nil, fmt.Errorf("vulkan: the surface does not present swapchain format %v (it offers %v)", format, available)
+		return nil, fmt.Errorf("gpu/vulkan: the surface does not present swapchain format %v (it offers %v)", format, available)
 	}
 
 	s := &swapchain{surface: surfaceFromHandle(surface), gpuFmt: format, format: formatOf(format), mode: desc.PresentMode}
@@ -85,10 +85,10 @@ func defaultSwapchainFormat(available []gpu.Format) gpu.Format {
 	return gpu.FormatUndefined
 }
 
-// presentMode is the present mode a swapchain asking for wanted gets: wanted, if the
-// surface offers it; for IMMEDIATE, MAILBOX — which replaces the waiting frame rather
-// than tearing — if it offers that instead; and otherwise FIFO, which every surface
-// offers.
+// presentMode is the present mode that a swapchain gets when it asks for
+// wanted. It is wanted, if the surface offers it. For IMMEDIATE, it is MAILBOX
+// if the surface offers that. MAILBOX replaces the waiting frame and does not
+// tear. Otherwise it is FIFO, which every surface offers.
 func (b *Backend) presentMode(surface vkSurfaceKHR, wanted vkPresentModeKHR) vkPresentModeKHR {
 	if wanted == vkPresentModeFifoKHR {
 		return wanted
@@ -110,9 +110,10 @@ func (b *Backend) presentMode(surface vkSurfaceKHR, wanted vkPresentModeKHR) vkP
 	}
 }
 
-// buildSwapchain creates (or recreates from old) s's swapchain in its format, in the
-// sRGB colour space, presenting in its mode or the nearest the surface offers, with a
-// view and a pair of semaphores per image.
+// buildSwapchain creates the swapchain of s, or creates it again from old. The
+// swapchain has the format of s and the sRGB colour space. It presents in its
+// mode, or in the nearest mode that the surface offers. Each image has a view
+// and a pair of semaphores.
 func (b *Backend) buildSwapchain(s *swapchain, width, height uint32, old vkSwapchainKHR) {
 	var caps vkSurfaceCapabilitiesKHR
 	vkGetPhysicalDeviceSurfaceCapabilitiesKHR(b.physicalDevice, s.surface, &caps)
@@ -124,10 +125,10 @@ func (b *Backend) buildSwapchain(s *swapchain, width, height uint32, old vkSwapc
 	if caps.maxImageCount > 0 && minImages > caps.maxImageCount {
 		minImages = caps.maxImageCount
 	}
-	// TRANSFER_SRC lets the frame be copied back out (screenshots). It is optional:
-	// the spec only guarantees COLOR_ATTACHMENT, so ask for it only where the surface
-	// reports it, and a driver that refuses simply means no screenshots rather than a
-	// failed swapchain.
+	// TRANSFER_SRC lets a caller copy the frame out, for screenshots. It is
+	// optional, because the specification guarantees only COLOR_ATTACHMENT. So
+	// ask for it only where the surface reports it. A driver that refuses it
+	// means no screenshots, not a failed swapchain.
 	usage := vkImageUsageFlags(vkImageUsageColorAttachmentBit | vkImageUsageTransferDstBit)
 	if caps.supportedUsageFlags&vkImageUsageTransferSrcBit != 0 {
 		usage |= vkImageUsageTransferSrcBit
@@ -150,7 +151,7 @@ func (b *Backend) buildSwapchain(s *swapchain, width, height uint32, old vkSwapc
 	}
 	var swap vkSwapchainKHR
 	if r := vkCreateSwapchainKHR(b.device, &ci, nil, &swap); r != vkSuccess {
-		panic(fmt.Sprintf("vulkan: swapchain creation failed (%d)", int(r)))
+		panic(fmt.Sprintf("gpu/vulkan: swapchain creation failed (%d)", int(r)))
 	}
 	s.swap = swap
 	s.w, s.h = uint32(extent.width), uint32(extent.height)
@@ -197,9 +198,9 @@ func (b *Backend) AcquireNext(sc gpu.Swapchain) (gpu.Texture, gpu.Fence) {
 	var idx cUint32
 	vkAcquireNextImageKHR(b.device, s.swap, math.MaxUint64, s.acquire[s.frame], nil, &idx)
 	s.curImage = uint32(idx)
-	// Fresh acquire: the presentation engine hands the image back in PRESENT_SRC, and
-	// its prior contents are undefined for our purposes, so it starts again from
-	// UNDEFINED, like a new image.
+	// A new acquire. The presentation engine gives the image back in
+	// PRESENT_SRC, and its old contents are of no use. So it starts again from
+	// UNDEFINED, as a new image does.
 	b.uninitialized = append(b.uninitialized, s.images[s.curImage])
 	return s.images[s.curImage], nil
 }
@@ -211,9 +212,10 @@ func (b *Backend) Present(sc gpu.Swapchain, cmd gpu.CommandBuffer) {
 	s := resourceOf[*swapchain](b, sc)
 	c := cmd.(*cmdBuffer)
 
-	// Transition the backbuffer from GENERAL to PRESENT_SRC before ending the buffer —
-	// the one layout unified image layouts leave in place, since the presentation
-	// engine reads it. Anything may have written the backbuffer last: a draw, a copy.
+	// Move the backbuffer from GENERAL to PRESENT_SRC before the buffer ends.
+	// Unified image layouts keep this one layout, because the presentation
+	// engine reads it. Any command can write the backbuffer last, such as a
+	// draw or a copy.
 	e := b.tex(s.images[s.curImage])
 	c.imageBarrier(e.img, vkImageAspectColorBit, vkPipelineStage2AllCommandsBit, vkAccess2MemoryWriteBit, vkPipelineStage2BottomOfPipeBit, vkAccess2None,
 		vkImageLayoutGeneral, vkImageLayoutPresentSrcKHR)
@@ -290,6 +292,7 @@ func (b *Backend) SetPresentMode(sc gpu.Swapchain, mode gpu.PresentMode) {
 	b.buildSwapchain(s, s.w, s.h, s.swap)
 }
 
+// DestroySwapchain destroys the swapchain, its images and its semaphores.
 func (b *Backend) DestroySwapchain(s gpu.Swapchain) {
 	resourceOf[*swapchain](b, s).destroy()
 }

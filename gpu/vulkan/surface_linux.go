@@ -13,14 +13,14 @@ import (
 // CreateSurface creates a Vulkan Xlib surface for a native target.
 func (b *Backend) CreateSurface(target gpu.SurfaceTarget) (gpu.Surface, error) {
 	if target == nil {
-		return 0, errors.New("vulkan: nil surface target")
+		return 0, errors.New("gpu/vulkan: nil surface target")
 	}
 	native := target.NativeSurface()
 	if native.Kind != gpu.NativeSurfaceXlibWindow {
-		return 0, fmt.Errorf("vulkan: unsupported native surface kind %d", native.Kind)
+		return 0, fmt.Errorf("gpu/vulkan: unsupported native surface kind %d", native.Kind)
 	}
 	if native.Display == 0 || native.Handle == 0 {
-		return 0, errors.New("vulkan: surface target is closed or invalid")
+		return 0, errors.New("gpu/vulkan: surface target is closed or invalid")
 	}
 	ci := vkXlibSurfaceCreateInfoKHR{
 		sType:  vkStructureTypeXlibSurfaceCreateInfoKHR,
@@ -31,7 +31,7 @@ func (b *Backend) CreateSurface(target gpu.SurfaceTarget) (gpu.Surface, error) {
 	*(*uintptr)(unsafe.Pointer(&ci.dpy)) = native.Display
 	var surface vkSurfaceKHR
 	if r := vkCreateXlibSurfaceKHR(b.instance, &ci, nil, &surface); r != vkSuccess {
-		return 0, fmt.Errorf("vulkan: vkCreateXlibSurfaceKHR failed (%d)", int(r))
+		return 0, fmt.Errorf("gpu/vulkan: vkCreateXlibSurfaceKHR failed (%d)", int(r))
 	}
 	return surfaceHandle(surface), nil
 }

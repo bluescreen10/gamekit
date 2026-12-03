@@ -2,20 +2,18 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 type mtl4CounterHeapDescriptor id
 
-func (d mtl4CounterHeapDescriptor) release() {
-	release(d)
-}
-
 func newMTL4CounterHeapDescriptor() mtl4CounterHeapDescriptor {
-	return mtl4CounterHeapDescriptor(newObject("MTL4CounterHeapDescriptor"))
+	return mtl4CounterHeapDescriptor(newObject(classMTL4CounterHeapDescriptor))
 }
 
 func (d mtl4CounterHeapDescriptor) setType(v mtl4CounterHeapType) {
-	counterHeapDescriptorSetType(d, v)
+	objc.SendVO(objc.ID(d), selSetType, uintptr(v))
 }
 
 func (d mtl4CounterHeapDescriptor) setCount(v uint) {
-	counterHeapDescriptorSetCount(d, v)
+	objc.SendVO(objc.ID(d), selSetCount, uintptr(v))
 }

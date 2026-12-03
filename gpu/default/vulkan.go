@@ -2,4 +2,11 @@
 
 package defaultgpu
 
-import _ "github.com/bluescreen10/gamekit/gpu/vulkan"
+import (
+	"github.com/bluescreen10/gamekit/gpu"
+	"github.com/bluescreen10/gamekit/gpu/vulkan"
+)
+
+func init() {
+	gpu.SetDefaultBackend(vulkan.BackendName)
+}

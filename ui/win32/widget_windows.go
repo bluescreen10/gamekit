@@ -130,7 +130,7 @@ func buttonPreferred(view *nativeView) d2d1SizeF {
 	line := float32(view.textHeight())
 	width := float32(text.cx) + 24
 	height := line + 8
-	// A button centers its text in its whole width, so an icon before or after
+	// A button centers its text in its whole width. So an icon before or after
 	// the text has the room of the icon on both sides.
 	const icon, edge, gap = 16, 8, 4
 	placement := buttonIconPlacement(view)
@@ -182,9 +182,9 @@ type fieldOwner interface {
 	field() *fieldExtension
 }
 
-// fieldExtension is a text box: an edit control in a frame that the backend
-// draws with the visual style of Windows, with optional labels before and
-// after the text.
+// fieldExtension is a text box. It is an edit control in a frame that the
+// backend draws with the visual style of Windows. It has optional labels before
+// and after the text.
 type fieldExtension struct {
 	baseExtension
 	edit      hwnd
@@ -512,7 +512,7 @@ func (checkBoxExtension) preferred(view *nativeView) (d2d1SizeF, bool) {
 
 func (c checkBoxExtension) layout(view *nativeView) {
 	// A check box with its label before the box draws the box at its trailing
-	// edge, so it keeps its own width for the box to follow the label.
+	// edge. So it keeps its own width, and the box follows the label.
 	if checkBoxLabelBefore(view) && view.width > 0 {
 		size, _ := c.preferred(view)
 		placeWindow(view.outer, float64(view.x), float64(view.y), min(float64(view.width), float64(size.width)+4),
@@ -1252,14 +1252,6 @@ func separatorConfigure(view *nativeView, vertical bool, label string, inset, th
 		separator.thickness = 1
 	}
 	win32InvalidateRect(view.outer, nil, true)
-}
-
-// separatorLabel returns the label of a separator.
-func separatorLabel(view *nativeView) string {
-	if separator := separatorOf(view); separator != nil {
-		return separator.label
-	}
-	return ""
 }
 
 func (win *nativeWindow) NewSeparator(direction int) component.NativeView {

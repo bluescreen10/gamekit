@@ -538,9 +538,9 @@ func (w *nativeWindow) pointerMoved(target hwnd) {
 	w.notify(ui.PointerMoveEvent{X: x, Y: y, DeltaX: dx, DeltaY: dy, Modifiers: keyboard.ModifierKey(modifiers())})
 }
 
-// left reports that the pointer left a window when the window that the pointer
-// was over reports it left, unless the pointer is over another window of the
-// same top-level window.
+// left reports that the pointer left a window, when the window under the
+// pointer reports that it left. It does not report it when the pointer is over
+// another window of the same top-level window.
 func (w *nativeWindow) left() {
 	var cursor point
 	win32GetCursorPos(&cursor)
@@ -748,10 +748,10 @@ func refontChildCallback() uintptr {
 
 // ---- Dark menu bar ----
 //
-// Windows draws the menu bar in light colors in the dark theme. Like other
-// Win32 applications with a dark theme, the window draws the bar and its items
-// in dark colors through the messages that the menu bar sends to draw itself,
-// which the Windows headers do not declare.
+// In the dark theme, Windows draws the menu bar in light colors. So the window
+// draws the bar and its items in dark colors, as other Win32 applications with
+// a dark theme do. It uses the messages that the menu bar sends to draw itself.
+// The Windows headers do not declare these messages.
 
 const (
 	uahDrawMenu     = 0x0091
@@ -1161,9 +1161,9 @@ func (win *nativeWindow) Close() {
 		}
 	}
 	win.chrome = nil
-	// The views of the window belong to the Go layer, which releases them;
-	// they move to the parking window so destroying the window does not
-	// destroy their windows.
+	// The views of the window belong to the Go layer, which releases them. They
+	// move to the parking window, so that the destruction of the window does
+	// not destroy their windows.
 	for child := win32GetWindow(win.root, gwChild); child != 0; {
 		next := win32GetWindow(child, gwHwndNext)
 		if viewOf(child) != nil {

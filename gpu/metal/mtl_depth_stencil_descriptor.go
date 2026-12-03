@@ -2,6 +2,8 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 type mtlDepthStencilDescriptor id
 
 func (d mtlDepthStencilDescriptor) release() {
@@ -9,13 +11,13 @@ func (d mtlDepthStencilDescriptor) release() {
 }
 
 func newMTLDepthStencilDescriptor() mtlDepthStencilDescriptor {
-	return mtlDepthStencilDescriptor(newObject("MTLDepthStencilDescriptor"))
+	return mtlDepthStencilDescriptor(newObject(classMTLDepthStencilDescriptor))
 }
 
 func (d mtlDepthStencilDescriptor) setDepthCompareFunction(v mtlCompareFunction) {
-	depthStencilDescriptorSetDepthCompareFunction(d, v)
+	objc.SendVO(objc.ID(d), selSetDepthCompareFunction, uintptr(v))
 }
 
 func (d mtlDepthStencilDescriptor) setDepthWriteEnabled(v bool) {
-	depthStencilDescriptorSetDepthWriteEnabled(d, v)
+	objc.SendVO(objc.ID(d), selSetDepthWriteEnabled, boolArgument(v))
 }

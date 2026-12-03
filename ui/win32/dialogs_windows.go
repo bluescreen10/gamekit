@@ -30,8 +30,8 @@ func programName() string {
 // ---- Task dialogs ----
 //
 // An alert is the task dialog of Windows. A task dialog runs its own message
-// loop until it closes, so it runs on a thread of its own while the Go layer
-// polls the alert and the window keeps its messages flowing.
+// loop until it closes. So it runs on its own thread. Meanwhile the Go layer
+// polls the alert, and the window keeps its messages flowing.
 
 const firstButton = 100
 
@@ -166,8 +166,8 @@ func (a *nativeAlert) runTask() {
 	a.done.Store(true)
 }
 
-// waitTask waits for the thread of a task dialog to end, keeping the messages
-// of the window flowing: the thread can send messages to the window.
+// waitTask waits for the thread of a task dialog to end, and keeps the messages
+// of the window flowing. The thread can send messages to the window.
 func (a *nativeAlert) waitTask() {
 	if !a.running {
 		return
@@ -202,8 +202,8 @@ func (a *nativeAlert) destroy() {
 
 // ---- Prompts ----
 //
-// A prompt asks for a line of text, which a task dialog cannot do, so it is a
-// dialog of the backend in the style of the task dialog.
+// A prompt asks for a line of text, which a task dialog cannot do. So a prompt
+// is a dialog of the backend in the style of the task dialog.
 
 const promptClass = "GameKitPrompt"
 
@@ -552,9 +552,9 @@ func showAboutBox(name string, version string, copyright string, website string,
 	abouts = append(abouts, about)
 }
 
-// RunAlert shows a modal alert over the window, destroys it when it closes,
-// and returns the zero-based index of the chosen button and the text that a
-// prompt holds. A context that ends while the alert is visible closes it.
+// RunAlert shows a modal alert over the window, and destroys it when it closes.
+// It returns the zero-based index of the chosen button and the text of a
+// prompt. A context that ends while the alert is visible closes it.
 func (win *nativeWindow) RunAlert(ctx context.Context, spec component.AlertSpec) (index int, answer string, err error) {
 	destructiveMask := 0
 	for i, isDestructive := range spec.Destructive {

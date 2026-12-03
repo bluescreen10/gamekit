@@ -1,18 +1,19 @@
 package win32
 
 // The native layer of the backend, over the Win32 API and the common controls
-// (version 6, with visual styles), which ship with Windows, so an application
-// needs nothing else installed. Views are native controls. The few components
-// that Windows has no control for are drawn with Direct2D and the visual style
-// parts of Windows.
+// (version 6, with visual styles). These are part of Windows, so an application
+// needs nothing else installed. Views are native controls. Direct2D and the
+// visual style parts of Windows draw the few components that have no Windows
+// control.
 
 import (
 	"fmt"
-	"github.com/bluescreen10/gamekit/ui/internal/component"
 	"math"
 	"runtime"
 	"sync"
 	"unsafe"
+
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // iconImage is a glyph of the symbol font or an image of RGBA pixels.
@@ -94,7 +95,7 @@ func systemDark() bool {
 }
 
 // accentShade returns a shade of the accent color from the accent palette of
-// the system: 0 the lightest through 6 the darkest, 3 the accent itself.
+// the system. 0 is the lightest, 6 is the darkest, and 3 is the accent itself.
 func accentShade(shade int, fallback uint32) themeColor {
 	var palette [32]byte
 	size := uint32(len(palette))
@@ -381,8 +382,9 @@ func bodyFont() fontSpec {
 	return systemMessageFont()
 }
 
-// typeRamp returns a font of the Windows type ramp: 0 body, 1 caption, 2 body
-// strong, 3 subtitle, 4 title, 5 title large, 6 display, 7 icon.
+// typeRamp returns a font of the Windows type ramp. The values are 0 body, 1
+// caption, 2 body strong, 3 subtitle, 4 title, 5 title large, 6 display and 7
+// icon.
 func typeRamp(style int) fontSpec {
 	font := systemMessageFont()
 	switch style {
@@ -647,8 +649,8 @@ func (p *painter) text(value string, font fontSpec, x, y, w, h float32, textColo
 	win32D2D1RenderTargetDrawTextLayout(p.target, d2d1Point2F{x: x, y: y}, layout, p.brush, d2d1DrawTextOptionsClip)
 }
 
-// centeredText draws one line of text centered in a box by the ink of its
-// glyphs, for short text such as a count in a badge.
+// centeredText draws one line of text, centered in a box by the ink of its
+// glyphs. It is for short text, such as a count in a badge.
 func (p *painter) centeredText(value string, font fontSpec, x, y, w, h float32, textColor themeColor) {
 	format := textFormat(font)
 	if format == 0 || value == "" {
@@ -688,19 +690,6 @@ func (p *painter) bitmap(image comObject, x, y, w, h, opacity float32, nearest b
 		mode = d2d1BitmapInterpolationModeNearestNeighbor
 	}
 	win32D2D1RenderTargetDrawBitmap(p.target, image, &d2d1RectF{left: x, top: y, right: x + w, bottom: y + h}, opacity, mode, nil)
-}
-
-// control draws the fill and border of a standard control.
-func (p *painter) control(x, y, w, h, radius float32, fill themeColor, pal *palette, accent bool) {
-	p.fillRound(x, y, w, h, radius, fill)
-	if !accent {
-		p.strokeRound(x, y, w, h, radius, pal.controlStroke, 1)
-	}
-}
-
-// focusRect draws the focus rectangle around a box.
-func (p *painter) focusRect(x, y, w, h, radius float32, pal *palette) {
-	p.strokeRound(x-3, y-3, w+6, h+6, radius+3, pal.focus, 2)
 }
 
 func (p *painter) clip(x, y, w, h float32) {
@@ -868,8 +857,8 @@ func paintView(view *nativeView, h hwnd) {
 		name := className(parent)
 		overNative = len(name) < 7 || name[:7] != "GameKit"
 	}
-	// The view is drawn off the screen and then shown at once, so that an
-	// animation, such as a spinner over a button, does not flicker.
+	// The view draws off the screen and then shows at once. So an animation,
+	// such as a spinner over a button, does not flicker.
 	var buffer hdc
 	var painting uintptr
 	if client.right > 0 && client.bottom > 0 {
@@ -1342,7 +1331,7 @@ func (v *nativeView) Destroy() {
 		v.ext = nil
 	}
 	// The views inside a container belong to the Go layer, which closes them
-	// itself; they move to the parking window so that destroying the
+	// itself. They move to the parking window, so that the destruction of the
 	// container does not destroy their windows.
 	for _, container := range []hwnd{v.body, v.outer} {
 		if container == 0 || !win32IsWindow(container) {
@@ -1398,7 +1387,7 @@ func newView(outer, control hwnd, kind int, window *nativeWindow) *nativeView {
 	}
 	views[view.id] = view
 	// A new view is in its window, at the origin of the content and with no
-	// size, until the Go layer gives it a parent and a frame.
+	// size. It stays there until the Go layer gives it a parent and a frame.
 	if outer != 0 && view.window != nil && view.window.root != 0 && win32GetParent(outer) == parking() {
 		win32SetParent(outer, view.window.root)
 	}
@@ -1611,8 +1600,9 @@ func subclassCallback() uintptr {
 	})
 }
 
-// subclass routes messages of a native control to its view's extension and
-// reports its focus, so the window input and the focus of the view work.
+// subclass routes the messages of a native control to the extension of its
+// view, and reports its focus. So the window input and the focus of the view
+// work.
 func subclass(h hwnd) {
 	if h != 0 && procSetWindowSubclass.find() != 0 {
 		win32SetWindowSubclass(h, subclassCallback(), 1, 0)
@@ -1848,14 +1838,6 @@ func setLayoutBackground(layout hwnd, color *themeColor) {
 			data.background = *color
 		}
 		win32InvalidateRect(layout, nil, true)
-	}
-}
-
-// layoutOnResize sets a function that runs when the layout changes size, with
-// its size in logical units.
-func layoutOnResize(layout hwnd, handler func(width, height float64)) {
-	if data := layoutDataOf(layout); data != nil {
-		data.onResize = handler
 	}
 }
 

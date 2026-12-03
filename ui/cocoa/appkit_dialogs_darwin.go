@@ -2,7 +2,11 @@
 
 package cocoa
 
-import "unsafe"
+import (
+	"unsafe"
+
+	"github.com/bluescreen10/gamekit/internal/objc"
+)
 
 // The types below are the AppKit classes of alerts, panels, printing and
 // sharing.
@@ -16,7 +20,7 @@ type nsAlert struct {
 
 // newAlert makes an alert. The caller owns it.
 func newAlert() nsAlert {
-	return nsAlert{nsObject{newObject(classNamed("NSAlert"))}}
+	return nsAlert{nsObject{newObject(classNSAlert)}}
 }
 
 // Alert styles.
@@ -27,50 +31,50 @@ const (
 )
 
 func (a nsAlert) setAlertStyle(style int) {
-	sendVO(a.id, selector("setAlertStyle:"), uintptr(style))
+	objc.SendVO(a.id, selSetAlertStyle, uintptr(style))
 }
 
 func (a nsAlert) setIcon(icon nsImage) {
-	sendVO(a.id, selector("setIcon:"), uintptr(icon.id))
+	objc.SendVO(a.id, selSetIcon, uintptr(icon.id))
 }
 
 func (a nsAlert) setMessageText(text string) {
-	sendVO(a.id, selector("setMessageText:"), uintptr(newString(text).id))
+	objc.SendVO(a.id, selSetMessageText, uintptr(newString(text).id))
 }
 
 func (a nsAlert) setInformativeText(text string) {
-	sendVO(a.id, selector("setInformativeText:"), uintptr(newString(text).id))
+	objc.SendVO(a.id, selSetInformativeText, uintptr(newString(text).id))
 }
 
 func (a nsAlert) addButtonWithTitle(title string) nsButton {
-	return nsButton{nsControl{nsView{nsResponder{nsObject{id(sendOO(a.id, selector("addButtonWithTitle:"),
+	return nsButton{nsControl{nsView{nsResponder{nsObject{id(objc.SendOO(a.id, selAddButtonWithTitle,
 		uintptr(newString(title).id)))}}}}}
 }
 
 func (a nsAlert) setAccessoryView(view nsView) {
-	sendVO(a.id, selector("setAccessoryView:"), uintptr(view.id))
+	objc.SendVO(a.id, selSetAccessoryView, uintptr(view.id))
 }
 
 func (a nsAlert) accessoryView() nsView {
-	return nsView{nsResponder{nsObject{id(sendO(a.id, selector("accessoryView")))}}}
+	return nsView{nsResponder{nsObject{id(objc.SendO(a.id, selAccessoryView))}}}
 }
 
 func (a nsAlert) layout() {
-	sendV(a.id, selector("layout"))
+	objc.SendV(a.id, selLayout)
 }
 
 func (a nsAlert) window() nsWindow {
-	return nsWindow{nsResponder{nsObject{id(sendO(a.id, selector("window")))}}}
+	return nsWindow{nsResponder{nsObject{id(objc.SendO(a.id, selWindow))}}}
 }
 
 // beginSheetModalForWindow shows the alert as a sheet of a window. completion
 // gets the response when the user chooses a button.
 func (a nsAlert) beginSheetModalForWindow(window nsWindow, completion func(response int)) {
-	block := newBlock(true, func(response, _, _ uintptr) {
+	block := objc.NewBlock(true, func(response, _, _ uintptr) {
 		completion(int(response))
 	})
-	sendVOO(a.id, selector("beginSheetModalForWindow:completionHandler:"), uintptr(window.id), uintptr(block))
-	releaseBlock(block)
+	objc.SendVOO(a.id, selBeginSheetModalForWindowCompletionHandler, uintptr(window.id), uintptr(block))
+	objc.ReleaseBlock(block)
 }
 
 // systemSymbol returns the system symbol of a name in its natural size, with
@@ -80,32 +84,32 @@ func systemSymbol(name, description string) nsImage {
 	if description != "" {
 		text = uintptr(newString(description).id)
 	}
-	return nsImage{nsObject{id(sendOOO(classNamed("NSImage"), selector("imageWithSystemSymbolName:accessibilityDescription:"),
+	return nsImage{nsObject{id(objc.SendOOO(classNSImage, selImageWithSystemSymbolNameAccessibilityDescription,
 		uintptr(newString(name).id), text))}}
 }
 
 // symbolImage returns the system symbol of a name in a point size, colored
 // with a palette, or nil when the system has no such symbol.
 func symbolImage(name string, pointSize float64, palette ...nsColor) nsImage {
-	image := nsImage{nsObject{id(sendOOO(classNamed("NSImage"), selector("imageWithSystemSymbolName:accessibilityDescription:"),
+	image := nsImage{nsObject{id(objc.SendOOO(classNSImage, selImageWithSystemSymbolNameAccessibilityDescription,
 		uintptr(newString(name).id), 0))}}
 	if image.isNil() {
 		return image
 	}
-	class := classNamed("NSImageSymbolConfiguration")
-	configuration := id(sendODD(class, selector("configurationWithPointSize:weight:"), pointSize,
-		symbolFloat("NSFontWeightRegular")))
+	class := classNSImageSymbolConfiguration
+	configuration := id(objc.SendODD(class, selConfigurationWithPointSizeWeight, pointSize,
+		objc.SymbolFloat("NSFontWeightRegular")))
 	if len(palette) > 0 {
 		colors := make([]id, len(palette))
 		for i, color := range palette {
 			colors[i] = color.id
 		}
-		paletteConfiguration := id(sendOO(class, selector("configurationWithPaletteColors:"),
+		paletteConfiguration := id(objc.SendOO(class, selConfigurationWithPaletteColors,
 			uintptr(newArray(colors...).id)))
-		configuration = id(sendOO(configuration, selector("configurationByApplyingConfiguration:"),
+		configuration = id(objc.SendOO(configuration, selConfigurationByApplyingConfiguration,
 			uintptr(paletteConfiguration)))
 	}
-	return nsImage{nsObject{id(sendOO(image.id, selector("imageWithSymbolConfiguration:"), uintptr(configuration)))}}
+	return nsImage{nsObject{id(objc.SendOO(image.id, selImageWithSymbolConfiguration, uintptr(configuration)))}}
 }
 
 // ---- Panels ----
@@ -116,50 +120,50 @@ type nsSavePanel struct {
 }
 
 func savePanel() nsSavePanel {
-	return nsSavePanel{nsWindow{nsResponder{nsObject{id(sendO(classNamed("NSSavePanel"), selector("savePanel")))}}}}
+	return nsSavePanel{nsWindow{nsResponder{nsObject{id(objc.SendO(classNSSavePanel, selSavePanel))}}}}
 }
 
 func (p nsSavePanel) setTitle(title string) {
-	sendVO(p.id, selector("setTitle:"), uintptr(newString(title).id))
+	objc.SendVO(p.id, selSetTitle, uintptr(newString(title).id))
 }
 
 func (p nsSavePanel) setDirectoryURL(url nsURL) {
-	sendVO(p.id, selector("setDirectoryURL:"), uintptr(url.id))
+	objc.SendVO(p.id, selSetDirectoryURL, uintptr(url.id))
 }
 
 func (p nsSavePanel) setNameFieldStringValue(name string) {
-	sendVO(p.id, selector("setNameFieldStringValue:"), uintptr(newString(name).id))
+	objc.SendVO(p.id, selSetNameFieldStringValue, uintptr(newString(name).id))
 }
 
 // setAllowedFileTypes limits the panel to files with the extensions. AppKit
 // deprecates it for content types, but it takes extensions that have no type.
 func (p nsSavePanel) setAllowedFileTypes(extensions nsArray) {
-	sendVO(p.id, selector("setAllowedFileTypes:"), uintptr(extensions.id))
+	objc.SendVO(p.id, selSetAllowedFileTypes, uintptr(extensions.id))
 }
 
 func (p nsSavePanel) setShowsHiddenFiles(shows bool) {
-	sendVO(p.id, selector("setShowsHiddenFiles:"), boolArgument(shows))
+	objc.SendVO(p.id, selSetShowsHiddenFiles, boolArgument(shows))
 }
 
 func (p nsSavePanel) allowedContentTypes() nsArray {
-	return nsArray{nsObject{id(sendO(p.id, selector("allowedContentTypes")))}}
+	return nsArray{nsObject{id(objc.SendO(p.id, selAllowedContentTypes))}}
 }
 
 func (p nsSavePanel) setAllowedContentTypes(types nsArray) {
-	sendVO(p.id, selector("setAllowedContentTypes:"), uintptr(types.id))
+	objc.SendVO(p.id, selSetAllowedContentTypes, uintptr(types.id))
 }
 
 func (p nsSavePanel) setAllowsOtherFileTypes(allows bool) {
-	sendVO(p.id, selector("setAllowsOtherFileTypes:"), boolArgument(allows))
+	objc.SendVO(p.id, selSetAllowsOtherFileTypes, boolArgument(allows))
 }
 
 // runModal shows the panel and returns its response.
 func (p nsSavePanel) runModal() int {
-	return int(sendO(p.id, selector("runModal")))
+	return int(objc.SendO(p.id, selRunModal))
 }
 
 func (p nsSavePanel) url() nsURL {
-	return nsURL{nsObject{id(sendO(p.id, selector("URL")))}}
+	return nsURL{nsObject{id(objc.SendO(p.id, selURL))}}
 }
 
 // nsOpenPanel is NSOpenPanel.
@@ -168,28 +172,28 @@ type nsOpenPanel struct {
 }
 
 func openPanel() nsOpenPanel {
-	return nsOpenPanel{nsSavePanel{nsWindow{nsResponder{nsObject{id(sendO(classNamed("NSOpenPanel"),
-		selector("openPanel")))}}}}}
+	return nsOpenPanel{nsSavePanel{nsWindow{nsResponder{nsObject{id(objc.SendO(classNSOpenPanel,
+		selOpenPanel))}}}}}
 }
 
 func (p nsOpenPanel) setTreatsFilePackagesAsDirectories(treats bool) {
-	sendVO(p.id, selector("setTreatsFilePackagesAsDirectories:"), boolArgument(treats))
+	objc.SendVO(p.id, selSetTreatsFilePackagesAsDirectories, boolArgument(treats))
 }
 
 func (p nsOpenPanel) setAllowsMultipleSelection(allows bool) {
-	sendVO(p.id, selector("setAllowsMultipleSelection:"), boolArgument(allows))
+	objc.SendVO(p.id, selSetAllowsMultipleSelection, boolArgument(allows))
 }
 
 func (p nsOpenPanel) setCanChooseDirectories(can bool) {
-	sendVO(p.id, selector("setCanChooseDirectories:"), boolArgument(can))
+	objc.SendVO(p.id, selSetCanChooseDirectories, boolArgument(can))
 }
 
 func (p nsOpenPanel) setCanChooseFiles(can bool) {
-	sendVO(p.id, selector("setCanChooseFiles:"), boolArgument(can))
+	objc.SendVO(p.id, selSetCanChooseFiles, boolArgument(can))
 }
 
 func (p nsOpenPanel) urls() nsArray {
-	return nsArray{nsObject{id(sendO(p.id, selector("URLs")))}}
+	return nsArray{nsObject{id(objc.SendO(p.id, selURLs))}}
 }
 
 // ---- Printing ----
@@ -202,14 +206,14 @@ type nsPrintInfo struct {
 // copyOfSharedPrintInfo returns an autoreleased copy of the shared print
 // information.
 func copyOfSharedPrintInfo() nsPrintInfo {
-	shared := id(sendO(classNamed("NSPrintInfo"), selector("sharedPrintInfo")))
-	info := nsPrintInfo{nsObject{id(sendO(shared, selector("copy")))}}
+	shared := id(objc.SendO(classNSPrintInfo, selSharedPrintInfo))
+	info := nsPrintInfo{nsObject{id(objc.SendO(shared, selCopy))}}
 	info.autorelease()
 	return info
 }
 
 func (i nsPrintInfo) imageablePageBounds() nsRect {
-	return sendR(i.id, selector("imageablePageBounds"))
+	return objc.SendR(i.id, selImageablePageBounds)
 }
 
 // nsPrintOperation is NSPrintOperation.
@@ -218,33 +222,33 @@ type nsPrintOperation struct {
 }
 
 func printOperationWithView(view nsView, info nsPrintInfo) nsPrintOperation {
-	return nsPrintOperation{nsObject{id(sendOOO(classNamed("NSPrintOperation"), selector("printOperationWithView:printInfo:"),
+	return nsPrintOperation{nsObject{id(objc.SendOOO(classNSPrintOperation, selPrintOperationWithViewPrintInfo,
 		uintptr(view.id), uintptr(info.id)))}}
 }
 
 // currentPrintOperation returns the print operation that runs, or nil.
 func currentPrintOperation() nsPrintOperation {
-	return nsPrintOperation{nsObject{id(sendO(classNamed("NSPrintOperation"), selector("currentOperation")))}}
+	return nsPrintOperation{nsObject{id(objc.SendO(classNSPrintOperation, selCurrentOperation))}}
 }
 
 func (o nsPrintOperation) printInfo() nsPrintInfo {
-	return nsPrintInfo{nsObject{id(sendO(o.id, selector("printInfo")))}}
+	return nsPrintInfo{nsObject{id(objc.SendO(o.id, selPrintInfo))}}
 }
 
 func (o nsPrintOperation) setJobTitle(title string) {
-	sendVO(o.id, selector("setJobTitle:"), uintptr(newString(title).id))
+	objc.SendVO(o.id, selSetJobTitle, uintptr(newString(title).id))
 }
 
 func (o nsPrintOperation) setShowsPrintPanel(shows bool) {
-	sendVO(o.id, selector("setShowsPrintPanel:"), boolArgument(shows))
+	objc.SendVO(o.id, selSetShowsPrintPanel, boolArgument(shows))
 }
 
 func (o nsPrintOperation) setShowsProgressPanel(shows bool) {
-	sendVO(o.id, selector("setShowsProgressPanel:"), boolArgument(shows))
+	objc.SendVO(o.id, selSetShowsProgressPanel, boolArgument(shows))
 }
 
 func (o nsPrintOperation) runOperation() bool {
-	return sendB(o.id, selector("runOperation"))
+	return objc.SendB(o.id, selRunOperation)
 }
 
 // ---- Sharing ----
@@ -256,17 +260,17 @@ type nsSharingServicePicker struct {
 
 // newSharingServicePicker makes a picker for items. The caller owns it.
 func newSharingServicePicker(items nsArray) nsSharingServicePicker {
-	object := id(sendO(classNamed("NSSharingServicePicker"), selector("alloc")))
-	return nsSharingServicePicker{nsObject{id(sendOO(object, selector("initWithItems:"), uintptr(items.id)))}}
+	object := id(objc.SendO(classNSSharingServicePicker, selAlloc))
+	return nsSharingServicePicker{nsObject{id(objc.SendOO(object, selInitWithItems, uintptr(items.id)))}}
 }
 
 func (p nsSharingServicePicker) setDelegate(delegate id) {
-	sendVO(p.id, selector("setDelegate:"), uintptr(delegate))
+	objc.SendVO(p.id, selSetDelegate, uintptr(delegate))
 }
 
 // showRelativeToRect shows the picker at a rectangle of a view, on an edge.
 func (p nsSharingServicePicker) showRelativeToRect(rect nsRect, view nsView, edge int) {
-	sendVROO(p.id, selector("showRelativeToRect:ofView:preferredEdge:"), rect, uintptr(view.id), uintptr(edge))
+	objc.SendVROO(p.id, selShowRelativeToRectOfViewPreferredEdge, rect, uintptr(view.id), uintptr(edge))
 }
 
 // nsRectEdgeMinY is the bottom edge, or the top edge of a flipped view.

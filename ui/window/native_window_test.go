@@ -18,14 +18,14 @@ func TestNativeCreateWindowRejectsInvalidSize(t *testing.T) {
 
 func TestZeroWindowCursorPosition(t *testing.T) {
 	win := &window.Window{}
-	if x, y := win.GetPointerPos(); x != 0 || y != 0 {
+	if x, y := win.PointerPosition(); x != 0 || y != 0 {
 		t.Fatalf("zero window cursor position = (%v, %v), want (0, 0)", x, y)
 	}
 }
 
 func TestZeroWindowKeyState(t *testing.T) {
 	win := &window.Window{}
-	if action := win.GetKey(keyboard.KeyEsc); action != keyboard.KeyReleased {
+	if action := win.KeyState(keyboard.KeyEsc); action != keyboard.KeyReleased {
 		t.Fatalf("zero window escape action = %v, want KeyReleased", action)
 	}
 }

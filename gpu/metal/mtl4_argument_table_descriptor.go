@@ -2,16 +2,14 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 type mtl4ArgumentTableDescriptor id
 
-func (d mtl4ArgumentTableDescriptor) release() {
-	release(d)
-}
-
 func newMTL4ArgumentTableDescriptor() mtl4ArgumentTableDescriptor {
-	return mtl4ArgumentTableDescriptor(newObject("MTL4ArgumentTableDescriptor"))
+	return mtl4ArgumentTableDescriptor(newObject(classMTL4ArgumentTableDescriptor))
 }
 
 func (d mtl4ArgumentTableDescriptor) setMaxBufferBindCount(n uint) {
-	argumentTableDescriptorSetMaxBufferBindCount(d, n)
+	objc.SendVO(objc.ID(d), selSetMaxBufferBindCount, uintptr(n))
 }

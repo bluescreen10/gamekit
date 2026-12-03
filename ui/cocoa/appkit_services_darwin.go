@@ -5,11 +5,13 @@ package cocoa
 import (
 	"math"
 	"unsafe"
+
+	"github.com/bluescreen10/gamekit/internal/objc"
 )
 
-// The types below are the AppKit and Foundation classes of the services of
-// the system: the pasteboard, images, the workspace, files, recent documents
-// and uniform types.
+// The types below are the AppKit and Foundation classes of the services of the
+// system. They are the pasteboard, images, the workspace, files, recent
+// documents and uniform types.
 
 // ---- Pasteboard ----
 
@@ -19,40 +21,40 @@ type nsPasteboard struct {
 }
 
 func generalPasteboard() nsPasteboard {
-	return nsPasteboard{nsObject{id(sendO(classNamed("NSPasteboard"), selector("generalPasteboard")))}}
+	return nsPasteboard{nsObject{id(objc.SendO(classNSPasteboard, selGeneralPasteboard))}}
 }
 
 func (p nsPasteboard) changeCount() int {
-	return int(sendO(p.id, selector("changeCount")))
+	return int(objc.SendO(p.id, selChangeCount))
 }
 
 func (p nsPasteboard) clearContents() {
-	sendO(p.id, selector("clearContents"))
+	objc.SendO(p.id, selClearContents)
 }
 
 func (p nsPasteboard) writeObjects(objects nsArray) bool {
-	return sendBO(p.id, selector("writeObjects:"), uintptr(objects.id))
+	return objc.SendBO(p.id, selWriteObjects, uintptr(objects.id))
 }
 
 func (p nsPasteboard) stringForType(pasteboardType nsString) nsString {
-	return nsString{nsObject{id(sendOO(p.id, selector("stringForType:"), uintptr(pasteboardType.id)))}}
+	return nsString{nsObject{id(objc.SendOO(p.id, selStringForType, uintptr(pasteboardType.id)))}}
 }
 
 func (p nsPasteboard) types() nsArray {
-	return nsArray{nsObject{id(sendO(p.id, selector("types")))}}
+	return nsArray{nsObject{id(objc.SendO(p.id, selTypes))}}
 }
 
 func (p nsPasteboard) pasteboardItems() nsArray {
-	return nsArray{nsObject{id(sendO(p.id, selector("pasteboardItems")))}}
+	return nsArray{nsObject{id(objc.SendO(p.id, selPasteboardItems))}}
 }
 
 func (p nsPasteboard) readObjectsForClasses(classes nsArray, options nsDictionary) nsArray {
-	return nsArray{nsObject{id(sendOOO(p.id, selector("readObjectsForClasses:options:"), uintptr(classes.id),
+	return nsArray{nsObject{id(objc.SendOOO(p.id, selReadObjectsForClassesOptions, uintptr(classes.id),
 		uintptr(options.id)))}}
 }
 
 func (p nsPasteboard) canReadObjectForClasses(classes nsArray, options nsDictionary) bool {
-	return sendBOO(p.id, selector("canReadObjectForClasses:options:"), uintptr(classes.id), uintptr(options.id))
+	return objc.SendBOO(p.id, selCanReadObjectForClassesOptions, uintptr(classes.id), uintptr(options.id))
 }
 
 // nsPasteboardItem is NSPasteboardItem.
@@ -62,25 +64,25 @@ type nsPasteboardItem struct {
 
 // newPasteboardItem returns an autoreleased empty item.
 func newPasteboardItem() nsPasteboardItem {
-	item := nsPasteboardItem{nsObject{newObject(classNamed("NSPasteboardItem"))}}
+	item := nsPasteboardItem{nsObject{newObject(classNSPasteboardItem)}}
 	item.autorelease()
 	return item
 }
 
 func (i nsPasteboardItem) setString(text nsString, pasteboardType nsString) bool {
-	return sendBOO(i.id, selector("setString:forType:"), uintptr(text.id), uintptr(pasteboardType.id))
+	return objc.SendBOO(i.id, selSetStringForType, uintptr(text.id), uintptr(pasteboardType.id))
 }
 
 func (i nsPasteboardItem) setData(data nsData, pasteboardType nsString) bool {
-	return sendBOO(i.id, selector("setData:forType:"), uintptr(data.id), uintptr(pasteboardType.id))
+	return objc.SendBOO(i.id, selSetDataForType, uintptr(data.id), uintptr(pasteboardType.id))
 }
 
 func (i nsPasteboardItem) dataForType(pasteboardType nsString) nsData {
-	return nsData{nsObject{id(sendOO(i.id, selector("dataForType:"), uintptr(pasteboardType.id)))}}
+	return nsData{nsObject{id(objc.SendOO(i.id, selDataForType, uintptr(pasteboardType.id)))}}
 }
 
 func (i nsPasteboardItem) types() nsArray {
-	return nsArray{nsObject{id(sendO(i.id, selector("types")))}}
+	return nsArray{nsObject{id(objc.SendO(i.id, selTypes))}}
 }
 
 // The pasteboard types of AppKit.
@@ -103,8 +105,8 @@ type nsImage struct {
 // newImageWithPasteboard returns an autoreleased image of the pasteboard, or
 // nil.
 func newImageWithPasteboard(pasteboard nsPasteboard) nsImage {
-	object := id(sendO(classNamed("NSImage"), selector("alloc")))
-	image := nsImage{nsObject{id(sendOO(object, selector("initWithPasteboard:"), uintptr(pasteboard.id)))}}
+	object := id(objc.SendO(classNSImage, selAlloc))
+	image := nsImage{nsObject{id(objc.SendOO(object, selInitWithPasteboard, uintptr(pasteboard.id)))}}
 	if !image.isNil() {
 		image.autorelease()
 	}
@@ -119,15 +121,15 @@ func imageFromPixels(pixels []byte, width, height int) nsImage {
 	}
 	bitmap := newBitmapImageRep(width, height)
 	copy(unsafe.Slice((*byte)(bitmap.bitmapData()), width*height*4), pixels)
-	image := newImageWithSize(nsSize{width: float64(width), height: float64(height)})
+	image := newImageWithSize(nsSize{Width: float64(width), Height: float64(height)})
 	image.addRepresentation(bitmap)
 	return image
 }
 
 // newImageWithSize returns an autoreleased empty image of a size in points.
 func newImageWithSize(size nsSize) nsImage {
-	object := id(sendO(classNamed("NSImage"), selector("alloc")))
-	image := nsImage{nsObject{id(sendOS(object, selector("initWithSize:"), size))}}
+	object := id(objc.SendO(classNSImage, selAlloc))
+	image := nsImage{nsObject{id(objc.SendOS(object, selInitWithSize, size))}}
 	image.autorelease()
 	return image
 }
@@ -136,8 +138,8 @@ func newImageWithSize(size nsSize) nsImage {
 // non-premultiplied RGBA pixels.
 func newBitmapImageRep(width, height int) nsBitmapImageRep {
 	const nsBitmapFormatAlphaNonpremultiplied = 1 << 1
-	bitmap := nsBitmapImageRep{nsObject{id(sendO(classNamed("NSBitmapImageRep"), selector("alloc")))}}
-	bitmap.id = id(sendOUOOOOOOOOOO(bitmap.id, selector(
+	bitmap := nsBitmapImageRep{nsObject{id(objc.SendO(classNSBitmapImageRep, selAlloc))}}
+	bitmap.id = id(objc.SendOUOOOOOOOOOO(bitmap.id, objc.Selector(
 		"initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:"+
 			"colorSpaceName:bitmapFormat:bytesPerRow:bitsPerPixel:"), nil, uintptr(width), uintptr(height), 8, 4,
 		1, 0, uintptr(constantString("NSCalibratedRGBColorSpace").id), nsBitmapFormatAlphaNonpremultiplied,
@@ -150,12 +152,12 @@ func newBitmapImageRep(width, height int) nsBitmapImageRep {
 // draws into, at twice the resolution for Retina screens.
 func drawImage(size nsSize, draw func()) nsImage {
 	const scale = 2
-	bitmap := newBitmapImageRep(int(math.Ceil(size.width*scale)), int(math.Ceil(size.height*scale)))
-	sendVS(bitmap.id, selector("setSize:"), size)
-	contextClass := classNamed("NSGraphicsContext")
-	context := sendOO(contextClass, selector("graphicsContextWithBitmapImageRep:"), uintptr(bitmap.id))
+	bitmap := newBitmapImageRep(int(math.Ceil(size.Width*scale)), int(math.Ceil(size.Height*scale)))
+	objc.SendVS(bitmap.id, selSetSize, size)
+	contextClass := classNSGraphicsContext
+	context := objc.SendOO(contextClass, selGraphicsContextWithBitmapImageRep, uintptr(bitmap.id))
 	saveGraphicsState()
-	sendVO(contextClass, selector("setCurrentContext:"), context)
+	objc.SendVO(contextClass, selSetCurrentContext, context)
 	draw()
 	restoreGraphicsState()
 	image := newImageWithSize(size)
@@ -164,28 +166,28 @@ func drawImage(size nsSize, draw func()) nsImage {
 }
 
 func (i nsImage) size() nsSize {
-	return sendS(i.id, selector("size"))
+	return objc.SendS(i.id, selSize)
 }
 
 func (i nsImage) setSize(size nsSize) {
-	sendVS(i.id, selector("setSize:"), size)
+	objc.SendVS(i.id, selSetSize, size)
 }
 
 func (i nsImage) addRepresentation(representation nsBitmapImageRep) {
-	sendVO(i.id, selector("addRepresentation:"), uintptr(representation.id))
+	objc.SendVO(i.id, selAddRepresentation, uintptr(representation.id))
 }
 
 func (i nsImage) representations() nsArray {
-	return nsArray{nsObject{id(sendO(i.id, selector("representations")))}}
+	return nsArray{nsObject{id(objc.SendO(i.id, selRepresentations))}}
 }
 
 func (i nsImage) tiffRepresentation() nsData {
-	return nsData{nsObject{id(sendO(i.id, selector("TIFFRepresentation")))}}
+	return nsData{nsObject{id(objc.SendO(i.id, selTIFFRepresentation))}}
 }
 
 // cgImage returns the CGImage of the image, which the image owns, or 0.
 func (i nsImage) cgImage() id {
-	return id(sendOOOO(i.id, selector("CGImageForProposedRect:context:hints:"), 0, 0, 0))
+	return id(objc.SendOOOO(i.id, selCGImageForProposedRectContextHints, 0, 0, 0))
 }
 
 // pixels returns the image as tightly packed non-premultiplied RGBA pixels
@@ -200,15 +202,15 @@ func (i nsImage) pixels() ([]byte, int, int) {
 		return nil, 0, 0
 	}
 	const imageAlphaPremultipliedLast = 1
-	space := cgColorSpaceCreateWithName(symbolObject("kCGColorSpaceSRGB"))
+	space := cgColorSpaceCreateWithName(objc.SymbolObject("kCGColorSpaceSRGB"))
 	context := cgBitmapContextCreate(width, height, 8, width*4, space, imageAlphaPremultipliedLast)
 	cgColorSpaceRelease(space)
 	if context == 0 {
 		return nil, 0, 0
 	}
 	defer cgContextRelease(context)
-	cgContextDrawImage(context, makeRect(0, 0, float64(width), float64(height)), image)
-	pixels := goBytesOf(cgBitmapContextGetData(context), width*height*4)
+	cgContextDrawImage(context, objc.MakeRect(0, 0, float64(width), float64(height)), image)
+	pixels := objc.GoBytes(cgBitmapContextGetData(context), width*height*4)
 	// Go receives straight alpha.
 	for p := 0; p+3 < len(pixels); p += 4 {
 		alpha := int(pixels[p+3])
@@ -228,13 +230,13 @@ type nsBitmapImageRep struct {
 
 // bitmapData returns the pixels of the bitmap, which the bitmap owns.
 func (b nsBitmapImageRep) bitmapData() unsafe.Pointer {
-	return sendU(b.id, selector("bitmapData"))
+	return objc.SendU(b.id, selBitmapData)
 }
 
 // pngRepresentation returns the bitmap encoded as PNG.
 func (b nsBitmapImageRep) pngRepresentation() nsData {
 	const nsBitmapImageFileTypePNG = 4
-	return nsData{nsObject{id(sendOOO(b.id, selector("representationUsingType:properties:"),
+	return nsData{nsObject{id(objc.SendOOO(b.id, selRepresentationUsingTypeProperties,
 		nsBitmapImageFileTypePNG, uintptr(newDictionary(nil, nil).id)))}}
 }
 
@@ -246,27 +248,27 @@ type nsWorkspace struct {
 }
 
 func sharedWorkspace() nsWorkspace {
-	return nsWorkspace{nsObject{id(sendO(classNamed("NSWorkspace"), selector("sharedWorkspace")))}}
+	return nsWorkspace{nsObject{id(objc.SendO(classNSWorkspace, selSharedWorkspace))}}
 }
 
 func (w nsWorkspace) openURL(url nsURL) bool {
-	return sendBO(w.id, selector("openURL:"), uintptr(url.id))
+	return objc.SendBO(w.id, selOpenURL, uintptr(url.id))
 }
 
 // openURLInBackground opens a URL without activating the application that
 // opens it.
 func (w nsWorkspace) openURLInBackground(url nsURL) {
-	configuration := id(sendO(classNamed("NSWorkspaceOpenConfiguration"), selector("configuration")))
-	sendVO(configuration, selector("setActivates:"), 0)
-	sendVOOO(w.id, selector("openURL:configuration:completionHandler:"), uintptr(url.id), uintptr(configuration), 0)
+	configuration := id(objc.SendO(classNSWorkspaceOpenConfiguration, selConfiguration))
+	objc.SendVO(configuration, selSetActivates, 0)
+	objc.SendVOOO(w.id, selOpenURLConfigurationCompletionHandler, uintptr(url.id), uintptr(configuration), 0)
 }
 
 func (w nsWorkspace) activateFileViewerSelectingURLs(urls nsArray) {
-	sendVO(w.id, selector("activateFileViewerSelectingURLs:"), uintptr(urls.id))
+	objc.SendVO(w.id, selActivateFileViewerSelectingURLs, uintptr(urls.id))
 }
 
 func (w nsWorkspace) urlForApplicationToOpenContentType(contentType utType) nsURL {
-	return nsURL{nsObject{id(sendOO(w.id, selector("URLForApplicationToOpenContentType:"), uintptr(contentType.id)))}}
+	return nsURL{nsObject{id(objc.SendOO(w.id, selURLForApplicationToOpenContentType, uintptr(contentType.id)))}}
 }
 
 // nsFileManager is NSFileManager.
@@ -275,14 +277,14 @@ type nsFileManager struct {
 }
 
 func defaultFileManager() nsFileManager {
-	return nsFileManager{nsObject{id(sendO(classNamed("NSFileManager"), selector("defaultManager")))}}
+	return nsFileManager{nsObject{id(objc.SendO(classNSFileManager, selDefaultManager))}}
 }
 
 // fileExists reports whether a file exists at a path, and whether it is a
 // directory.
 func (m nsFileManager) fileExists(path string) (exists, directory bool) {
 	var isDirectory int8
-	exists = sendBOU(m.id, selector("fileExistsAtPath:isDirectory:"), uintptr(newString(path).id),
+	exists = objc.SendBOU(m.id, selFileExistsAtPathIsDirectory, uintptr(newString(path).id),
 		unsafe.Pointer(&isDirectory))
 	return exists, isDirectory != 0
 }
@@ -293,20 +295,20 @@ type nsDocumentController struct {
 }
 
 func sharedDocumentController() nsDocumentController {
-	return nsDocumentController{nsObject{id(sendO(classNamed("NSDocumentController"),
-		selector("sharedDocumentController")))}}
+	return nsDocumentController{nsObject{id(objc.SendO(classNSDocumentController,
+		selSharedDocumentController))}}
 }
 
 func (c nsDocumentController) noteNewRecentDocumentURL(url nsURL) {
-	sendVO(c.id, selector("noteNewRecentDocumentURL:"), uintptr(url.id))
+	objc.SendVO(c.id, selNoteNewRecentDocumentURL, uintptr(url.id))
 }
 
 func (c nsDocumentController) recentDocumentURLs() nsArray {
-	return nsArray{nsObject{id(sendO(c.id, selector("recentDocumentURLs")))}}
+	return nsArray{nsObject{id(objc.SendO(c.id, selRecentDocumentURLs))}}
 }
 
 func (c nsDocumentController) clearRecentDocuments() {
-	sendVO(c.id, selector("clearRecentDocuments:"), 0)
+	objc.SendVO(c.id, selClearRecentDocuments, 0)
 }
 
 // ---- Uniform types ----
@@ -317,30 +319,30 @@ type utType struct {
 }
 
 func utTypeWithMIMEType(mime string) utType {
-	return utType{nsObject{id(sendOO(classNamed("UTType"), selector("typeWithMIMEType:"), uintptr(newString(mime).id)))}}
+	return utType{nsObject{id(objc.SendOO(classUTType, selTypeWithMIMEType, uintptr(newString(mime).id)))}}
 }
 
 func utTypeWithIdentifier(identifier nsString) utType {
-	return utType{nsObject{id(sendOO(classNamed("UTType"), selector("typeWithIdentifier:"), uintptr(identifier.id)))}}
+	return utType{nsObject{id(objc.SendOO(classUTType, selTypeWithIdentifier, uintptr(identifier.id)))}}
 }
 
 func utTypeWithFilenameExtension(extension string) utType {
-	return utType{nsObject{id(sendOO(classNamed("UTType"), selector("typeWithFilenameExtension:"),
+	return utType{nsObject{id(objc.SendOO(classUTType, selTypeWithFilenameExtension,
 		uintptr(newString(extension).id)))}}
 }
 
 func (t utType) identifier() nsString {
-	return nsString{nsObject{id(sendO(t.id, selector("identifier")))}}
+	return nsString{nsObject{id(objc.SendO(t.id, selIdentifier))}}
 }
 
 func (t utType) preferredMIMEType() nsString {
-	return nsString{nsObject{id(sendO(t.id, selector("preferredMIMEType")))}}
+	return nsString{nsObject{id(objc.SendO(t.id, selPreferredMIMEType))}}
 }
 
 func (t utType) isDynamic() bool {
-	return sendB(t.id, selector("isDynamic"))
+	return objc.SendB(t.id, selIsDynamic)
 }
 
 func (t utType) tags() nsDictionary {
-	return nsDictionary{nsObject{id(sendO(t.id, selector("tags")))}}
+	return nsDictionary{nsObject{id(objc.SendO(t.id, selTags))}}
 }

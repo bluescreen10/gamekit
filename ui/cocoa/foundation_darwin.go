@@ -4,6 +4,8 @@ package cocoa
 
 import (
 	"unsafe"
+
+	"github.com/bluescreen10/gamekit/internal/objc"
 )
 
 // The types below are the Foundation classes that the package uses. Each one
@@ -21,34 +23,34 @@ func (o nsObject) isNil() bool {
 }
 
 func (o nsObject) retain() {
-	sendO(o.id, selector("retain"))
+	objc.SendO(o.id, selRetain)
 }
 
 func (o nsObject) release() {
-	sendV(o.id, selector("release"))
+	objc.SendV(o.id, selRelease)
 }
 
 func (o nsObject) autorelease() {
-	sendO(o.id, selector("autorelease"))
+	objc.SendO(o.id, selAutorelease)
 }
 
 func (o nsObject) isKindOfClass(class id) bool {
-	return sendBO(o.id, selector("isKindOfClass:"), uintptr(class))
+	return objc.SendBO(o.id, selIsKindOfClass, uintptr(class))
 }
 
 func (o nsObject) respondsToSelector(selector sel) bool {
-	return sendBO(o.id, selectorRespondsToSelector, uintptr(selector))
+	return objc.SendBO(o.id, selectorRespondsToSelector, uintptr(selector))
 }
 
 func (o nsObject) isEqual(other nsObject) bool {
-	return sendBO(o.id, selector("isEqual:"), uintptr(other.id))
+	return objc.SendBO(o.id, selIsEqual, uintptr(other.id))
 }
 
-var selectorRespondsToSelector = selector("respondsToSelector:")
+var selectorRespondsToSelector = selRespondsToSelector
 
 // newObject sends alloc and init to a class. The caller owns the object.
 func newObject(class id) id {
-	return id(sendO(id(sendO(class, selector("alloc"))), selector("init")))
+	return id(objc.SendO(id(objc.SendO(class, selAlloc)), selInit))
 }
 
 // ---- Strings ----
@@ -61,10 +63,10 @@ type nsString struct {
 // newString returns an autoreleased string with the text.
 func newString(text string) nsString {
 	const nsUTF8StringEncoding = 4
-	object := id(sendO(classNamed("NSString"), selector("alloc")))
-	object = id(sendOUOO(object, selector("initWithBytes:length:encoding:"), unsafe.Pointer(unsafe.StringData(text)),
+	object := id(objc.SendO(classNSString, selAlloc))
+	object = id(objc.SendOUOO(object, selInitWithBytesLengthEncoding, unsafe.Pointer(unsafe.StringData(text)),
 		uintptr(len(text)), nsUTF8StringEncoding))
-	sendO(object, selector("autorelease"))
+	objc.SendO(object, selAutorelease)
 	return nsString{nsObject{object}}
 }
 
@@ -73,25 +75,25 @@ func (s nsString) goString() string {
 	if s.id == 0 {
 		return ""
 	}
-	return goStringOf(sendU(s.id, selector("UTF8String")))
+	return objc.GoString(objc.SendU(s.id, selUTF8String))
 }
 
 func (s nsString) length() int {
-	return int(sendO(s.id, selector("length")))
+	return int(objc.SendO(s.id, selLength))
 }
 
 func (s nsString) hasPrefix(prefix string) bool {
-	return sendBO(s.id, selector("hasPrefix:"), uintptr(newString(prefix).id))
+	return objc.SendBO(s.id, selHasPrefix, uintptr(newString(prefix).id))
 }
 
 func (s nsString) isEqualToString(other nsString) bool {
-	return sendBO(s.id, selector("isEqualToString:"), uintptr(other.id))
+	return objc.SendBO(s.id, selIsEqualToString, uintptr(other.id))
 }
 
 // constantString returns the string constant of a framework, such as
 // NSPasteboardTypeString.
 func constantString(name string) nsString {
-	return nsString{nsObject{symbolObject(name)}}
+	return nsString{nsObject{objc.SymbolObject(name)}}
 }
 
 // ---- Collections ----
@@ -104,9 +106,9 @@ type nsArray struct {
 // newArray returns an autoreleased array with the objects.
 func newArray(objects ...id) nsArray {
 	if len(objects) == 0 {
-		return nsArray{nsObject{id(sendO(classNamed("NSArray"), selector("array")))}}
+		return nsArray{nsObject{id(objc.SendO(classNSArray, selArray))}}
 	}
-	array := id(sendOUO(classNamed("NSArray"), selector("arrayWithObjects:count:"), unsafe.Pointer(&objects[0]),
+	array := id(objc.SendOUO(classNSArray, selArrayWithObjectsCount, unsafe.Pointer(&objects[0]),
 		uintptr(len(objects))))
 	return nsArray{nsObject{array}}
 }
@@ -124,19 +126,19 @@ func (a nsArray) count() int {
 	if a.id == 0 {
 		return 0
 	}
-	return int(sendO(a.id, selector("count")))
+	return int(objc.SendO(a.id, selCount))
 }
 
 func (a nsArray) objectAtIndex(index int) id {
-	return id(sendOO(a.id, selector("objectAtIndex:"), uintptr(index)))
+	return id(objc.SendOO(a.id, selObjectAtIndex, uintptr(index)))
 }
 
 func (a nsArray) firstObject() id {
-	return id(sendO(a.id, selector("firstObject")))
+	return id(objc.SendO(a.id, selFirstObject))
 }
 
 func (a nsArray) containsObject(object id) bool {
-	return sendBO(a.id, selector("containsObject:"), uintptr(object))
+	return objc.SendBO(a.id, selContainsObject, uintptr(object))
 }
 
 // objects returns the objects of the array.
@@ -149,16 +151,6 @@ func (a nsArray) objects() []id {
 	return objects
 }
 
-// strings returns the strings of an array of strings.
-func (a nsArray) strings() []string {
-	count := a.count()
-	texts := make([]string, count)
-	for i := range count {
-		texts[i] = nsString{nsObject{a.objectAtIndex(i)}}.goString()
-	}
-	return texts
-}
-
 // nsDictionary is NSDictionary.
 type nsDictionary struct {
 	nsObject
@@ -168,15 +160,15 @@ type nsDictionary struct {
 // values at the same indexes.
 func newDictionary(keys, values []id) nsDictionary {
 	if len(keys) == 0 {
-		return nsDictionary{nsObject{id(sendO(classNamed("NSDictionary"), selector("dictionary")))}}
+		return nsDictionary{nsObject{id(objc.SendO(classNSDictionary, selDictionary))}}
 	}
-	dictionary := id(sendOUUO(classNamed("NSDictionary"), selector("dictionaryWithObjects:forKeys:count:"),
+	dictionary := id(objc.SendOUUO(classNSDictionary, selDictionaryWithObjectsForKeysCount,
 		unsafe.Pointer(&values[0]), unsafe.Pointer(&keys[0]), uintptr(len(keys))))
 	return nsDictionary{nsObject{dictionary}}
 }
 
 func (d nsDictionary) objectForKey(key id) id {
-	return id(sendOO(d.id, selector("objectForKey:"), uintptr(key)))
+	return id(objc.SendOO(d.id, selObjectForKey, uintptr(key)))
 }
 
 // nsNumber is NSNumber.
@@ -185,23 +177,19 @@ type nsNumber struct {
 }
 
 func numberWithBool(value bool) nsNumber {
-	return nsNumber{nsObject{id(sendOO(classNamed("NSNumber"), selector("numberWithBool:"), boolArgument(value)))}}
+	return nsNumber{nsObject{id(objc.SendOO(classNSNumber, selNumberWithBool, boolArgument(value)))}}
 }
 
 func numberWithInteger(value int) nsNumber {
-	return nsNumber{nsObject{id(sendOO(classNamed("NSNumber"), selector("numberWithInteger:"), uintptr(value)))}}
+	return nsNumber{nsObject{id(objc.SendOO(classNSNumber, selNumberWithInteger, uintptr(value)))}}
 }
 
 func numberWithDouble(value float64) nsNumber {
-	return nsNumber{nsObject{id(sendOD(classNamed("NSNumber"), selector("numberWithDouble:"), value))}}
-}
-
-func (n nsNumber) integerValue() int {
-	return int(sendO(n.id, selector("integerValue")))
+	return nsNumber{nsObject{id(objc.SendOD(classNSNumber, selNumberWithDouble, value))}}
 }
 
 func (n nsNumber) boolValue() bool {
-	return sendB(n.id, selector("boolValue"))
+	return objc.SendB(n.id, selBoolValue)
 }
 
 // boolArgument returns a BOOL argument of a message.
@@ -222,9 +210,9 @@ type nsData struct {
 // newData returns autoreleased data with a copy of the bytes.
 func newData(bytes []byte) nsData {
 	if len(bytes) == 0 {
-		return nsData{nsObject{id(sendO(classNamed("NSData"), selector("data")))}}
+		return nsData{nsObject{id(objc.SendO(classNSData, selData))}}
 	}
-	return nsData{nsObject{id(sendOUO(classNamed("NSData"), selector("dataWithBytes:length:"),
+	return nsData{nsObject{id(objc.SendOUO(classNSData, selDataWithBytesLength,
 		unsafe.Pointer(&bytes[0]), uintptr(len(bytes))))}}
 }
 
@@ -233,7 +221,7 @@ func (d nsData) goBytes() []byte {
 	if d.id == 0 {
 		return nil
 	}
-	return goBytesOf(sendU(d.id, selector("bytes")), int(sendO(d.id, selector("length"))))
+	return objc.GoBytes(objc.SendU(d.id, selBytes), int(objc.SendO(d.id, selLength)))
 }
 
 // nsURL is NSURL.
@@ -242,25 +230,25 @@ type nsURL struct {
 }
 
 func fileURLWithPath(path string) nsURL {
-	return nsURL{nsObject{id(sendOO(classNamed("NSURL"), selector("fileURLWithPath:"), uintptr(newString(path).id)))}}
+	return nsURL{nsObject{id(objc.SendOO(classNSURL, selFileURLWithPath, uintptr(newString(path).id)))}}
 }
 
 func urlWithString(text string) nsURL {
-	return nsURL{nsObject{id(sendOO(classNamed("NSURL"), selector("URLWithString:"), uintptr(newString(text).id)))}}
+	return nsURL{nsObject{id(objc.SendOO(classNSURL, selURLWithString, uintptr(newString(text).id)))}}
 }
 
 func (u nsURL) path() string {
-	return nsString{nsObject{id(sendO(u.id, selector("path")))}}.goString()
+	return nsString{nsObject{id(objc.SendO(u.id, selPath))}}.goString()
 }
 
 func (u nsURL) absoluteString() nsString {
-	return nsString{nsObject{id(sendO(u.id, selector("absoluteString")))}}
+	return nsString{nsObject{id(objc.SendO(u.id, selAbsoluteString))}}
 }
 
 func (u nsURL) urlByDeletingLastPathComponent() nsURL {
-	return nsURL{nsObject{id(sendO(u.id, selector("URLByDeletingLastPathComponent")))}}
+	return nsURL{nsObject{id(objc.SendO(u.id, selURLByDeletingLastPathComponent))}}
 }
 
 func (u nsURL) urlByStandardizingPath() nsURL {
-	return nsURL{nsObject{id(sendO(u.id, selector("URLByStandardizingPath")))}}
+	return nsURL{nsObject{id(objc.SendO(u.id, selURLByStandardizingPath))}}
 }

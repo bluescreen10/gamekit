@@ -2,6 +2,8 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 type mtlSamplerDescriptor id
 
 func (d mtlSamplerDescriptor) release() {
@@ -13,41 +15,41 @@ func (d mtlSamplerDescriptor) setLabel(label string) {
 }
 
 func newMTLSamplerDescriptor() mtlSamplerDescriptor {
-	return mtlSamplerDescriptor(newObject("MTLSamplerDescriptor"))
+	return mtlSamplerDescriptor(newObject(classMTLSamplerDescriptor))
 }
 
 func (d mtlSamplerDescriptor) setMinFilter(v mtlSamplerMinMagFilter) {
-	samplerDescriptorSetMinFilter(d, v)
+	objc.SendVO(objc.ID(d), selSetMinFilter, uintptr(v))
 }
 
 func (d mtlSamplerDescriptor) setMagFilter(v mtlSamplerMinMagFilter) {
-	samplerDescriptorSetMagFilter(d, v)
+	objc.SendVO(objc.ID(d), selSetMagFilter, uintptr(v))
 }
 
 func (d mtlSamplerDescriptor) setMipFilter(v mtlSamplerMipFilter) {
-	samplerDescriptorSetMipFilter(d, v)
+	objc.SendVO(objc.ID(d), selSetMipFilter, uintptr(v))
 }
 
 func (d mtlSamplerDescriptor) setSAddressMode(v mtlSamplerAddressMode) {
-	samplerDescriptorSetSAddressMode(d, v)
+	objc.SendVO(objc.ID(d), selSetSAddressMode, uintptr(v))
 }
 
 func (d mtlSamplerDescriptor) setTAddressMode(v mtlSamplerAddressMode) {
-	samplerDescriptorSetTAddressMode(d, v)
+	objc.SendVO(objc.ID(d), selSetTAddressMode, uintptr(v))
 }
 
 func (d mtlSamplerDescriptor) setRAddressMode(v mtlSamplerAddressMode) {
-	samplerDescriptorSetRAddressMode(d, v)
+	objc.SendVO(objc.ID(d), selSetRAddressMode, uintptr(v))
 }
 
 func (d mtlSamplerDescriptor) setCompareFunction(v mtlCompareFunction) {
-	samplerDescriptorSetCompareFunction(d, v)
+	objc.SendVO(objc.ID(d), selSetCompareFunction, uintptr(v))
 }
 
 func (d mtlSamplerDescriptor) setMaxAnisotropy(v uint) {
-	samplerDescriptorSetMaxAnisotropy(d, v)
+	objc.SendVO(objc.ID(d), selSetMaxAnisotropy, uintptr(v))
 }
 
 func (d mtlSamplerDescriptor) setSupportArgumentBuffers(v bool) {
-	samplerDescriptorSetSupportArgumentBuffers(d, v)
+	objc.SendVO(objc.ID(d), selSetSupportArgumentBuffers, boolArgument(v))
 }

@@ -2,10 +2,15 @@
 
 package metal
 
-import "errors"
+import (
+	"errors"
+	"unsafe"
+
+	"github.com/bluescreen10/gamekit/internal/objc"
+)
 
 // mtlDevice is a Metal device that creates resources and command objects. Its methods
-// dispatch through the native binding functions in objc.go.
+// send their messages through package objc.
 type mtlDevice id
 
 func (d mtlDevice) release() {
@@ -13,39 +18,39 @@ func (d mtlDevice) release() {
 }
 
 func (d mtlDevice) argumentBuffersSupport() mtlArgumentBuffersTier {
-	return deviceArgumentBuffersSupport(d)
+	return mtlArgumentBuffersTier(objc.SendO(objc.ID(d), selArgumentBuffersSupport))
 }
 
 func (d mtlDevice) hasUnifiedMemory() bool {
-	return deviceHasUnifiedMemory(d)
+	return objc.SendB(objc.ID(d), selHasUnifiedMemory)
 }
 
 func (d mtlDevice) supportsFamily(family mtlGPUFamily) bool {
-	return deviceSupportsFamily(d, family)
+	return objc.SendBO(objc.ID(d), selSupportsFamily, uintptr(family))
 }
 
 func (d mtlDevice) maxBufferLength() uint {
-	return deviceMaxBufferLength(d)
+	return uint(objc.SendO(objc.ID(d), selMaxBufferLength))
 }
 
 func (d mtlDevice) maxArgumentBufferSamplerCount() uint {
-	return deviceMaxArgumentBufferSamplerCount(d)
+	return uint(objc.SendO(objc.ID(d), selMaxArgumentBufferSamplerCount))
 }
 
 func (d mtlDevice) newMTL4CommandQueue() mtl4CommandQueue {
-	return deviceNewMTL4CommandQueue(d)
+	return mtl4CommandQueue(objc.SendO(objc.ID(d), selNewMTL4CommandQueue))
 }
 
 func (d mtlDevice) newSharedEvent() mtlSharedEvent {
-	return deviceNewSharedEvent(d)
+	return mtlSharedEvent(objc.SendO(objc.ID(d), selNewSharedEvent))
 }
 
 func (d mtlDevice) newFence() mtlFence {
-	return deviceNewFence(d)
+	return mtlFence(objc.SendO(objc.ID(d), selNewFence))
 }
 
 func (d mtlDevice) newCommandBuffer() mtl4CommandBuffer {
-	return deviceNewCommandBuffer(d)
+	return mtl4CommandBuffer(objc.SendO(objc.ID(d), selNewCommandBuffer))
 }
 
 // newCompiler creates a compiler with a default descriptor and reports Go errors.
@@ -55,7 +60,7 @@ func (d mtlDevice) newCompiler() (mtl4Compiler, error) {
 
 func (d mtlDevice) newCompilerWithDescriptor(descriptor mtl4CompilerDescriptor) (mtl4Compiler, error) {
 	var nativeError id
-	object := deviceNewCompilerWithDescriptor(d, descriptor, &nativeError)
+	object := mtl4Compiler(objc.SendOOU(objc.ID(d), selNewCompilerWithDescriptorError, uintptr(descriptor), unsafe.Pointer((&nativeError))))
 	if object == 0 {
 		return 0, errors.New(errorText(nativeError, "cannot create Metal 4 compiler"))
 	}
@@ -73,7 +78,7 @@ func (d mtlDevice) newResidencySet() (mtlResidencySet, error) {
 
 func (d mtlDevice) newResidencySetWithDescriptor(descriptor mtlResidencySetDescriptor) (mtlResidencySet, error) {
 	var nativeError id
-	object := mtlResidencySet(deviceNewResidencySetWithDescriptor(d, descriptor, &nativeError))
+	object := mtlResidencySet(id(objc.SendOOU(objc.ID(d), selNewResidencySetWithDescriptorError, uintptr(descriptor), unsafe.Pointer((&nativeError)))))
 	if object == 0 {
 		return 0, errors.New(errorText(nativeError, "cannot create residency set"))
 	}
@@ -88,7 +93,7 @@ func (d mtlDevice) newCommandAllocator() (mtl4CommandAllocator, error) {
 
 func (d mtlDevice) newCommandAllocatorWithDescriptor(descriptor mtl4CommandAllocatorDescriptor) (mtl4CommandAllocator, error) {
 	var nativeError id
-	object := deviceNewCommandAllocatorWithDescriptor(d, descriptor, &nativeError)
+	object := mtl4CommandAllocator(objc.SendOOU(objc.ID(d), selNewCommandAllocatorWithDescriptorError, uintptr(descriptor), unsafe.Pointer((&nativeError))))
 	if object == 0 {
 		return 0, errors.New(errorText(nativeError, "cannot create command allocator"))
 	}
@@ -106,7 +111,7 @@ func (d mtlDevice) newArgumentTable(maxBufferBindCount uint) (mtl4ArgumentTable,
 
 func (d mtlDevice) newArgumentTableWithDescriptor(descriptor mtl4ArgumentTableDescriptor) (mtl4ArgumentTable, error) {
 	var nativeError id
-	object := deviceNewArgumentTableWithDescriptor(d, descriptor, &nativeError)
+	object := mtl4ArgumentTable(objc.SendOOU(objc.ID(d), selNewArgumentTableWithDescriptorError, uintptr(descriptor), unsafe.Pointer((&nativeError))))
 	if object == 0 {
 		return 0, errors.New(errorText(nativeError, "cannot create argument table"))
 	}
@@ -116,7 +121,7 @@ func (d mtlDevice) newArgumentTableWithDescriptor(descriptor mtl4ArgumentTableDe
 
 func (d mtlDevice) newCounterHeap(descriptor mtl4CounterHeapDescriptor) (mtl4CounterHeap, error) {
 	var nativeError id
-	object := deviceNewCounterHeapWithDescriptor(d, descriptor, &nativeError)
+	object := mtl4CounterHeap(objc.SendOOU(objc.ID(d), selNewCounterHeapWithDescriptorError, uintptr(descriptor), unsafe.Pointer((&nativeError))))
 	if object == 0 {
 		return 0, errors.New(errorText(nativeError, "cannot create counter heap"))
 	}
@@ -125,24 +130,24 @@ func (d mtlDevice) newCounterHeap(descriptor mtl4CounterHeapDescriptor) (mtl4Cou
 }
 
 func (d mtlDevice) newBuffer(length uint, options mtlResourceOptions) mtlBuffer {
-	return deviceNewBufferWithLength(d, length, options)
+	return mtlBuffer(objc.SendOOO(objc.ID(d), selNewBufferWithLengthOptions, uintptr(length), uintptr(options)))
 }
 
 func (d mtlDevice) newTexture(descriptor mtlTextureDescriptor) mtlTexture {
-	return deviceNewTextureWithDescriptor(d, descriptor)
+	return mtlTexture(objc.SendOO(objc.ID(d), selNewTextureWithDescriptor, uintptr(descriptor)))
 }
 
 func (d mtlDevice) newSamplerState(descriptor mtlSamplerDescriptor) mtlSamplerState {
-	return deviceNewSamplerStateWithDescriptor(d, descriptor)
+	return mtlSamplerState(objc.SendOO(objc.ID(d), selNewSamplerStateWithDescriptor, uintptr(descriptor)))
 }
 
 func (d mtlDevice) newDepthStencilState(descriptor mtlDepthStencilDescriptor) mtlDepthStencilState {
-	return deviceNewDepthStencilStateWithDescriptor(d, descriptor)
+	return mtlDepthStencilState(objc.SendOO(objc.ID(d), selNewDepthStencilStateWithDescriptor, uintptr(descriptor)))
 }
 
 func (d mtlDevice) newLibraryWithData(data id) (mtlLibrary, error) {
 	var nativeError id
-	object := deviceNewLibraryWithData(d, data, &nativeError)
+	object := mtlLibrary(objc.SendOOU(objc.ID(d), selNewLibraryWithDataError, uintptr(data), unsafe.Pointer((&nativeError))))
 	if object == 0 {
 		return 0, errors.New(errorText(nativeError, "shader compilation failed"))
 	}
@@ -152,7 +157,7 @@ func (d mtlDevice) newLibraryWithData(data id) (mtlLibrary, error) {
 
 func (d mtlDevice) newLibraryWithSource(source, options id) (mtlLibrary, error) {
 	var nativeError id
-	object := deviceNewLibraryWithSource(d, source, options, &nativeError)
+	object := mtlLibrary(objc.SendOOOU(objc.ID(d), selNewLibraryWithSourceOptionsError, uintptr(source), uintptr(options), unsafe.Pointer((&nativeError))))
 	if object == 0 {
 		return 0, errors.New(errorText(nativeError, "shader compilation failed"))
 	}
@@ -161,5 +166,5 @@ func (d mtlDevice) newLibraryWithSource(source, options id) (mtlLibrary, error) 
 }
 
 func (d mtlDevice) sampleTimestamps(cpu, gpu *uint64) {
-	deviceSampleTimestamps(d, cpu, gpu)
+	objc.SendVUU(objc.ID(d), selSampleTimestampsGPUTimestamp, unsafe.Pointer(cpu), unsafe.Pointer(gpu))
 }

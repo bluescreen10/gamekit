@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/bluescreen10/gamekit/gpu"
+	"github.com/bluescreen10/gamekit/internal/objc"
 )
 
 // CocoaViewMetalLayer installs and returns a CAMetalLayer on a Cocoa view.
@@ -20,23 +21,23 @@ func CocoaViewMetalLayer(view uintptr) uintptr {
 	defer pool.drain()
 
 	v := id(view)
-	layer := caMetalLayer(viewLayer(v))
-	if !objectIsKindOfClass(id(layer), class("CAMetalLayer")) {
-		viewSetWantsLayer(v, true)
+	layer := caMetalLayer(id(objc.SendO(objc.ID(v), selLayer)))
+	if !objc.SendBO(objc.ID(layer), selIsKindOfClass, uintptr(id(classCAMetalLayer))) {
+		objc.SendVO(objc.ID(v), selSetWantsLayer, boolArgument(true))
 
 		layer = newCAMetalLayer()
-		viewSetLayer(v, id(layer))
+		objc.SendVO(objc.ID(v), selSetLayer, uintptr(id(layer)))
 	}
 
 	scale := float64(1)
-	if window := viewWindow(v); window != 0 {
-		scale = windowBackingScaleFactor(window)
+	if window := id(objc.SendO(objc.ID(v), selWindow)); window != 0 {
+		scale = objc.SendD(objc.ID(window), selBackingScaleFactor)
 	}
 
 	layer.setContentsScale(scale)
 
-	_, _, width, height := viewBounds(v)
-	layer.setDrawableSize(width*scale, height*scale)
+	bounds := objc.SendR(objc.ID(v), selBounds)
+	layer.setDrawableSize(bounds.Size.Width*scale, bounds.Size.Height*scale)
 
 	return uintptr(layer)
 }
@@ -48,13 +49,13 @@ func CocoaWindowMetalLayer(window uintptr) uintptr {
 		return 0
 	}
 
-	return CocoaViewMetalLayer(uintptr(windowContentView(id(window))))
+	return CocoaViewMetalLayer(uintptr(id(objc.SendO(objc.ID(window), selContentView))))
 }
 
 // CreateSurface creates a CAMetalLayer presentation surface for a native target.
 func (b *Backend) CreateSurface(target gpu.SurfaceTarget) (gpu.Surface, error) {
 	if target == nil {
-		return 0, errors.New("metal: nil surface target")
+		return 0, errors.New("gpu/metal: nil surface target")
 	}
 
 	native := target.NativeSurface()
@@ -65,11 +66,11 @@ func (b *Backend) CreateSurface(target gpu.SurfaceTarget) (gpu.Surface, error) {
 	case gpu.NativeSurfaceCocoaView:
 		layer = CocoaViewMetalLayer(native.Handle)
 	default:
-		return 0, fmt.Errorf("metal: unsupported native surface kind %d", native.Kind)
+		return 0, fmt.Errorf("gpu/metal: unsupported native surface kind %d", native.Kind)
 	}
 
 	if layer == 0 {
-		return 0, errors.New("metal: surface target is closed or invalid")
+		return 0, errors.New("gpu/metal: surface target is closed or invalid")
 	}
 
 	return gpu.Surface(layer), nil

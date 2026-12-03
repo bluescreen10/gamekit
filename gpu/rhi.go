@@ -1,24 +1,24 @@
-// Package gpu is gamekit's rendering hardware interface: a thin, bindless,
-// GPU-driven abstraction over a modern explicit API. It is modelled on
-// Sebastian Aaltonen's "no graphics API" proposal and maps directly onto
-// Vulkan 1.3 (the backend targets apiVersion 1.3; the features it relies on —
-// buffer_device_address, descriptor_indexing, dynamic_rendering,
-// synchronization2 — are core since 1.3, so no extension juggling on 1.4).
-// Backends include Vulkan (via KosmicKrisp on macOS) and native Metal 3.
+// Package gpu is the rendering hardware interface of GameKit. It is a thin,
+// bindless and GPU-driven layer over a modern explicit API. It follows the "no
+// graphics API" proposal of Sebastian Aaltonen, and maps directly onto Vulkan
+// 1.3. The features that it uses are core in Vulkan 1.3: buffer_device_address,
+// descriptor_indexing, dynamic_rendering and synchronization2. So it needs no
+// extensions for them on 1.4. The backends are Vulkan (through KosmicKrisp on
+// macOS) and native Metal 4.
 //
-// The design is deliberately minimal:
+// The design is minimal on purpose:
 //
-//   - Memory is a flat allocator (Alloc) returning buffers that expose a 64-bit
-//     device address (BDA) and, for host memory, a persistently-mapped pointer.
-//     Shaders read/write data through raw pointers, not descriptor sets.
-//   - Textures live in one global bindless heap; a Texture is a 32-bit index a
-//     shader uses to sample. There are no per-draw texture bindings.
-//   - All per-draw/dispatch data flows through a single 64-bit "root" pointer
-//     (a push constant holding the address of a struct in mapped memory).
-//   - There are no render passes (dynamic rendering), no input layouts / vertex
-//     buffers (shaders load geometry from buffers), no resource-layout
-//     transitions, and barriers are queue+stage granularity with no resource
-//     lists.
+//   - Memory is a flat allocator (Alloc). Its buffers have a 64-bit device
+//     address (BDA). A host buffer also has a pointer that stays mapped.
+//     Shaders read and write data through raw pointers, not descriptor sets.
+//   - Textures live in one global bindless heap. A Texture is a 32-bit index
+//     that a shader samples with. There are no texture bindings for each draw.
+//   - All the data of a draw or a dispatch goes through one 64-bit "root"
+//     pointer. It is a push constant with the address of a struct in mapped
+//     memory.
+//   - There are no render passes (dynamic rendering), no input layouts and no
+//     vertex buffers (shaders load geometry from buffers), and no layout
+//     transitions. Barriers order a queue by stages, with no resource lists.
 package gpu
 
 import "unsafe"
@@ -124,15 +124,15 @@ const (
 	// PresentVSync shows each frame at the display's next refresh, never tearing. A
 	// frame that finishes early waits, which also paces rendering to the refresh rate.
 	PresentVSync PresentMode = iota
-	// PresentImmediate shows each frame as soon as it is presented, without waiting for
-	// a refresh: frames run as fast as the GPU can draw them, and may tear. Where the
-	// display cannot show a frame mid-refresh, the backend falls back to
-	// PresentMailbox, and failing that, to PresentVSync.
+	// PresentImmediate shows each frame when it is presented, without a wait
+	// for a refresh. Frames run as fast as the GPU can draw them, and can tear.
+	// Where the display cannot show a frame during a refresh, the backend uses
+	// PresentMailbox. Where that is not available, it uses PresentVSync.
 	PresentImmediate
-	// PresentMailbox shows, at each refresh, the newest frame finished by then, never
-	// tearing: frames run as fast as the GPU can draw them, and those a newer one
-	// overtakes before a refresh are never shown. Where the backend has no such mode —
-	// Metal has none — it falls back to PresentVSync.
+	// PresentMailbox shows, at each refresh, the newest frame that is complete.
+	// It never tears. Frames run as fast as the GPU can draw them, and a frame
+	// that a newer one replaces before a refresh never shows. A backend without
+	// this mode uses PresentVSync. Metal has no such mode.
 	PresentMailbox
 )
 
@@ -162,9 +162,9 @@ const (
 	MemoryDevice
 )
 
-// Format is a texel/attachment format. This is the full catalog the RHI knows
-// about across every platform it targets; no single Backend supports all of
-// them; call Backend.SupportedFormats to find out what a given backend accepts.
+// Format is a format of texels and attachments. This is the full list of
+// formats that the RHI knows on all its platforms. No single Backend supports
+// all of them. Call Backend.SupportedFormats to find the formats of a backend.
 type Format uint16
 
 const (
@@ -304,14 +304,15 @@ const (
 	TextureRenderTarget                          // color attachment
 	TextureDepth                                 // depth/stencil attachment
 	TextureTransfer                              // copy src/dst
-	// TextureTransient marks an attachment that lives only within a render pass: each
-	// pass using it clears it or does not care what it held (LoadClear or LoadDontCare),
-	// and keeps nothing of it (StoreDontCare) — though a multisampled one may resolve
-	// as the pass ends. It cannot be sampled, written by shaders or copied, and no
-	// Barrier may split a pass it is bound to. In return a tile-based GPU never gives
-	// it memory: Metal makes it memoryless on Apple GPUs, Vulkan backs it with lazily
-	// allocated memory where the device has some. Elsewhere it is an ordinary
-	// attachment that the same rules apply to.
+	// TextureTransient marks an attachment that lives only within a render
+	// pass. Each pass that uses it clears it or ignores its contents (LoadClear
+	// or LoadDontCare). The pass keeps nothing of it (StoreDontCare), but a
+	// multisampled one can resolve as the pass ends. It cannot be sampled,
+	// written by shaders or copied. No Barrier can split a pass that it is
+	// bound to. In return, a tile-based GPU never gives it memory. Metal makes
+	// it memoryless on Apple GPUs. Vulkan gives it lazily allocated memory
+	// where the device has some. Elsewhere it is an ordinary attachment with
+	// the same rules.
 	TextureTransient
 )
 
@@ -350,18 +351,17 @@ const (
 	HazardDescriptors BarrierFlags = 1 << iota
 )
 
-// Topology is the primitive assembly mode.
 // IndexType is the width of the entries in an index buffer.
 //
-// 8-bit indices are deliberately absent. Vulkan can do them (VK_KHR_index_type_uint8)
-// but Metal's MTLIndexType has only 16- and 32-bit, so exposing them would mean an RHI
-// value that cannot be implemented on every backend.
+// 8-bit indices are not available on purpose. Vulkan supports them
+// (VK_KHR_index_type_uint8), but MTLIndexType of Metal has only 16 and 32 bits.
+// So an 8-bit RHI value cannot work on every backend.
 type IndexType uint8
 
 const (
-	// IndexUint32 is first so it is the zero value: it is what every existing index
-	// buffer uses, so a forgotten field defaults to reading them correctly rather
-	// than misinterpreting 32-bit data as 16-bit.
+	// IndexUint32 is first, so that it is the zero value. Every existing index
+	// buffer uses it. So a field that the caller forgets reads them correctly,
+	// and does not read 32-bit data as 16-bit.
 	IndexUint32 IndexType = iota
 	IndexUint16
 )
@@ -374,6 +374,7 @@ func (t IndexType) Size() uint32 {
 	return 4
 }
 
+// Topology is the kind of primitive that a pipeline draws.
 type Topology uint8
 
 const (
@@ -415,6 +416,7 @@ const (
 	LoadKeep
 )
 
+// StoreOp is what a render pass does with an attachment at its end.
 type StoreOp uint8
 
 const (
@@ -436,12 +438,13 @@ type TextureDescriptor struct {
 	Mips          uint32 // 0 => 1
 	Format        Format
 	Usage         TextureUsage
-	// Samples is how many samples each pixel holds (MSAA); 0 and 1 both mean one. A
-	// multisampled texture is a 2D render target or depth buffer with one mip. It cannot
-	// be filtered or copied. A render pass can resolve it into a single-sample texture
-	// (see ColorAttachment.ResolveTexture); or, with TextureSampled usage, a shader reads
-	// its samples one at a time, by texelFetch through the heap declared as
-	// texture2DMS (texture2d_ms on Metal) — at the same index as any other texture.
+	// Samples is the number of samples in each pixel (MSAA). 0 and 1 both mean
+	// one. A multisampled texture is a 2D render target or depth buffer with
+	// one mip. It cannot be filtered or copied. A render pass can resolve it
+	// into a single-sample texture (see ColorAttachment.ResolveTexture). With
+	// TextureSampled usage, a shader can also read its samples one at a time.
+	// It uses texelFetch through the heap declared as texture2DMS (texture2d_ms
+	// on Metal), at the same index as any other texture.
 	Samples uint8
 	Label   string
 }
@@ -455,6 +458,7 @@ type SamplerDescriptor struct {
 	Label                           string
 }
 
+// AddressMode is what a sampler reads for coordinates outside 0 to 1.
 type AddressMode uint8
 
 const (
@@ -472,11 +476,14 @@ type BlendState struct {
 	WriteMask                   uint8 // bit0..3 = RGBA; 0 => all
 }
 
+// BlendFactorOp is the blend of one part of a color: the color or the alpha. Op
+// combines the source times Src with the destination times Dst.
 type BlendFactorOp struct {
 	Src, Dst BlendFactor
 	Op       BlendOp
 }
 
+// BlendFactor is the factor that a blend multiplies a color by.
 type BlendFactor uint8
 
 const (
@@ -488,6 +495,8 @@ const (
 	BlendOneMinusDstAlpha
 )
 
+// BlendOp is the operation that combines the source and the destination of
+// a blend.
 type BlendOp uint8
 
 const (
@@ -505,10 +514,11 @@ const (
 // metallib, or a precompiled artifact containing local threadgroup metadata.
 type PipelineDescriptor struct {
 	VertexShader []byte
-	// FragmentShader may be nil, for a pipeline that writes depth and nothing else — a
-	// shadow map or a depth prepass. That is not the same as binding one that outputs
-	// nothing: a fragment stage still runs per fragment, and against a pass that has a
-	// colour attachment it writes an UNDEFINED value rather than leaving it alone.
+	// FragmentShader can be nil, for a pipeline that writes only depth, such as
+	// a shadow map or a depth prepass. That is not the same as a shader that
+	// outputs nothing. Such a fragment stage still runs for each fragment. With
+	// a pass that has a colour attachment, it writes an UNDEFINED value and
+	// does not keep the old value.
 	FragmentShader []byte
 	VertexEntry    string // empty => backend default (Vulkan: "main", Metal: "main0")
 	FragmentEntry  string // empty => backend default (Vulkan: "main", Metal: "main0")
@@ -534,6 +544,7 @@ type PipelineDescriptor struct {
 	Label string
 }
 
+// ComputePipelineDescriptor describes a compute pipeline.
 type ComputePipelineDescriptor struct {
 	Shader []byte
 	Entry  string // empty => backend default (Vulkan: "main", Metal: "main0")
@@ -545,21 +556,24 @@ type ComputePipelineDescriptor struct {
 	// Metal takes the size with each dispatch. Vulkan reads it from the shader, and
 	// creating the pipeline panics if the two sizes are different.
 	WorkgroupSize [3]uint32
-	// Constants sets the shader's specialization constants as the pipeline is created —
-	// `layout(constant_id = N) const` in GLSL, `[[function_constant(N)]]` in Metal — much
-	// as WebGPU's pipeline constants do. The value is fixed for the pipeline's lifetime, so
-	// the compiler folds it and drops the branches it rules out: one shader source serves
-	// several pipelines, each paying only for the work it keeps. A constant left out
-	// keeps the default its shader declares. Unlike WebGPU, a constant the shader does
-	// not declare is ignored rather than an error — so one set of constants can serve every pipeline a pass creates, whether
-	// or not each shader uses them.
+	// Constants sets the specialization constants of the shader when the
+	// pipeline is created. These are `layout(constant_id = N) const` in GLSL
+	// and `[[function_constant(N)]]` in Metal, much like the pipeline constants
+	// of WebGPU. The value is fixed for the life of the pipeline. So the
+	// compiler folds it and removes the branches that it excludes. One shader
+	// source serves several pipelines, and each one pays only for the work that
+	// it keeps. A constant that is not in the map keeps the default that its
+	// shader declares. Unlike WebGPU, the pipeline ignores a constant that the
+	// shader does not declare. So one set of constants can serve every pipeline
+	// of a pass, whether each shader uses them or not.
 	//
-	// A key is the constant's name in the shader, or its ID in decimal ("3"). A name
-	// needs the shader compiled with its debug names, which an optimizing compile (glslc
-	// -O) strips; an ID works either way. A value is converted to the type the constant
-	// is declared with: a bool is whether it is non-zero, an int or uint must be a whole
-	// number in the type's range, and a float is rounded to 32 bits. Creating the
-	// pipeline panics for a value its constant's type cannot hold.
+	// A key is the name of the constant in the shader, or its ID in decimal
+	// ("3"). A name needs a shader compiled with its debug names, which an
+	// optimizing compile (glslc -O) removes. An ID always works. A value is
+	// converted to the declared type of the constant. A bool is whether the
+	// value is not zero. An int or uint must be a whole number in the range of
+	// the type. A float is rounded to 32 bits. Creating the pipeline panics for
+	// a value that the type of its constant cannot hold.
 	Constants map[string]float64
 	Label     string
 }
@@ -570,20 +584,23 @@ type RenderTargets struct {
 	Depth *DepthAttachment
 }
 
+// ColorAttachment is a color target of a render pass.
 type ColorAttachment struct {
 	Texture Texture
 	Load    LoadOp
 	Store   StoreOp
 	Clear   [4]float32
-	// ResolveTexture, when valid, receives the average of each pixel's samples at the end
-	// of the pass. Texture must then be multisampled, ResolveTexture a single-sample
-	// texture of the same size and format, and Store StoreDontCare: the resolve is the
-	// samples' last use. Metal does not reliably resolve samples it also stores — with a
-	// second attachment in the pass, an M-series GPU left the resolve texture unwritten
-	// in 39 of 40 frames — so no backend accepts it.
+	// ResolveTexture, when valid, receives the average of the samples of each
+	// pixel at the end of the pass. Then Texture must be multisampled, and
+	// ResolveTexture must be a single-sample texture of the same size and
+	// format. Store must be StoreDontCare, because the resolve is the last use
+	// of the samples. Metal does not reliably resolve samples that it also
+	// stores. With a second attachment in the pass, an M-series GPU did not
+	// write the resolve texture in 39 of 40 frames. So no backend accepts it.
 	ResolveTexture Texture
 }
 
+// DepthAttachment is the depth target of a render pass.
 type DepthAttachment struct {
 	Texture Texture
 	Load    LoadOp
@@ -610,10 +627,10 @@ type DepthAttachment struct {
 // Callers own resource destruction. Wait for GPU completion, then destroy each
 // resource before its final Backend.Destroy call. Destroy does not release caller-owned resources.
 type Backend interface {
-	// Init obtains the device, its queues and the bindless heap. A backend is one
-	// instance per process (see Instance), shared by everything that uses it: each Init
-	// adds a user, which a Destroy removes, and the device lives until the last one is
-	// gone. Only the first Init does any work.
+	// Init gets the device, its queues and the bindless heap. There is one
+	// backend instance for each process (see Instance), which everything that
+	// uses it shares. Each Init adds a user, and a Destroy removes one. The
+	// device lives until the last user is gone. Only the first Init does work.
 	Init() error
 	// SupportedFormats lists the Format values this backend can create textures
 	// with (a subset of the full Format catalog above). Query it before choosing
@@ -627,10 +644,10 @@ type Backend interface {
 	// Bindless resources.
 	CreateTexture(TextureDescriptor) Texture
 	DestroyTexture(Texture)
-	// TextureView registers an additional view (e.g. a single array layer / mip) into
-	// the heap and returns its index. It is sampled; a view of exactly one mip of a
-	// texture with TextureStorage usage can be written too, at the same index — which
-	// is how a compute shader writes one level of a mip chain.
+	// TextureView adds a view, such as a single array layer or mip, to the heap
+	// and returns its index. The view is sampled. A view of exactly one mip of
+	// a texture with TextureStorage usage can also be written, at the same
+	// index. A compute shader writes one level of a mip chain this way.
 	TextureView(t Texture, kind TextureKind, baseMip, mipCount, baseLayer, layerCount uint32) Texture
 	CreateSampler(SamplerDescriptor) Sampler
 	DestroySampler(Sampler)
@@ -683,13 +700,14 @@ type Backend interface {
 	ReadTimestamps(pool QueryPool, count uint32) []uint64
 	TimestampPeriod() float64 // nanoseconds per timestamp tick
 
-	// GetMaxDataSize is the largest `data` a draw or dispatch accepts, in bytes.
+	// MaxDataSize is the largest `data` that a draw or dispatch accepts, in
+	// bytes.
 	//
-	// It varies widely by driver rather than by hardware — the same Apple GPU reports
-	// 4096 through MoltenVK and 256 through KosmicKrisp — so it must be queried, not
-	// assumed. Anything that does not fit goes in a buffer with its address passed in
-	// data instead.
-	GetMaxDataSize() int32
+	// It changes with the driver more than with the hardware. The same Apple
+	// GPU reports 4096 through MoltenVK and 256 through KosmicKrisp. So you
+	// must query it, not assume it. Put data that does not fit in a buffer, and
+	// pass its address in data.
+	MaxDataSize() int32
 
 	Destroy()
 }
@@ -717,47 +735,50 @@ type CommandBuffer interface {
 	// DepthTest or DepthWrite enabled.
 	SetDepthBias(bias, slope, clamp float32)
 
-	// Every draw and dispatch carries its own `data`: the bytes the shader reads as
-	// push constants. Use utils.ToBytes to pass a struct.
+	// Every draw and dispatch carries its own `data`: the bytes that the shader
+	// reads as push constants. Use utils.ToBytes to pass a struct.
 	//
-	// It is a parameter rather than sticky state on purpose. Bound state that
-	// persists between draws is a standing invitation to forget it and silently
-	// inherit the previous draw's parameters — the failure renders, it just renders
-	// wrong. Passing it per call makes that impossible to express.
+	// It is a parameter and not bound state, on purpose. With bound state that
+	// stays between draws, it is easy to forget to set it. Then a draw silently
+	// uses the parameters of the previous draw, and renders the wrong result. A
+	// parameter for each call makes that mistake impossible.
 	//
-	// data must not exceed Backend.GetMaxDataSize(). Anything larger belongs in a
-	// buffer, with its device address passed in data instead; that is also the right
-	// shape for anything a shader only reads conditionally, since an address costs 8
-	// bytes whatever it points at.
+	// data must not be larger than Backend.MaxDataSize(). Put larger data in a
+	// buffer, and pass its device address in data. Do the same for data that a
+	// shader reads only in some conditions, because an address costs 8 bytes
+	// for any size.
 	//
-	// The bytes are copied while the command records, so data need not outlive the
-	// call. nil is valid for shaders that read nothing.
+	// The command copies the bytes when it records, so data need not live after
+	// the call. nil is valid for shaders that read nothing.
 	//
-	// No vertex/index buffer bindings — shaders load geometry from buffers by
-	// address. The index buffer, where used, is still bound because indexing is
-	// fixed-function.
+	// There are no vertex or index buffer bindings, because shaders load
+	// geometry from buffers by address. A draw that uses an index buffer still
+	// binds it, because indexing is fixed-function.
 	Draw(data []byte, vertexCount, instanceCount, firstVertex, firstInstance uint32)
 	DrawIndexed(data []byte, indexBuf Buffer, indexType IndexType, indexCount, instanceCount, firstIndex uint32, vertexOffset int32, firstInstance uint32)
 	DrawIndexedIndirect(data []byte, indexBuf Buffer, indexType IndexType, args Buffer, argsOffset uint64, drawCount, stride uint32)
 
-	// Dispatch runs the compute pipeline set last in x by y by z workgroups. Each
-	// workgroup has the pipeline's WorkgroupSize invocations, so a dimension runs its
-	// count times its size: to cover n items with a size of 64, dispatch (n+63)/64
-	// workgroups. The last workgroup can be partly outside the n items, so the shader
-	// must check gl_GlobalInvocationID against n.
+	// Dispatch runs the last set compute pipeline in x by y by z workgroups.
+	// Each workgroup has the WorkgroupSize invocations of the pipeline. So a
+	// dimension runs its count times its size. To cover n items with a size of
+	// 64, dispatch (n+63)/64 workgroups. The last workgroup can be partly
+	// outside the n items, so the shader must check gl_GlobalInvocationID
+	// against n.
 	Dispatch(data []byte, x, y, z uint32)
-	// DispatchIndirect is Dispatch with the workgroup counts read from args at offset,
-	// when the GPU runs the command: three uint32s, x, y and z, 12 bytes in all. offset
-	// must be a multiple of 4, and the 12 bytes must be inside args. The counts are
-	// workgroups, not invocations, so a shader that writes them must divide by the
+	// DispatchIndirect is Dispatch with workgroup counts that the GPU reads
+	// from args at offset when it runs the command. The counts are three
+	// uint32s, x, y and z, 12 bytes in total. offset must be a multiple of 4,
+	// and the 12 bytes must be inside args. The counts are workgroups, not
+	// invocations. So a shader that writes them must divide by the
 	// WorkgroupSize of the pipeline that reads them.
 	DispatchIndirect(data []byte, args Buffer, offset uint64)
 
-	// Barrier orders producer→consumer stages on the queue (no resource lists). It
-	// is the only ordering there is: textures as much as buffers, and nothing is
-	// ordered implicitly — not even two render passes onto the same target. Whatever
-	// reads or writes what an earlier command wrote needs one in between, such as
-	// Barrier(StageColorOutput, StageFragment) before sampling an image just rendered.
+	// Barrier orders producer stages before consumer stages on the queue, with
+	// no resource lists. It is the only ordering, for textures and buffers
+	// alike. Nothing is ordered implicitly, not even two render passes onto the
+	// same target. A command that reads or writes what an earlier command wrote
+	// needs a barrier between them. An example is Barrier(StageColorOutput,
+	// StageFragment) before a pass samples an image that it just rendered.
 	Barrier(src, dst Stage, flags BarrierFlags)
 
 	// GPU timestamps. ResetTimestamps clears a pool's slots (record before writing,
@@ -770,8 +791,9 @@ type CommandBuffer interface {
 	CopyBuffer(dst, src Buffer, dstOffset, srcOffset, size uint64)
 	CopyBufferToTexture(dst Texture, mip, layer uint32, src Buffer, srcOffset uint64)
 	CopyTextureToBuffer(dst Buffer, src Texture, mip, layer uint32) // readback/screenshot
-	// CopyTextureToTexture copies one mip and layer of src into the same mip and layer of
-	// dst, which must be of the same size and format, and neither multisampled. Both need
-	// TextureTransfer usage; a swapchain image may be dst.
+	// CopyTextureToTexture copies one mip and layer of src into the same mip
+	// and layer of dst. The two must have the same size and format, and neither
+	// can be multisampled. Both need TextureTransfer usage. dst can be a
+	// swapchain image.
 	CopyTextureToTexture(dst, src Texture, mip, layer uint32)
 }

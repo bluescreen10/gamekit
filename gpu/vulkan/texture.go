@@ -42,7 +42,7 @@ func imageUsage(u gpu.TextureUsage, depth bool) vkImageUsageFlags {
 	}
 	if u&gpu.TextureTransient != 0 {
 		if u&(gpu.TextureSampled|gpu.TextureStorage|gpu.TextureTransfer) != 0 {
-			panic("vulkan: a transient texture cannot be sampled, written by shaders or copied")
+			panic("gpu/vulkan: a transient texture cannot be sampled, written by shaders or copied")
 		}
 		f |= vkImageUsageTransientAttachmentBit
 	}
@@ -74,7 +74,7 @@ func (b *Backend) CreateTexture(d gpu.TextureDescriptor) gpu.Texture {
 	img, mem, view, r := b.createImage(formatOf(d.Format), d.Width, d.Height, depth, layers, mips, uint32(d.Samples),
 		imageUsage(d.Usage, isDepth), aspect, viewType(d.Kind))
 	if r != vkSuccess {
-		panic(fmt.Sprintf("vulkan: CreateTexture(%dx%d, %q) failed (%d)", d.Width, d.Height, d.Label, int(r)))
+		panic(fmt.Sprintf("gpu/vulkan: CreateTexture(%dx%d, %q) failed (%d)", d.Width, d.Height, d.Label, int(r)))
 	}
 
 	tex := &texture{
@@ -189,10 +189,10 @@ func (b *Backend) createView(img vkImage, format vkFormat, aspect vkImageAspectF
 func (b *Backend) nextTextureIndex(usage gpu.TextureUsage) uint32 {
 	index := b.textureNext
 	if usage&gpu.TextureSampled != 0 && index >= b.capSampled {
-		panic(fmt.Sprintf("vulkan: sampled-image heap is full (%d)", b.capSampled))
+		panic(fmt.Sprintf("gpu/vulkan: sampled-image heap is full (%d)", b.capSampled))
 	}
 	if usage&gpu.TextureStorage != 0 && index >= b.capStorage {
-		panic(fmt.Sprintf("vulkan: storage-image heap is full (%d)", b.capStorage))
+		panic(fmt.Sprintf("gpu/vulkan: storage-image heap is full (%d)", b.capStorage))
 	}
 	b.textureNext++
 	return index
@@ -216,15 +216,16 @@ func (b *Backend) TextureView(t gpu.Texture, kind gpu.TextureKind, baseMip, mipC
 	}
 	view, r := b.createView(src.img, src.format, aspect, viewType(kind), baseMip, mipCount, baseLayer, layerCount)
 	if r != vkSuccess {
-		panic(fmt.Sprintf("vulkan: TextureView failed (%d)", int(r)))
+		panic(fmt.Sprintf("gpu/vulkan: TextureView failed (%d)", int(r)))
 	}
 
 	tex := &texture{
 		img: src.img, view: view, format: src.format, width: max(src.width>>baseMip, 1), height: max(src.height>>baseMip, 1), depth: max(src.depth>>baseMip, 1),
 		isDepthFormat: src.isDepthFormat, owned: false,
 	}
-	// A storage descriptor names a single mip, so only a one-mip view of a writable
-	// image can be written; it gets the same index in both arrays, as a texture does.
+	// A storage descriptor names a single mip. So only a one-mip view of a
+	// writable image can be written. The view gets the same index in both
+	// arrays, as a texture does.
 	usage := gpu.TextureSampled
 	if src.writable && mipCount == 1 {
 		usage |= gpu.TextureStorage

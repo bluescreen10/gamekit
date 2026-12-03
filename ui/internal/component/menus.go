@@ -191,13 +191,6 @@ func addMenuAction(native NativeMenu, action ui.Action) {
 		action.Tooltip)
 }
 
-// setActionState updates every item for id; -1 leaves a field unchanged.
-func (m *menu) setActionState(id string, enabled, checked int) {
-	if native := m.nativeMenu(); native != nil {
-		native.SetActionState(id, enabled, checked)
-	}
-}
-
 // contextMenu is a menu that a widget shows for a secondary click.
 type contextMenu struct {
 	*menu

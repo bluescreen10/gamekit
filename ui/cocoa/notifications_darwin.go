@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bluescreen10/gamekit/internal/objc"
 	"github.com/bluescreen10/gamekit/ui"
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
@@ -44,10 +45,10 @@ var notifications struct {
 	categories map[string]id
 }
 
-// notificationDelegate is the state of GKNotificationDelegate. An
-// application that embeds GameKit can have its own delegate: this delegate
-// keeps it as previous, lets it decide how to present notifications, gives
-// it every response, and forwards every other message to it.
+// notificationDelegate is the state of GKNotificationDelegate. An application
+// that embeds GameKit can have its own delegate. This delegate keeps it as
+// previous and lets it decide how to present notifications. It also gives it
+// every response and forwards every other message to it.
 type notificationDelegate struct {
 	previous id
 }
@@ -55,41 +56,39 @@ type notificationDelegate struct {
 // notificationDelegateClass is GKNotificationDelegate.
 var notificationDelegateClass = sync.OnceValue(func() id {
 	var class id
-	class = defineClass("GKNotificationDelegate", "NSObject", []string{"UNUserNotificationCenterDelegate"},
-		method{"respondsToSelector:", "b:o", func(self id, query uintptr) bool {
-			previous := boundObject(self).(*notificationDelegate).previous
-			return superSendBO(self, superclassOf(class), selectorRespondsToSelector, query) ||
+	class = objc.DefineClass("GKNotificationDelegate", "NSObject", []string{"UNUserNotificationCenterDelegate"},
+		objc.Method{Selector: "respondsToSelector:", Shape: "b:o", Function: func(self id, query uintptr) bool {
+			previous := objc.Bound(self).(*notificationDelegate).previous
+			return objc.SuperSendBO(self, objc.SuperclassOf(class), selectorRespondsToSelector, query) ||
 				previous != 0 && (nsObject{previous}).respondsToSelector(sel(query))
 		}},
-		method{"forwardingTargetForSelector:", "o:o", func(self id, query uintptr) uintptr {
-			previous := boundObject(self).(*notificationDelegate).previous
+		objc.Method{Selector: "forwardingTargetForSelector:", Shape: "o:o", Function: func(self id, query uintptr) uintptr {
+			previous := objc.Bound(self).(*notificationDelegate).previous
 			if previous != 0 && (nsObject{previous}).respondsToSelector(sel(query)) {
 				return uintptr(previous)
 			}
-			return superSendOO(self, superclassOf(class), selector("forwardingTargetForSelector:"), query)
+			return objc.SuperSendOO(self, objc.SuperclassOf(class), selForwardingTargetForSelector, query)
 		}},
-		method{"userNotificationCenter:willPresentNotification:withCompletionHandler:", "v:ooo",
-			func(self id, center, notification, completion uintptr) {
-				name := selector("userNotificationCenter:willPresentNotification:withCompletionHandler:")
-				previous := boundObject(self).(*notificationDelegate).previous
-				if previous != 0 && (nsObject{previous}).respondsToSelector(name) {
-					sendVOOO(previous, name, center, notification, completion)
-					return
-				}
-				invokeBlock(id(completion), unNotificationPresentationOptionBanner|
-					unNotificationPresentationOptionList|unNotificationPresentationOptionSound)
-			}},
-		method{"userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:", "v:ooo",
-			func(self id, center, response, completion uintptr) {
-				reportNotificationResponse(id(response))
-				name := selector("userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:")
-				previous := boundObject(self).(*notificationDelegate).previous
-				if previous != 0 && (nsObject{previous}).respondsToSelector(name) {
-					sendVOOO(previous, name, center, response, completion)
-					return
-				}
-				invokeBlock(id(completion), 0)
-			}},
+		objc.Method{Selector: "userNotificationCenter:willPresentNotification:withCompletionHandler:", Shape: "v:ooo", Function: func(self id, center, notification, completion uintptr) {
+			name := selUserNotificationCenterWillPresentNotificationWithCompletionHandler
+			previous := objc.Bound(self).(*notificationDelegate).previous
+			if previous != 0 && (nsObject{previous}).respondsToSelector(name) {
+				objc.SendVOOO(previous, name, center, notification, completion)
+				return
+			}
+			objc.InvokeBlock(id(completion), unNotificationPresentationOptionBanner|
+				unNotificationPresentationOptionList|unNotificationPresentationOptionSound)
+		}},
+		objc.Method{Selector: "userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:", Shape: "v:ooo", Function: func(self id, center, response, completion uintptr) {
+			reportNotificationResponse(id(response))
+			name := selUserNotificationCenterDidReceiveNotificationResponseWithCompletionHandler
+			previous := objc.Bound(self).(*notificationDelegate).previous
+			if previous != 0 && (nsObject{previous}).respondsToSelector(name) {
+				objc.SendVOOO(previous, name, center, response, completion)
+				return
+			}
+			objc.InvokeBlock(id(completion), 0)
+		}},
 	)
 	return class
 })
@@ -97,9 +96,9 @@ var notificationDelegateClass = sync.OnceValue(func() id {
 // reportNotificationResponse sends the activation of a response to the
 // receiver, on the main thread. A dismissal is not an activation.
 func reportNotificationResponse(response id) {
-	request := id(sendO(id(sendO(response, selector("notification"))), selector("request")))
-	identifier := nsString{nsObject{id(sendO(request, selector("identifier")))}}.goString()
-	action := nsString{nsObject{id(sendO(response, selector("actionIdentifier")))}}
+	request := id(objc.SendO(id(objc.SendO(response, selNotification)), selRequest))
+	identifier := nsString{nsObject{id(objc.SendO(request, selIdentifier))}}.goString()
+	action := nsString{nsObject{id(objc.SendO(response, selActionIdentifier))}}
 	if action.isEqualToString(constantString("UNNotificationDismissActionIdentifier")) {
 		return
 	}
@@ -107,8 +106,8 @@ func reportNotificationResponse(response id) {
 	if !action.isEqualToString(constantString("UNNotificationDefaultActionIdentifier")) {
 		activation.ActionID = action.goString()
 	}
-	if (nsObject{response}).isKindOfClass(classNamed("UNTextInputNotificationResponse")) {
-		activation.ReplyText = nsString{nsObject{id(sendO(response, selector("userText")))}}.goString()
+	if (nsObject{response}).isKindOfClass(classUNTextInputNotificationResponse) {
+		activation.ReplyText = nsString{nsObject{id(objc.SendO(response, selUserText))}}.goString()
 	}
 	dispatchMain(func() {
 		notifications.Lock()
@@ -121,17 +120,17 @@ func reportNotificationResponse(response id) {
 // notificationCenter returns the current notification center. The first
 // call makes GKNotificationDelegate its delegate.
 func notificationCenter() id {
-	center := id(sendO(classNamed("UNUserNotificationCenter"), selector("currentNotificationCenter")))
+	center := id(objc.SendO(classUNUserNotificationCenter, selCurrentNotificationCenter))
 	notifications.Lock()
 	defer notifications.Unlock()
 	if notifications.delegate == 0 {
 		delegate := newObject(notificationDelegateClass())
-		previous := id(sendO(center, selector("delegate")))
+		previous := id(objc.SendO(center, selDelegate))
 		if previous != 0 {
 			(nsObject{previous}).retain()
 		}
-		bindObject(delegate, &notificationDelegate{previous: previous})
-		sendVO(center, selector("setDelegate:"), uintptr(delegate))
+		objc.Bind(delegate, &notificationDelegate{previous: previous})
+		objc.SendVO(center, selSetDelegate, uintptr(delegate))
 		notifications.delegate = delegate
 		notifications.categories = map[string]id{}
 	}
@@ -152,11 +151,11 @@ func (platform) SetNotificationReceiver(receiver component.EventReceiver) {
 // CheckNotifications returns errNotBundled when the process is not an
 // application bundle with an identifier. UNUserNotificationCenter needs one.
 func (platform) CheckNotifications() error {
-	defer autoreleasePool()()
-	bundle := id(sendO(classNamed("NSBundle"), selector("mainBundle")))
-	identifier := nsString{nsObject{id(sendO(bundle, selector("bundleIdentifier")))}}
-	path := nsString{nsObject{id(sendO(bundle, selector("bundlePath")))}}
-	if identifier.isNil() || identifier.length() == 0 || !sendBO(path.id, selector("hasSuffix:"),
+	defer objc.AutoreleasePool()()
+	bundle := id(objc.SendO(classNSBundle, selMainBundle))
+	identifier := nsString{nsObject{id(objc.SendO(bundle, selBundleIdentifier))}}
+	path := nsString{nsObject{id(objc.SendO(bundle, selBundlePath))}}
+	if identifier.isNil() || identifier.length() == 0 || !objc.SendBO(path.id, selHasSuffix,
 		uintptr(newString(".app").id)) {
 		return errNotBundled
 	}
@@ -191,13 +190,13 @@ func errorResult(err id) notificationResult {
 	if err == 0 {
 		return notificationResult{}
 	}
-	description := nsString{nsObject{id(sendO(err, selector("localizedDescription")))}}.goString()
+	description := nsString{nsObject{id(objc.SendO(err, selLocalizedDescription))}}.goString()
 	return notificationResult{status: -1, err: errors.New("ui/cocoa: " + description)}
 }
 
 // authorizationOf returns the authorization of UNNotificationSettings.
 func authorizationOf(settings id) ui.NotificationAuthorization {
-	switch sendO(settings, selector("authorizationStatus")) {
+	switch objc.SendO(settings, selAuthorizationStatus) {
 	case unAuthorizationStatusDenied:
 		return ui.NotificationDenied
 	case unAuthorizationStatusAuthorized:
@@ -211,11 +210,11 @@ func authorizationOf(settings id) ui.NotificationAuthorization {
 // getNotificationSettings gives the authorization of the application to
 // done.
 func getNotificationSettings(center id, done func(notificationResult)) {
-	block := newBlock(true, func(settings, _, _ uintptr) {
+	block := objc.NewBlock(true, func(settings, _, _ uintptr) {
 		done(notificationResult{status: int(authorizationOf(id(settings)))})
 	})
-	sendVO(center, selector("getNotificationSettingsWithCompletionHandler:"), uintptr(block))
-	releaseBlock(block)
+	objc.SendVO(center, selGetNotificationSettingsWithCompletionHandler, uintptr(block))
+	objc.ReleaseBlock(block)
 }
 
 // NotificationAuthorization returns the authorization of the notifications
@@ -233,16 +232,16 @@ func (platform) NotificationAuthorization(ctx context.Context) (ui.NotificationA
 func (platform) RequestNotificationAuthorization(ctx context.Context) (ui.NotificationAuthorization, error) {
 	center := notificationCenter()
 	result, err := await(ctx, func(done func(notificationResult)) {
-		block := newBlock(true, func(_, err, _ uintptr) {
+		block := objc.NewBlock(true, func(_, err, _ uintptr) {
 			if err != 0 {
 				done(errorResult(id(err)))
 				return
 			}
 			getNotificationSettings(center, done)
 		})
-		sendVOO(center, selector("requestAuthorizationWithOptions:completionHandler:"),
+		objc.SendVOO(center, selRequestAuthorizationWithOptionsCompletionHandler,
 			unAuthorizationOptionAlert|unAuthorizationOptionSound|unAuthorizationOptionBadge, uintptr(block))
-		releaseBlock(block)
+		objc.ReleaseBlock(block)
 	})
 	return ui.NotificationAuthorization(result.status), err
 }
@@ -251,23 +250,23 @@ func (platform) RequestNotificationAuthorization(ctx context.Context) (ui.Notifi
 // time. A notification with actions and no category gets a category of its
 // own. attachment is the path of the image of the notification.
 func (platform) SendNotification(ctx context.Context, n ui.Notification, attachment string) error {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	center := notificationCenter()
-	content := newObject(classNamed("UNMutableNotificationContent"))
+	content := newObject(classUNMutableNotificationContent)
 	(nsObject{content}).autorelease()
-	sendVO(content, selector("setTitle:"), uintptr(newString(n.Title).id))
-	sendVO(content, selector("setSubtitle:"), uintptr(newString(n.Subtitle).id))
-	sendVO(content, selector("setBody:"), uintptr(newString(n.Body).id))
-	sendVO(content, selector("setThreadIdentifier:"), uintptr(newString(n.ThreadID).id))
+	objc.SendVO(content, selSetTitle, uintptr(newString(n.Title).id))
+	objc.SendVO(content, selSetSubtitle, uintptr(newString(n.Subtitle).id))
+	objc.SendVO(content, selSetBody, uintptr(newString(n.Body).id))
+	objc.SendVO(content, selSetThreadIdentifier, uintptr(newString(n.ThreadID).id))
 	if n.Sound {
-		sendVO(content, selector("setSound:"), sendO(classNamed("UNNotificationSound"), selector("defaultSound")))
+		objc.SendVO(content, selSetSound, objc.SendO(classUNNotificationSound, selDefaultSound))
 	}
 	if attachment != "" {
-		file := sendOOOOO(classNamed("UNNotificationAttachment"),
-			selector("attachmentWithIdentifier:URL:options:error:"), uintptr(newString("icon").id),
+		file := objc.SendOOOOO(classUNNotificationAttachment,
+			selAttachmentWithIdentifierURLOptionsError, uintptr(newString("icon").id),
 			uintptr(fileURLWithPath(attachment).id), 0, 0)
 		if file != 0 {
-			sendVO(content, selector("setAttachments:"), uintptr(newArray(id(file)).id))
+			objc.SendVO(content, selSetAttachments, uintptr(newArray(id(file)).id))
 		}
 	}
 	category := n.Category
@@ -278,23 +277,23 @@ func (platform) SendNotification(ctx context.Context, n ui.Notification, attachm
 		setNotificationCategory(center, category, n.Actions)
 	}
 	if category != "" {
-		sendVO(content, selector("setCategoryIdentifier:"), uintptr(newString(category).id))
+		objc.SendVO(content, selSetCategoryIdentifier, uintptr(newString(category).id))
 	}
 	var trigger uintptr
 	if !n.Delivery.IsZero() {
 		if delay := time.Until(n.Delivery).Seconds(); delay > 0 {
-			trigger = sendODO(classNamed("UNTimeIntervalNotificationTrigger"),
-				selector("triggerWithTimeInterval:repeats:"), max(1, delay), 0)
+			trigger = objc.SendODO(classUNTimeIntervalNotificationTrigger,
+				selTriggerWithTimeIntervalRepeats, max(1, delay), 0)
 		}
 	}
-	request := sendOOOO(classNamed("UNNotificationRequest"), selector("requestWithIdentifier:content:trigger:"),
+	request := objc.SendOOOO(classUNNotificationRequest, selRequestWithIdentifierContentTrigger,
 		uintptr(newString(n.ID).id), uintptr(content), trigger)
 	_, err := await(ctx, func(done func(notificationResult)) {
-		block := newBlock(true, func(err, _, _ uintptr) {
+		block := objc.NewBlock(true, func(err, _, _ uintptr) {
 			done(errorResult(id(err)))
 		})
-		sendVOO(center, selector("addNotificationRequest:withCompletionHandler:"), request, uintptr(block))
-		releaseBlock(block)
+		objc.SendVOO(center, selAddNotificationRequestWithCompletionHandler, request, uintptr(block))
+		objc.ReleaseBlock(block)
 	})
 	return err
 }
@@ -310,16 +309,16 @@ func setNotificationCategory(center id, category string, actions []ui.Notificati
 		}
 		identifier, title := uintptr(newString(action.ID).id), uintptr(newString(action.Text).id)
 		if action.TextInput {
-			objects[i] = id(sendOOOOOO(classNamed("UNTextInputNotificationAction"),
-				selector("actionWithIdentifier:title:options:textInputButtonTitle:textInputPlaceholder:"),
+			objects[i] = id(objc.SendOOOOOO(classUNTextInputNotificationAction,
+				selActionWithIdentifierTitleOptionsTextInputButtonTitleTextInputPlaceholder,
 				identifier, title, options, title, uintptr(newString("").id)))
 		} else {
-			objects[i] = id(sendOOOO(classNamed("UNNotificationAction"),
-				selector("actionWithIdentifier:title:options:"), identifier, title, options))
+			objects[i] = id(objc.SendOOOO(classUNNotificationAction,
+				selActionWithIdentifierTitleOptions, identifier, title, options))
 		}
 	}
-	value := id(sendOOOOO(classNamed("UNNotificationCategory"),
-		selector("categoryWithIdentifier:actions:intentIdentifiers:options:"), uintptr(newString(category).id),
+	value := id(objc.SendOOOOO(classUNNotificationCategory,
+		selCategoryWithIdentifierActionsIntentIdentifiersOptions, uintptr(newString(category).id),
 		uintptr(newArray(objects...).id), uintptr(newArray().id), 0))
 	notifications.Lock()
 	if old, ok := notifications.categories[category]; ok {
@@ -332,8 +331,8 @@ func setNotificationCategory(center id, category string, actions []ui.Notificati
 		all = append(all, each)
 	}
 	notifications.Unlock()
-	set := sendOO(classNamed("NSSet"), selector("setWithArray:"), uintptr(newArray(all...).id))
-	sendVO(center, selector("setNotificationCategories:"), set)
+	set := objc.SendOO(classNSSet, selSetWithArray, uintptr(newArray(all...).id))
+	objc.SendVO(center, selSetNotificationCategories, set)
 }
 
 // requestIdentifiers gives done the identifiers of an array of requests, or
@@ -343,9 +342,9 @@ func requestIdentifiers(array id, isDelivered bool, done func(notificationResult
 	for _, object := range (nsArray{nsObject{array}}).objects() {
 		request := object
 		if isDelivered {
-			request = id(sendO(object, selector("request")))
+			request = id(objc.SendO(object, selRequest))
 		}
-		ids = append(ids, nsString{nsObject{id(sendO(request, selector("identifier")))}}.goString())
+		ids = append(ids, nsString{nsObject{id(objc.SendO(request, selIdentifier))}}.goString())
 	}
 	done(notificationResult{ids: ids})
 }
@@ -355,11 +354,11 @@ func requestIdentifiers(array id, isDelivered bool, done func(notificationResult
 func (platform) PendingNotifications(ctx context.Context) ([]string, error) {
 	center := notificationCenter()
 	result, err := await(ctx, func(done func(notificationResult)) {
-		block := newBlock(true, func(requests, _, _ uintptr) {
+		block := objc.NewBlock(true, func(requests, _, _ uintptr) {
 			requestIdentifiers(id(requests), false, done)
 		})
-		sendVO(center, selector("getPendingNotificationRequestsWithCompletionHandler:"), uintptr(block))
-		releaseBlock(block)
+		objc.SendVO(center, selGetPendingNotificationRequestsWithCompletionHandler, uintptr(block))
+		objc.ReleaseBlock(block)
 	})
 	return result.ids, err
 }
@@ -369,11 +368,11 @@ func (platform) PendingNotifications(ctx context.Context) ([]string, error) {
 func (platform) DeliveredNotifications(ctx context.Context) ([]string, error) {
 	center := notificationCenter()
 	result, err := await(ctx, func(done func(notificationResult)) {
-		block := newBlock(true, func(delivered, _, _ uintptr) {
+		block := objc.NewBlock(true, func(delivered, _, _ uintptr) {
 			requestIdentifiers(id(delivered), true, done)
 		})
-		sendVO(center, selector("getDeliveredNotificationsWithCompletionHandler:"), uintptr(block))
-		releaseBlock(block)
+		objc.SendVO(center, selGetDeliveredNotificationsWithCompletionHandler, uintptr(block))
+		objc.ReleaseBlock(block)
 	})
 	return result.ids, err
 }
@@ -381,21 +380,21 @@ func (platform) DeliveredNotifications(ctx context.Context) ([]string, error) {
 // WithdrawNotifications removes notifications from the notification center
 // and cancels the ones that wait for their delivery time.
 func (platform) WithdrawNotifications(ids []string) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	center := notificationCenter()
 	identifiers := newStringArray(ids)
-	sendVO(center, selector("removePendingNotificationRequestsWithIdentifiers:"), uintptr(identifiers.id))
-	sendVO(center, selector("removeDeliveredNotificationsWithIdentifiers:"), uintptr(identifiers.id))
+	objc.SendVO(center, selRemovePendingNotificationRequestsWithIdentifiers, uintptr(identifiers.id))
+	objc.SendVO(center, selRemoveDeliveredNotificationsWithIdentifiers, uintptr(identifiers.id))
 }
 
 // SetBadge sets the badge of the Dock icon. An empty badge removes it. The
 // badge does not need the permission of the user.
 func (platform) SetBadge(badge string) {
-	defer autoreleasePool()()
-	dockTile := id(sendO(sharedApplication().id, selector("dockTile")))
+	defer objc.AutoreleasePool()()
+	dockTile := id(objc.SendO(sharedApplication().id, selDockTile))
 	var label uintptr
 	if badge != "" {
 		label = uintptr(newString(badge).id)
 	}
-	sendVO(dockTile, selector("setBadgeLabel:"), label)
+	objc.SendVO(dockTile, selSetBadgeLabel, label)
 }

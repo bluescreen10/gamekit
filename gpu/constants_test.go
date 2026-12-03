@@ -48,9 +48,9 @@ func TestComputeConstantsDefault(t *testing.T) {
 	}
 }
 
-// TestComputeConstantsByName: each constant type reaches the shader, set by name and
-// converted to its declared type — the bool through Metal's one-byte bool, the int's
-// sign intact, the uint above the int32 range.
+// TestComputeConstantsByName: each constant type reaches the shader, set by
+// name and converted to its declared type. The bool goes through the one-byte
+// bool of Metal. The int keeps its sign. The uint is above the int32 range.
 func TestComputeConstantsByName(t *testing.T) {
 	got := readComputeConstants(t, map[string]float64{
 		"ENABLED": 1,
@@ -174,9 +174,10 @@ func TestGraphicsConstantsDefault(t *testing.T) {
 	}
 }
 
-// TestGraphicsConstantsReachEachStage: one set of constants specializes both stages —
-// the vertex stage's narrows the quad to the left half, the fragment stage's turn it
-// red — though each stage declares only its own.
+// TestGraphicsConstantsReachEachStage: one set of constants specializes both
+// stages, though each stage declares only its own. The constant of the vertex
+// stage narrows the quad to the left half. The constant of the fragment stage
+// turns it red.
 func TestGraphicsConstantsReachEachStage(t *testing.T) {
 	left, right := drawConstantsQuad(t, map[string]float64{
 		"LEFT_HALF": 1,

@@ -121,9 +121,9 @@ func (options AlertOptions) Validate() error {
 	return options.Severity.Validate()
 }
 
-// ConfirmationOptions describes a modal question. CancelAction names the
-// action chosen by Escape or closing the dialog; when it is not one of Actions,
-// the backend adds a platform "Cancel" button with that ID.
+// ConfirmationOptions describes a modal question. CancelAction names the action
+// that Escape or closing the dialog chooses. When it is not one of Actions, the
+// backend adds a "Cancel" button of the platform with that ID.
 type ConfirmationOptions struct {
 	// Title is the main text of the question.
 	Title string

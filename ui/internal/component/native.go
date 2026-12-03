@@ -2,10 +2,11 @@ package component
 
 import (
 	"context"
+	"unsafe"
+
 	"github.com/bluescreen10/gamekit/gpu"
 	"github.com/bluescreen10/gamekit/pointer"
 	"github.com/bluescreen10/gamekit/ui"
-	"unsafe"
 )
 
 // The interfaces below are the native layer that each backend implements. The
@@ -806,10 +807,10 @@ type NativeWindow interface {
 	Minimize() bool
 
 	// NativeDisplay returns what surface APIs take with the window, as
-	// Window.GetNativeDisplay documents.
+	// Window.NativeDisplay documents.
 	NativeDisplay() unsafe.Pointer
 
-	// NativeHandle returns the handle of the window, as Window.GetNativeHandle
+	// NativeHandle returns the handle of the window, as Window.NativeHandle
 	// documents.
 	NativeHandle() uintptr
 
@@ -1043,9 +1044,9 @@ type NativeWindow interface {
 	// whether the window is not minimized after that.
 	Restore() bool
 
-	// RunAlert shows a modal alert over the window, destroys it when it closes,
-	// and returns the zero-based index of the chosen button and the text that a
-	// prompt holds. A context that ends while the alert is visible closes it.
+	// RunAlert shows a modal alert over the window, and destroys it when it
+	// closes. It returns the zero-based index of the chosen button and the text
+	// of a prompt. A context that ends while the alert is visible closes it.
 	RunAlert(ctx context.Context, spec AlertSpec) (index int, answer string, err error)
 
 	// Screen describes the screen that shows the window.

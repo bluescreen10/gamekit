@@ -2,6 +2,8 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 type mtl4RenderPipelineDescriptor id
 
 func (d mtl4RenderPipelineDescriptor) release() {
@@ -13,25 +15,25 @@ func (d mtl4RenderPipelineDescriptor) setLabel(label string) {
 }
 
 func newMTL4RenderPipelineDescriptor() mtl4RenderPipelineDescriptor {
-	return mtl4RenderPipelineDescriptor(newObject("MTL4RenderPipelineDescriptor"))
+	return mtl4RenderPipelineDescriptor(newObject(classMTL4RenderPipelineDescriptor))
 }
 
 func (d mtl4RenderPipelineDescriptor) setVertexFunctionDescriptor(f mtl4SpecializedFunctionDescriptor) {
-	renderPipelineDescriptorSetVertexFunctionDescriptor(d, f)
+	objc.SendVO(objc.ID(d), selSetVertexFunctionDescriptor, uintptr(f))
 }
 
 func (d mtl4RenderPipelineDescriptor) setFragmentFunctionDescriptor(f mtl4SpecializedFunctionDescriptor) {
-	renderPipelineDescriptorSetFragmentFunctionDescriptor(d, f)
+	objc.SendVO(objc.ID(d), selSetFragmentFunctionDescriptor, uintptr(f))
 }
 
 func (d mtl4RenderPipelineDescriptor) setRasterSampleCount(v uint) {
-	renderPipelineDescriptorSetRasterSampleCount(d, v)
+	objc.SendVO(objc.ID(d), selSetRasterSampleCount, uintptr(v))
 }
 
 func (d mtl4RenderPipelineDescriptor) setOptions(p id) {
-	renderPipelineDescriptorSetOptions(d, p)
+	objc.SendVO(objc.ID(d), selSetOptions, uintptr(p))
 }
 
 func (d mtl4RenderPipelineDescriptor) colorAttachments() id {
-	return renderPipelineDescriptorColorAttachments(d)
+	return id(objc.SendO(objc.ID(d), selColorAttachments))
 }

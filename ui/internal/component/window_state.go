@@ -449,9 +449,9 @@ func (w *Window) OnDeactivated(handler ui.FocusHandler) ui.Unsubscribe {
 	return subscribe(&w.events.deactivated, handler, handler == nil)
 }
 
-// OnReopen implements ui.Window.OnReopen. A system that starts a new process
-// when the user opens a running application again reports no reopen, and
-// OnReopen panics with an error that wraps ui.ErrNotSupported.
+// OnReopen implements ui.Window.OnReopen. Some systems start a new process when
+// the user opens a running application again. Such a system reports no reopen.
+// Then OnReopen panics with an error that wraps ui.ErrNotSupported.
 func (w *Window) OnReopen(handler ui.FocusHandler) ui.Unsubscribe {
 	if !platform.ReportsReopen() {
 		unsupported.Panic("ui: Window.OnReopen")

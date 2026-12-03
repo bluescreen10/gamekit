@@ -1,11 +1,12 @@
 package gpu_test
 
-// Backend-agnostic RHI conformance tests. They exercise the gpu.Backend interface
-// (buffers, pipelines, dynamic rendering, compute→indirect, bindless textures) and
-// so validate ANY backend, not just Vulkan. The backend is obtained from the
-// registry and the suite skips when none is registered/initializable — so
-// `go test ./...` passes on every platform, running the tests only where a backend
-// exists. gpu/default registers the platform backend through one shared import.
+// Conformance tests of the RHI for every backend. They test the gpu.Backend
+// interface: buffers, pipelines, dynamic rendering, compute before indirect,
+// and bindless textures. So they validate ANY backend, not only Vulkan. The
+// tests get the backend from the registry. The suite skips when no backend is
+// registered or can initialize. So `go test ./...` passes on every platform,
+// and runs the tests only where a backend exists. gpu/default registers the
+// backend of the platform through one shared import.
 
 import (
 	"embed"
@@ -80,27 +81,13 @@ var (
 func testBackend(t *testing.T) gpu.Backend {
 	t.Helper()
 	name := os.Getenv("GAMEKIT_GPU_BACKEND")
-	if !gpu.HasBackend() {
-		if name != "" {
-			t.Fatalf("requested backend %q is not registered", name)
-		}
-
-		t.Skip("no gpu backend registered for this platform")
-	}
-
 	backendOnce.Do(func() {
-		if name == "" {
-			backendInst = gpu.Instance(nil)
-		} else {
-			var ok bool
-			backendInst, ok = gpu.Lookup(name)
-			if !ok {
-				backendErr = fmt.Errorf("backend %q is not registered", name)
-				return
-			}
+		backendInst, backendErr = gpu.New(&gpu.Config{Backend: name})
+		if backendErr != nil {
+			return
 		}
-
-		if metal, ok := gpu.Lookup("metal"); ok && backendInst == metal {
+		// Metal takes Metal shaders, which the tests keep beside the SPIR-V.
+		if fmt.Sprintf("%T", backendInst) == "*metal.Backend" {
 			variant := func(name string) []byte {
 				data, err := metalFixtures.ReadFile("testdata/" + name + ".metalbin")
 				if err != nil {
@@ -134,9 +121,9 @@ func testBackend(t *testing.T) gpu.Backend {
 
 	if backendErr != nil {
 		if name != "" {
-			t.Fatalf("requested backend init failed: %v", backendErr)
+			t.Fatalf("gpu backend %q: %v", name, backendErr)
 		}
-		t.Skipf("gpu backend init failed (no device?): %v", backendErr)
+		t.Skipf("no usable gpu backend: %v", backendErr)
 	}
 
 	return backendInst

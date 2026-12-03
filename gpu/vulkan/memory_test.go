@@ -1,16 +1,17 @@
 //go:build cgo && (!darwin || gamekit_vulkan)
 
-package vulkan
+package vulkan_test
 
 import (
 	"testing"
 	"unsafe"
 
 	"github.com/bluescreen10/gamekit/gpu"
+	"github.com/bluescreen10/gamekit/gpu/vulkan"
 )
 
 func TestAlloc(t *testing.T) {
-	b := New()
+	b := vulkan.New()
 	if err := b.Init(); err != nil {
 		t.Skipf("vulkan device unavailable: %v", err)
 	}

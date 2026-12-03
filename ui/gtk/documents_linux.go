@@ -22,7 +22,7 @@ type nativeTextStyle struct {
 	margin, below                                     int
 }
 
-// nativeDocument is the state of a rich text view or a Markdown view: a
+// nativeDocument is the state of a rich text view or a Markdown view. It has a
 // GtkTextView in a scrolled window, and the text tags of its styles.
 type nativeDocument struct {
 	view   *nativeView

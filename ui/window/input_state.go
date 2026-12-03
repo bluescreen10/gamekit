@@ -5,10 +5,10 @@ import (
 	"github.com/bluescreen10/gamekit/pointer"
 )
 
-// GetKey reports whether key is currently held. Repeat is an event-stream detail;
+// KeyState reports whether key is currently held. Repeat is an event-stream detail;
 // polling continues to report KeyPressed until the release event arrives.
-func (w *Window) GetKey(key keyboard.Key) keyboard.KeyAction {
-	if w == nil || key < 0 || key >= keyboard.Key(keyboard.KeyMenu+1) {
+func (w *Window) KeyState(key keyboard.Key) keyboard.KeyAction {
+	if w == nil || key < 0 || key >= keyboard.KeyMenu+1 {
 		return keyboard.KeyReleased
 	}
 	w.mu.RLock()
@@ -19,8 +19,8 @@ func (w *Window) GetKey(key keyboard.Key) keyboard.KeyAction {
 	return w.keys[key]
 }
 
-// GetPointerButton reports whether button is currently held.
-func (w *Window) GetPointerButton(button pointer.Button) pointer.ButtonAction {
+// PointerButtonState reports whether button is currently held.
+func (w *Window) PointerButtonState(button pointer.Button) pointer.ButtonAction {
 	if w == nil || button < 0 || button >= pointer.ButtonCount {
 		return pointer.Released
 	}
@@ -34,7 +34,7 @@ func (w *Window) GetPointerButton(button pointer.Button) pointer.ButtonAction {
 
 func (w *Window) dispatchKey(key keyboard.Key, scancode int, action keyboard.KeyAction, mods keyboard.ModifierKey) {
 	w.mu.Lock()
-	if key >= 0 && key < keyboard.Key(keyboard.KeyMenu+1) {
+	if key >= 0 && key < keyboard.KeyMenu+1 {
 		if action == keyboard.KeyReleased {
 			w.keys[key] = keyboard.KeyReleased
 		} else {

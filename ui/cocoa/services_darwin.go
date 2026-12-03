@@ -12,6 +12,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/bluescreen10/gamekit/internal/objc"
 	"github.com/bluescreen10/gamekit/ui"
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
@@ -20,7 +21,7 @@ import (
 
 // ReadClipboard returns the content of the general pasteboard.
 func (platform) ReadClipboard() ui.ClipboardContent {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	pasteboard := generalPasteboard()
 	var content ui.ClipboardContent
 	if text := pasteboard.stringForType(nsPasteboardTypeString); !text.isNil() {
@@ -28,11 +29,11 @@ func (platform) ReadClipboard() ui.ClipboardContent {
 	}
 	options := newDictionary([]id{constantString("NSPasteboardURLReadingFileURLsOnlyKey").id},
 		[]id{numberWithBool(true).id})
-	for _, url := range pasteboard.readObjectsForClasses(newArray(classNamed("NSURL")), options).objects() {
+	for _, url := range pasteboard.readObjectsForClasses(newArray(classNSURL), options).objects() {
 		content.Files = append(content.Files, nsURL{nsObject{url}}.path())
 	}
 	types := pasteboard.types()
-	if pasteboard.canReadObjectForClasses(newArray(classNamed("NSImage")), nsDictionary{}) &&
+	if pasteboard.canReadObjectForClasses(newArray(classNSImage), nsDictionary{}) &&
 		(types.containsObject(nsPasteboardTypePNG.id) || types.containsObject(nsPasteboardTypeTIFF.id)) {
 		if image := newImageWithPasteboard(pasteboard); !image.isNil() {
 			if pixels, width, height := image.pixels(); pixels != nil {
@@ -46,8 +47,9 @@ func (platform) ReadClipboard() ui.ClipboardContent {
 	return content
 }
 
-// customClipboardData returns the data of the first item of the pasteboard
-// that has a MIME type and is not text, a file, or an image, by MIME type.
+// customClipboardData returns the data of the first item of the pasteboard, by
+// MIME type. It takes only an item that has a MIME type and is not text, a file
+// or an image.
 func customClipboardData(pasteboard nsPasteboard) map[string][]byte {
 	item := nsPasteboardItem{nsObject{pasteboard.pasteboardItems().firstObject()}}
 	if item.isNil() {
@@ -89,7 +91,7 @@ func isStandardPasteboardType(pasteboardType nsString) bool {
 // false when the pasteboard rejects the content. The paths of the files must
 // be absolute.
 func (platform) WriteClipboard(content ui.ClipboardContent) bool {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	pasteboard := generalPasteboard()
 	pasteboard.clearContents()
 	item := newPasteboardItem()
@@ -183,7 +185,7 @@ func (platform) ClearClipboard() {
 
 // ClipboardFormats returns the MIME types of the data on the pasteboard.
 func (platform) ClipboardFormats() []string {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	var mimes []string
 	seen := map[string]bool{}
 	for _, pasteboardType := range generalPasteboard().types().objects() {
@@ -206,7 +208,7 @@ func (platform) ClipboardChangeCount() int {
 
 // RevealFile shows a file in Finder, and selects it when selectFile is true.
 func (platform) RevealFile(path string, selectFile bool) bool {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	url := fileURLWithPath(path)
 	exists, directory := defaultFileManager().fileExists(url.path())
 	if !exists {
@@ -226,14 +228,14 @@ func (platform) RevealFile(path string, selectFile bool) bool {
 // AddRecentDocument adds a document to the recent documents, which macOS
 // shows in the Dock menu and the Open Recent menu.
 func (platform) AddRecentDocument(path string) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	sharedDocumentController().noteNewRecentDocumentURL(fileURLWithPath(path))
 }
 
 // RemoveRecentDocument removes a document from the recent documents. AppKit
 // has no way to remove one, so the list is made again without it.
 func (platform) RemoveRecentDocument(path string) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	controller := sharedDocumentController()
 	target := fileURLWithPath(path).urlByStandardizingPath().path()
 	urls := controller.recentDocumentURLs().objects()
@@ -251,7 +253,7 @@ func (platform) ClearRecentDocuments() {
 }
 
 func (platform) ReadRecentDocuments() []string {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	var paths []string
 	for _, url := range sharedDocumentController().recentDocumentURLs().objects() {
 		paths = append(paths, nsURL{nsObject{url}}.path())
@@ -262,7 +264,7 @@ func (platform) ReadRecentDocuments() []string {
 // DefaultApplication returns the path of the application bundle that Launch
 // Services opens files of an extension with, or an empty string.
 func (platform) DefaultApplication(extension string) string {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	uniformType := utTypeWithFilenameExtension(strings.TrimPrefix(extension, "."))
 	if uniformType.isNil() {
 		return ""
@@ -286,30 +288,30 @@ type printView struct {
 
 // printViewClass is GKPrintView, the class of the print view.
 var printViewClass = sync.OnceValue(func() id {
-	return defineClass("GKPrintView", "NSView", nil,
-		method{"isFlipped", "b:", func(self id) bool {
+	return objc.DefineClass("GKPrintView", "NSView", nil,
+		objc.Method{Selector: "isFlipped", Shape: "b:", Function: func(self id) bool {
 			return true
 		}},
-		method{"knowsPageRange:", "b:u", func(self id, pageRange unsafe.Pointer) bool {
-			view := boundObject(self).(*printView)
+		objc.Method{Selector: "knowsPageRange:", Shape: "b:u", Function: func(self id, pageRange unsafe.Pointer) bool {
+			view := objc.Bound(self).(*printView)
 			view.pages = max(0, view.pageCount())
-			*nsRangeAt(pageRange) = nsRange{location: 1, length: uint(view.pages)}
+			*nsRangeAt(pageRange) = nsRange{Location: 1, Length: uint(view.pages)}
 			return true
 		}},
-		method{"rectForPage:", "r:o", func(self id, page uintptr) nsRect {
-			size := currentPrintOperation().printInfo().imageablePageBounds().size
-			return makeRect(0, float64(int(page)-1)*size.height, size.width, size.height)
+		objc.Method{Selector: "rectForPage:", Shape: "r:o", Function: func(self id, page uintptr) nsRect {
+			size := currentPrintOperation().printInfo().imageablePageBounds().Size
+			return objc.MakeRect(0, float64(int(page)-1)*size.Height, size.Width, size.Height)
 		}},
-		method{"drawRect:", "v:r", func(self id, dirty nsRect) {
-			view := boundObject(self).(*printView)
-			size := currentPrintOperation().printInfo().imageablePageBounds().size
+		objc.Method{Selector: "drawRect:", Shape: "v:r", Function: func(self id, dirty nsRect) {
+			view := objc.Bound(self).(*printView)
+			size := currentPrintOperation().printInfo().imageablePageBounds().Size
 			page := 0
-			if size.height > 0 {
-				page = int(math.Floor(dirty.origin.y / size.height))
+			if size.Height > 0 {
+				page = int(math.Floor(dirty.Origin.Y / size.Height))
 			}
 			saveGraphicsState()
-			translateCurrentContext(0, float64(page)*size.height)
-			view.page(page, size.width, size.height)
+			translateCurrentContext(0, float64(page)*size.Height)
+			view.page(page, size.Width, size.Height)
 			restoreGraphicsState()
 		}},
 	)
@@ -321,16 +323,16 @@ var printViewClass = sync.OnceValue(func() id {
 // whether it succeeded.
 func (platform) PrintPages(title string, showDialog bool, winValue component.NativeWindow, pageCount func() int,
 	page func(index int, width, height float64) bool) int {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	info := copyOfSharedPrintInfo()
-	paper := info.imageablePageBounds().size
+	paper := info.imageablePageBounds().Size
 	state := &printView{pageCount: pageCount, page: page}
-	view := newView(printViewClass(), makeRect(0, 0, paper.width, paper.height))
-	bindObject(view.id, state)
-	defer unbindObject(view.id)
+	view := newView(printViewClass(), objc.MakeRect(0, 0, paper.Width, paper.Height))
+	objc.Bind(view.id, state)
+	defer objc.Unbind(view.id)
 	view.autorelease()
 	state.pages = max(0, pageCount())
-	view.setFrameSize(nsSize{width: paper.width, height: paper.height * float64(max(1, state.pages))})
+	view.setFrameSize(nsSize{Width: paper.Width, Height: paper.Height * float64(max(1, state.pages))})
 	operation := printOperationWithView(view, info)
 	operation.setJobTitle(title)
 	operation.setShowsPrintPanel(showDialog)
@@ -343,14 +345,14 @@ func (platform) PrintPages(title string, showDialog bool, winValue component.Nat
 
 // PrintImage draws RGBA pixels on the current page.
 func (platform) PrintImage(pixels []byte, width, height int, x, y, drawWidth, drawHeight float64) {
-	defer autoreleasePool()()
-	imageFromPixels(pixels, width, height).drawInRect(makeRect(x, y, drawWidth, drawHeight))
+	defer objc.AutoreleasePool()()
+	imageFromPixels(pixels, width, height).drawInRect(objc.MakeRect(x, y, drawWidth, drawHeight))
 }
 
 // PrintText draws text on the current page and returns false when its font
 // family is not installed.
 func (platform) PrintText(text string, x, y float64, family string, size float64, weight int, isItalic bool) bool {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	font := fontFor(family, size, weight, isItalic)
 	if font.isNil() {
 		return false
@@ -358,7 +360,7 @@ func (platform) PrintText(text string, x, y float64, family string, size float64
 	attributes := newDictionary(
 		[]id{constantString("NSFontAttributeName").id, constantString("NSForegroundColorAttributeName").id},
 		[]id{font.id, namedColor("blackColor").id})
-	newString(text).drawAtPoint(nsPoint{x: x, y: y}, attributes)
+	newString(text).drawAtPoint(nsPoint{X: x, Y: y}, attributes)
 	return true
 }
 
@@ -373,11 +375,11 @@ type sharePicker struct {
 
 // sharePickerClass is GKSharePicker, the class of the delegate.
 var sharePickerClass = sync.OnceValue(func() id {
-	return defineClass("GKSharePicker", "NSObject", []string{"NSSharingServicePickerDelegate"},
-		method{"sharingServicePicker:didChooseSharingService:", "v:oo", func(self id, _, service uintptr) {
-			picker := boundObject(self).(*sharePicker)
+	return objc.DefineClass("GKSharePicker", "NSObject", []string{"NSSharingServicePickerDelegate"},
+		objc.Method{Selector: "sharingServicePicker:didChooseSharingService:", Shape: "v:oo", Function: func(self id, _, service uintptr) {
+			picker := objc.Bound(self).(*sharePicker)
 			if service != 0 {
-				picker.service = nsString{nsObject{id(sendO(id(service), selector("title")))}}.goString()
+				picker.service = nsString{nsObject{id(objc.SendO(id(service), selTitle))}}.goString()
 			}
 			picker.isDone = true
 		}},
@@ -388,7 +390,7 @@ var sharePickerClass = sync.OnceValue(func() id {
 // the service that the user chooses. The paths of the files must be absolute.
 // Closing the picker without a choice returns ui.ErrCancelled.
 func (view *nativeView) Share(ctx context.Context, items []ui.ShareItem) (string, error) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	var objects []id
 	for _, item := range items {
 		if item.Text != "" {
@@ -409,13 +411,13 @@ func (view *nativeView) Share(ctx context.Context, items []ui.ShareItem) (string
 	}
 	state := &sharePicker{}
 	delegate := newObject(sharePickerClass())
-	bindObject(delegate, state)
+	objc.Bind(delegate, state)
 	picker := newSharingServicePicker(newArray(objects...))
 	picker.setDelegate(delegate)
 	defer func() {
 		picker.setDelegate(0)
 		picker.release()
-		unbindObject(delegate)
+		objc.Unbind(delegate)
 		nsObject{delegate}.release()
 	}()
 	picker.showRelativeToRect(anchor.bounds(), anchor, nsRectEdgeMinY)
@@ -439,7 +441,7 @@ func (view *nativeView) Share(ctx context.Context, items []ui.ShareItem) (string
 // index of the chosen button and the text that a prompt holds. A context that
 // ends while the alert is visible closes it.
 func (win *nativeWindow) RunAlert(ctx context.Context, spec component.AlertSpec) (index int, answer string, err error) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	alert := newAlertFor(spec)
 	defer alert.release()
 
@@ -484,7 +486,7 @@ func (win *nativeWindow) RunAlert(ctx context.Context, spec component.AlertSpec)
 	}
 	end()
 	if spec.Prompt != nil {
-		if field := alert.accessoryView(); !field.isNil() && field.isKindOfClass(classNamed("NSTextField")) {
+		if field := alert.accessoryView(); !field.isNil() && field.isKindOfClass(classNSTextField) {
 			answer = nsControl{field}.stringValue()
 		}
 	}
@@ -525,11 +527,11 @@ func newAlertFor(spec component.AlertSpec) nsAlert {
 		}
 	}
 	if spec.Prompt != nil {
-		class := classNamed("NSTextField")
+		class := classNSTextField
 		if spec.Prompt.Secure {
-			class = classNamed("NSSecureTextField")
+			class = classNSSecureTextField
 		}
-		field := nsTextField{nsControl{newView(class, makeRect(0, 0, 260, 24))}}
+		field := nsTextField{nsControl{newView(class, objc.MakeRect(0, 0, 260, 24))}}
 		field.autorelease()
 		field.setStringValue(spec.Prompt.Text)
 		field.setPlaceholderString(spec.Prompt.Placeholder)
@@ -571,7 +573,7 @@ func alertIcon(severity ui.Severity) nsImage {
 // when the user cancels. The panel is modal and ends before ctx can end.
 func (win *nativeWindow) ShowFilePanel(ctx context.Context, options ui.OpenFileOptions, multiple,
 	directories bool) ([]string, error) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	panel := openPanel()
 	configurePanel(panel.nsSavePanel, options.Title, options.Directory, options.Filename,
 		component.FileExtensions(options.Filters))
@@ -593,7 +595,7 @@ func (win *nativeWindow) ShowFilePanel(ctx context.Context, options ui.OpenFileO
 // ShowSaveFilePanel shows an NSSavePanel and returns the chosen path, or
 // none when the user cancels.
 func (win *nativeWindow) ShowSaveFilePanel(ctx context.Context, options ui.SaveFileOptions) ([]string, error) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	panel := savePanel()
 	configurePanel(panel, options.Title, options.Directory, options.Filename, component.FileExtensions(options.Filters))
 	panel.setShowsHiddenFiles(options.ShowHiddenFiles)
@@ -631,7 +633,7 @@ func configurePanel(panel nsSavePanel, title, directory, filename, extensions st
 // ShowAbout shows the standard About panel of AppKit. It returns once the
 // panel is visible; the panel is not modal.
 func (platform) ShowAbout(options ui.AboutOptions) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	panel := newMutableDictionary()
 	if options.Name != "" {
 		panel.setObject(newString(options.Name).id, constantString("NSAboutPanelOptionApplicationName").id)

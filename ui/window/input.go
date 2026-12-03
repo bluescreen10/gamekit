@@ -32,47 +32,6 @@ func (w *Window) connectInput() {
 	})
 }
 
-// KeyState returns the current state of key.
-func (w *Window) KeyState(key keyboard.Key) keyboard.KeyAction {
-	if w == nil {
-		return keyboard.KeyReleased
-	}
-	return w.GetKey(key)
-}
-
-// PointerButtonState returns the current state of button.
-func (w *Window) PointerButtonState(button pointer.Button) pointer.ButtonAction {
-	if w == nil {
-		return pointer.Released
-	}
-	return w.GetPointerButton(button)
-}
-
-// PointerPosition returns the pointer in logical pixels from the top-left of
-// the window's content area.
-func (w *Window) PointerPosition() (x, y float64) {
-	if w == nil {
-		return 0, 0
-	}
-	return w.GetPointerPos()
-}
-
-// ScrollOffset returns the scroll offsets accumulated since window creation.
-func (w *Window) ScrollOffset() (x, y float64) {
-	if w == nil {
-		return 0, 0
-	}
-	return w.GetScroll()
-}
-
-// PointerMode returns the window's current pointer mode.
-func (w *Window) PointerMode() pointer.Mode {
-	if w == nil {
-		return pointer.Normal
-	}
-	return w.GetPointerMode()
-}
-
 // OnKey registers a physical-key handler and returns a function that removes it.
 func (w *Window) OnKey(handler ui.KeyHandler) ui.Unsubscribe {
 	if w == nil || handler == nil {

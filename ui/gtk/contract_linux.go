@@ -175,10 +175,10 @@ func nativeAccessibleValue(widget *gtkWidget) string {
 	return ""
 }
 
-// AccessibilityTree returns the accessibility tree of the window as records
-// in depth-first order. U+001E ends a record, and U+001F separates its fields:
-// the depth, the role, the subrole, the identifier, the name, the value, and
-// the bounds in the content of the window.
+// AccessibilityTree returns the accessibility tree of the window as records in
+// depth-first order. U+001E ends a record, and U+001F separates its fields. The
+// fields are the depth, the role, the subrole, the identifier, the name, the
+// value, and the bounds in the content of the window.
 func (win *nativeWindow) AccessibilityTree() string {
 	var output strings.Builder
 	count := 0

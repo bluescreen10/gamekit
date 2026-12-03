@@ -8,14 +8,15 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/bluescreen10/gamekit/internal/objc"
 	"github.com/bluescreen10/gamekit/ui"
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // The views below show data: tables and lists, outlines, collections,
 // breadcrumbs and pagination. Each one is a view class that Go defines, with
-// its state in Go: the class is the data source and the delegate of the
-// AppKit view in it.
+// its state in Go. The class is the data source and the delegate of the AppKit
+// view in it.
 
 // nsNotFound is NSNotFound, which AppKit returns for no index.
 const nsNotFound = math.MaxInt
@@ -24,34 +25,34 @@ const nsNotFound = math.MaxInt
 
 // anchor returns an anchor of a view, such as leadingAnchor.
 func anchor(view nsView, name string) id {
-	return id(sendO(view.id, selector(name)))
+	return id(objc.SendO(view.id, objc.Selector(name)))
 }
 
 // equalAnchors returns the constraint that an anchor equals another plus a
 // constant.
 func equalAnchors(first, second id, constant float64) id {
-	return id(sendOOD(first, selector("constraintEqualToAnchor:constant:"), uintptr(second), constant))
+	return id(objc.SendOOD(first, selConstraintEqualToAnchorConstant, uintptr(second), constant))
 }
 
 // atLeastAnchor returns the constraint that an anchor is at least another
 // plus a constant.
 func atLeastAnchor(first, second id, constant float64) id {
-	return id(sendOOD(first, selector("constraintGreaterThanOrEqualToAnchor:constant:"), uintptr(second), constant))
+	return id(objc.SendOOD(first, selConstraintGreaterThanOrEqualToAnchorConstant, uintptr(second), constant))
 }
 
 // equalConstant returns the constraint that a dimension equals a constant.
 func equalConstant(dimension id, constant float64) id {
-	return id(sendOD(dimension, selector("constraintEqualToConstant:"), constant))
+	return id(objc.SendOD(dimension, selConstraintEqualToConstant, constant))
 }
 
 // activateConstraints activates layout constraints.
 func activateConstraints(constraints ...id) {
-	sendVO(classNamed("NSLayoutConstraint"), selector("activateConstraints:"), uintptr(newArray(constraints...).id))
+	objc.SendVO(classNSLayoutConstraint, selActivateConstraints, uintptr(newArray(constraints...).id))
 }
 
 // useConstraints makes a view take its frame from constraints.
 func useConstraints(view nsView) {
-	sendVO(view.id, selector("setTranslatesAutoresizingMaskIntoConstraints:"), 0)
+	objc.SendVO(view.id, selSetTranslatesAutoresizingMaskIntoConstraints, 0)
 }
 
 // ---- Scroll views and index sets ----
@@ -59,9 +60,9 @@ func useConstraints(view nsView) {
 // configureScrollView makes a scroll view scroll vertically with a scroller
 // that hides itself, and sets its border.
 func configureScrollView(scroll nsView, border int) {
-	sendVO(scroll.id, selector("setHasVerticalScroller:"), 1)
-	sendVO(scroll.id, selector("setAutohidesScrollers:"), 1)
-	sendVO(scroll.id, selector("setBorderType:"), uintptr(border))
+	objc.SendVO(scroll.id, selSetHasVerticalScroller, 1)
+	objc.SendVO(scroll.id, selSetAutohidesScrollers, 1)
+	objc.SendVO(scroll.id, selSetBorderType, uintptr(border))
 }
 
 // Scroll view borders.
@@ -73,18 +74,18 @@ const (
 // indexesOf returns the indexes of an NSIndexSet.
 func indexesOf(set id) []int {
 	var indexes []int
-	for index := int(sendO(set, selector("firstIndex"))); index != nsNotFound; {
+	for index := int(objc.SendO(set, selFirstIndex)); index != nsNotFound; {
 		indexes = append(indexes, index)
-		index = int(sendOO(set, selector("indexGreaterThanIndex:"), uintptr(index)))
+		index = int(objc.SendOO(set, selIndexGreaterThanIndex, uintptr(index)))
 	}
 	return indexes
 }
 
 // newIndexSet returns an autoreleased NSIndexSet of indexes.
 func newIndexSet(indexes []int) id {
-	set := id(sendO(classNamed("NSMutableIndexSet"), selector("indexSet")))
+	set := id(objc.SendO(classNSMutableIndexSet, selIndexSet))
 	for _, index := range indexes {
-		sendVO(set, selector("addIndex:"), uintptr(index))
+		objc.SendVO(set, selAddIndex, uintptr(index))
 	}
 	return set
 }
@@ -100,9 +101,9 @@ func sendFromScroll(self id, isQuiet bool, event any) {
 // newTableCell returns an autoreleased cell with an icon of an icon width and
 // a text, which constraints place.
 func newTableCell(identifier string, iconWidth float64) nsView {
-	cell := newView(classNamed("NSTableCellView"), nsRect{})
+	cell := newView(classNSTableCellView, nsRect{})
 	cell.autorelease()
-	sendVO(cell.id, selector("setIdentifier:"), uintptr(newString(identifier).id))
+	objc.SendVO(cell.id, selSetIdentifier, uintptr(newString(identifier).id))
 	text := labelWithString("")
 	text.setLineBreakMode(nsLineBreakByTruncatingTail)
 	useConstraints(text.nsView)
@@ -110,8 +111,8 @@ func newTableCell(identifier string, iconWidth float64) nsView {
 	useConstraints(image.nsView)
 	cell.addSubview(text.nsView)
 	cell.addSubview(image.nsView)
-	sendVO(cell.id, selector("setTextField:"), uintptr(text.id))
-	sendVO(cell.id, selector("setImageView:"), uintptr(image.id))
+	objc.SendVO(cell.id, selSetTextField, uintptr(text.id))
+	objc.SendVO(cell.id, selSetImageView, uintptr(image.id))
 	activateConstraints(
 		equalAnchors(anchor(image.nsView, "leadingAnchor"), anchor(cell, "leadingAnchor"), 2),
 		equalAnchors(anchor(image.nsView, "centerYAnchor"), anchor(cell, "centerYAnchor"), 0),
@@ -125,12 +126,12 @@ func newTableCell(identifier string, iconWidth float64) nsView {
 
 // cellText returns the text field of a table cell.
 func cellText(cell id) nsTextField {
-	return nsTextField{nsControl{nsView{nsResponder{nsObject{id(sendO(cell, selector("textField")))}}}}}
+	return nsTextField{nsControl{nsView{nsResponder{nsObject{id(objc.SendO(cell, selTextField))}}}}}
 }
 
 // cellImage returns the image view of a table cell.
 func cellImage(cell id) nsImageView {
-	return nsImageView{nsControl{nsView{nsResponder{nsObject{id(sendO(cell, selector("imageView")))}}}}}
+	return nsImageView{nsControl{nsView{nsResponder{nsObject{id(objc.SendO(cell, selImageView))}}}}}
 }
 
 // ---- Tables and lists ----
@@ -149,46 +150,46 @@ type table struct {
 // tableViewClass is GKTableView, a table that activates the selected row for
 // Return.
 var tableViewClass = sync.OnceValue(func() id {
-	return defineClass("GKTableView", "NSTableView", nil,
-		method{"keyDown:", "v:o", func(self id, event uintptr) {
-			code := sendO(id(event), selector("keyCode"))
-			if (code == 36 || code == 76) && int(sendO(self, selector("selectedRow"))) >= 0 {
-				sendVO(id(sendO(self, selector("target"))), selector("activate:"), uintptr(self))
+	return objc.DefineClass("GKTableView", "NSTableView", nil,
+		objc.Method{Selector: "keyDown:", Shape: "v:o", Function: func(self id, event uintptr) {
+			code := objc.SendO(id(event), selKeyCode)
+			if (code == 36 || code == 76) && int(objc.SendO(self, selSelectedRow)) >= 0 {
+				objc.SendVO(id(objc.SendO(self, selTarget)), selActivate, uintptr(self))
 				return
 			}
-			superSendVO(self, classNamed("NSTableView"), selector("keyDown:"), event)
+			objc.SuperSendVO(self, classNSTableView, selKeyDown, event)
 		}},
 	)
 })
 
 var tableClass = sync.OnceValue(func() id {
-	return defineClass("GKTable", "NSScrollView", []string{"NSTableViewDataSource", "NSTableViewDelegate"},
-		method{"gkAccessibleElement", "o:", func(self id) uintptr {
-			return uintptr(boundObject(self).(*table).table)
+	return objc.DefineClass("GKTable", "NSScrollView", []string{"NSTableViewDataSource", "NSTableViewDelegate"},
+		objc.Method{Selector: "gkAccessibleElement", Shape: "o:", Function: func(self id) uintptr {
+			return uintptr(objc.Bound(self).(*table).table)
 		}},
-		method{"numberOfRowsInTableView:", "o:o", func(self id, _ uintptr) uintptr {
-			return uintptr(len(boundObject(self).(*table).rows))
+		objc.Method{Selector: "numberOfRowsInTableView:", Shape: "o:o", Function: func(self id, _ uintptr) uintptr {
+			return uintptr(len(objc.Bound(self).(*table).rows))
 		}},
-		method{"tableView:viewForTableColumn:row:", "o:ooo", func(self id, tableView, column, row uintptr) uintptr {
-			return uintptr(boundObject(self).(*table).cell(id(tableView), id(column), int(row)))
+		objc.Method{Selector: "tableView:viewForTableColumn:row:", Shape: "o:ooo", Function: func(self id, tableView, column, row uintptr) uintptr {
+			return uintptr(objc.Bound(self).(*table).cell(id(tableView), id(column), int(row)))
 		}},
-		method{"tableViewSelectionDidChange:", "v:o", func(self id, _ uintptr) {
-			sendFromScroll(self, boundObject(self).(*table).isQuiet, component.ChangeEvent{})
+		objc.Method{Selector: "tableViewSelectionDidChange:", Shape: "v:o", Function: func(self id, _ uintptr) {
+			sendFromScroll(self, objc.Bound(self).(*table).isQuiet, component.ChangeEvent{})
 		}},
-		method{"tableView:sortDescriptorsDidChange:", "v:oo", func(self id, tableView, _ uintptr) {
-			descriptors := nsArray{nsObject{id(sendO(id(tableView), selector("sortDescriptors")))}}
+		objc.Method{Selector: "tableView:sortDescriptorsDidChange:", Shape: "v:oo", Function: func(self id, tableView, _ uintptr) {
+			descriptors := nsArray{nsObject{id(objc.SendO(id(tableView), selSortDescriptors))}}
 			sort := descriptors.firstObject()
 			if sort == 0 {
 				return
 			}
-			key := nsString{nsObject{id(sendO(sort, selector("key")))}}.goString()
-			sendFromView(self, component.SortEvent{Column: key, Ascending: sendB(sort, selector("ascending"))})
+			key := nsString{nsObject{id(objc.SendO(sort, selKey))}}.goString()
+			sendFromView(self, component.SortEvent{Column: key, Ascending: objc.SendB(sort, selAscending)})
 		}},
-		method{"activate:", "v:o", func(self id, _ uintptr) {
-			state := boundObject(self).(*table)
-			row := int(sendO(state.table, selector("clickedRow")))
+		objc.Method{Selector: "activate:", Shape: "v:o", Function: func(self id, _ uintptr) {
+			state := objc.Bound(self).(*table)
+			row := int(objc.SendO(state.table, selClickedRow))
 			if row < 0 {
-				row = int(sendO(state.table, selector("selectedRow")))
+				row = int(objc.SendO(state.table, selSelectedRow))
 			}
 			if row >= 0 && row < len(state.rows) {
 				sendFromView(self, component.ActivateEvent{ID: state.rows[row].ID})
@@ -203,13 +204,13 @@ func (state *table) cell(tableView, column id, row int) id {
 	if state.isList {
 		identifier, iconWidth = "list", 16
 	}
-	cell := id(sendOOO(tableView, selector("makeViewWithIdentifier:owner:"), uintptr(newString(identifier).id), 0))
+	cell := id(objc.SendOOO(tableView, selMakeViewWithIdentifierOwner, uintptr(newString(identifier).id), 0))
 	if cell == 0 {
 		cell = newTableCell(identifier, iconWidth).id
 	}
 	index := 0
 	if column != 0 {
-		name := nsString{nsObject{id(sendO(column, selector("identifier")))}}.goString()
+		name := nsString{nsObject{id(objc.SendO(column, selIdentifier))}}.goString()
 		index = max(0, slices.Index(state.columns, name))
 	}
 	var value, detail string
@@ -236,21 +237,21 @@ func (state *table) cell(tableView, column id, row int) id {
 
 // tableOf returns the state of a table view, or nil.
 func tableOf(view *nativeView) *table {
-	state, _ := boundObject(view.object).(*table)
+	state, _ := objc.Bound(view.object).(*table)
 	return state
 }
 
 // NewTable makes a list of items, or a table with a header and columns.
 func (win *nativeWindow) NewTable(isList bool, columns []ui.TableColumn, selection ui.SelectionMode) component.NativeView {
-	defer autoreleasePool()()
-	scroll := newView(tableClass(), makeRect(0, 0, 320, 200))
+	defer objc.AutoreleasePool()()
+	scroll := newView(tableClass(), objc.MakeRect(0, 0, 320, 200))
 	configureScrollView(scroll, nsBezelBorder)
 	state := &table{table: newView(tableViewClass(), nsRect{}).id, isList: isList}
 	(nsObject{state.table}).autorelease()
-	bindObject(scroll.id, state)
-	sendVO(state.table, selector("setUsesAlternatingRowBackgroundColors:"), boolArgument(!isList))
-	sendVO(state.table, selector("setAllowsMultipleSelection:"), boolArgument(selection == ui.SelectionMultiple))
-	sendVO(state.table, selector("setAllowsEmptySelection:"), 1)
+	objc.Bind(scroll.id, state)
+	objc.SendVO(state.table, selSetUsesAlternatingRowBackgroundColors, boolArgument(!isList))
+	objc.SendVO(state.table, selSetAllowsMultipleSelection, boolArgument(selection == ui.SelectionMultiple))
+	objc.SendVO(state.table, selSetAllowsEmptySelection, 1)
 	const (
 		nsTableColumnAutoresizingMask    = 1 << 0
 		nsTableColumnUserResizingMask    = 1 << 1
@@ -261,39 +262,39 @@ func (win *nativeWindow) NewTable(isList bool, columns []ui.TableColumn, selecti
 	for _, each := range columns {
 		state.columns = append(state.columns, each.ID)
 		identifier := newString(each.ID)
-		column := id(sendO(classNamed("NSTableColumn"), selector("alloc")))
-		column = id(sendOO(column, selector("initWithIdentifier:"), uintptr(identifier.id)))
+		column := id(objc.SendO(classNSTableColumn, selAlloc))
+		column = id(objc.SendOO(column, selInitWithIdentifier, uintptr(identifier.id)))
 		(nsObject{column}).autorelease()
-		sendVO(column, selector("setTitle:"), uintptr(newString(each.Title).id))
+		objc.SendVO(column, selSetTitle, uintptr(newString(each.Title).id))
 		if each.Width > 0 {
-			sendVD(column, selector("setWidth:"), float64(each.Width))
+			objc.SendVD(column, selSetWidth, float64(each.Width))
 		}
 		if each.Sortable {
-			sort := sendOOO(classNamed("NSSortDescriptor"), selector("sortDescriptorWithKey:ascending:"),
+			sort := objc.SendOOO(classNSSortDescriptor, selSortDescriptorWithKeyAscending,
 				uintptr(identifier.id), 1)
-			sendVO(column, selector("setSortDescriptorPrototype:"), sort)
+			objc.SendVO(column, selSetSortDescriptorPrototype, sort)
 		}
-		sendVO(column, selector("setResizingMask:"), nsTableColumnUserResizingMask|nsTableColumnAutoresizingMask)
-		sendVO(state.table, selector("addTableColumn:"), uintptr(column))
+		objc.SendVO(column, selSetResizingMask, nsTableColumnUserResizingMask|nsTableColumnAutoresizingMask)
+		objc.SendVO(state.table, selAddTableColumn, uintptr(column))
 	}
 	if isList {
-		sendVO(state.table, selector("setHeaderView:"), 0)
-		sendVO(state.table, selector("setColumnAutoresizingStyle:"), nsUniformColumnAutoresizingStyle)
+		objc.SendVO(state.table, selSetHeaderView, 0)
+		objc.SendVO(state.table, selSetColumnAutoresizingStyle, nsUniformColumnAutoresizingStyle)
 	}
-	sendVO(state.table, selector("setDataSource:"), uintptr(scroll.id))
-	sendVO(state.table, selector("setDelegate:"), uintptr(scroll.id))
-	sendVO(state.table, selector("setTarget:"), uintptr(scroll.id))
-	sendVO(state.table, selector("setDoubleAction:"), uintptr(selector("activate:")))
-	sendVO(scroll.id, selector("setDocumentView:"), uintptr(state.table))
+	objc.SendVO(state.table, selSetDataSource, uintptr(scroll.id))
+	objc.SendVO(state.table, selSetDelegate, uintptr(scroll.id))
+	objc.SendVO(state.table, selSetTarget, uintptr(scroll.id))
+	objc.SendVO(state.table, selSetDoubleAction, uintptr(selActivate))
+	objc.SendVO(scroll.id, selSetDocumentView, uintptr(state.table))
 	if selection == ui.SelectionNone {
-		sendVO(state.table, selector("setSelectionHighlightStyle:"), nsSelectionHighlightStyleNone)
+		objc.SendVO(state.table, selSetSelectionHighlightStyle, nsSelectionHighlightStyleNone)
 	}
 	return componentView(win.adoptNewView(scroll))
 }
 
 // SetRows replaces the rows of a table or a list.
 func (view *nativeView) SetRows(rows []component.TableRow) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	state := tableOf(view)
 	if state == nil {
 		return
@@ -305,7 +306,7 @@ func (view *nativeView) SetRows(rows []component.TableRow) {
 	old := state.icons
 	state.isQuiet = true
 	state.rows, state.icons = slices.Clone(rows), icons
-	sendV(state.table, selector("reloadData"))
+	objc.SendV(state.table, selReloadData)
 	state.isQuiet = false
 	for _, icon := range old {
 		if !icon.isNil() {
@@ -321,7 +322,7 @@ func (view *nativeView) SelectedRows() []string {
 		return nil
 	}
 	var ids []string
-	for _, index := range indexesOf(id(sendO(state.table, selector("selectedRowIndexes")))) {
+	for _, index := range indexesOf(id(objc.SendO(state.table, selSelectedRowIndexes))) {
 		if index < len(state.rows) {
 			ids = append(ids, state.rows[index].ID)
 		}
@@ -331,7 +332,7 @@ func (view *nativeView) SelectedRows() []string {
 
 // SelectRows selects the rows with the identifiers.
 func (view *nativeView) SelectRows(ids []string) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	state := tableOf(view)
 	if state == nil {
 		return
@@ -345,7 +346,7 @@ func (view *nativeView) SelectRows(ids []string) {
 		}
 	}
 	state.isQuiet = true
-	sendVOO(state.table, selector("selectRowIndexes:byExtendingSelection:"), uintptr(newIndexSet(indexes)), 0)
+	objc.SendVOO(state.table, selSelectRowIndexesByExtendingSelection, uintptr(newIndexSet(indexes)), 0)
 	state.isQuiet = false
 }
 
@@ -361,7 +362,7 @@ func (view *nativeView) ScrollToRow(identifier string) bool {
 	if index < 0 {
 		return false
 	}
-	sendVO(state.table, selector("scrollRowToVisible:"), uintptr(index))
+	objc.SendVO(state.table, selScrollRowToVisible, uintptr(index))
 	return true
 }
 
@@ -401,12 +402,12 @@ type outline struct {
 }
 
 var outlineItemClass = sync.OnceValue(func() id {
-	return defineClass("GKOutlineItem", "NSObject", nil)
+	return objc.DefineClass("GKOutlineItem", "NSObject", nil)
 })
 
 // itemOf returns the row of an item of the outline view.
 func itemOf(object uintptr) *outlineItem {
-	item, _ := boundObject(id(object)).(*outlineItem)
+	item, _ := objc.Bound(id(object)).(*outlineItem)
 	return item
 }
 
@@ -432,59 +433,59 @@ func (state *outline) find(identifier string, items []*outlineItem) *outlineItem
 }
 
 var outlineClass = sync.OnceValue(func() id {
-	return defineClass("GKOutline", "NSScrollView", []string{"NSOutlineViewDataSource", "NSOutlineViewDelegate"},
-		method{"gkAccessibleElement", "o:", func(self id) uintptr {
-			return uintptr(boundObject(self).(*outline).outline)
+	return objc.DefineClass("GKOutline", "NSScrollView", []string{"NSOutlineViewDataSource", "NSOutlineViewDelegate"},
+		objc.Method{Selector: "gkAccessibleElement", Shape: "o:", Function: func(self id) uintptr {
+			return uintptr(objc.Bound(self).(*outline).outline)
 		}},
 		// tile makes the only column as wide as the visible area. The column
 		// otherwise keeps its first width, and the rows truncate their text.
-		method{"tile", "v:", func(self id) {
-			superSendV(self, classNamed("NSScrollView"), selector("tile"))
-			state, ok := boundObject(self).(*outline)
+		objc.Method{Selector: "tile", Shape: "v:", Function: func(self id) {
+			objc.SuperSendV(self, classNSScrollView, selTile)
+			state, ok := objc.Bound(self).(*outline)
 			if !ok {
 				return
 			}
-			column := nsArray{nsObject{id(sendO(state.outline, selector("tableColumns")))}}.firstObject()
+			column := nsArray{nsObject{id(objc.SendO(state.outline, selTableColumns))}}.firstObject()
 			if column == 0 {
 				return
 			}
-			visible := nsView{nsResponder{nsObject{id(sendO(self, selector("contentView")))}}}.bounds().size.width
-			spacing := sendS(state.outline, selector("intercellSpacing")).width
-			width := max(sendD(column, selector("minWidth")), visible-spacing)
-			if math.Abs(sendD(column, selector("width"))-width) >= 0.5 {
-				sendVD(column, selector("setWidth:"), width)
+			visible := nsView{nsResponder{nsObject{id(objc.SendO(self, selContentView))}}}.bounds().Size.Width
+			spacing := objc.SendS(state.outline, selIntercellSpacing).Width
+			width := max(objc.SendD(column, selMinWidth), visible-spacing)
+			if math.Abs(objc.SendD(column, selWidth)-width) >= 0.5 {
+				objc.SendVD(column, selSetWidth, width)
 			}
 		}},
-		method{"outlineView:numberOfChildrenOfItem:", "o:oo", func(self id, _, item uintptr) uintptr {
-			return uintptr(len(boundObject(self).(*outline).childrenOf(itemOf(item))))
+		objc.Method{Selector: "outlineView:numberOfChildrenOfItem:", Shape: "o:oo", Function: func(self id, _, item uintptr) uintptr {
+			return uintptr(len(objc.Bound(self).(*outline).childrenOf(itemOf(item))))
 		}},
-		method{"outlineView:child:ofItem:", "o:ooo", func(self id, _, index, item uintptr) uintptr {
-			children := boundObject(self).(*outline).childrenOf(itemOf(item))
+		objc.Method{Selector: "outlineView:child:ofItem:", Shape: "o:ooo", Function: func(self id, _, index, item uintptr) uintptr {
+			children := objc.Bound(self).(*outline).childrenOf(itemOf(item))
 			return uintptr(children[int(index)].object)
 		}},
-		method{"outlineView:isItemExpandable:", "b:oo", func(self id, _, item uintptr) bool {
+		objc.Method{Selector: "outlineView:isItemExpandable:", Shape: "b:oo", Function: func(self id, _, item uintptr) bool {
 			row := itemOf(item)
 			return row != nil && (row.hasChildren || len(row.children) > 0)
 		}},
-		method{"outlineView:isGroupItem:", "b:oo", func(self id, _, item uintptr) bool {
+		objc.Method{Selector: "outlineView:isGroupItem:", Shape: "b:oo", Function: func(self id, _, item uintptr) bool {
 			row := itemOf(item)
 			return row != nil && row.isGroup
 		}},
-		method{"outlineView:shouldSelectItem:", "b:oo", func(self id, _, item uintptr) bool {
+		objc.Method{Selector: "outlineView:shouldSelectItem:", Shape: "b:oo", Function: func(self id, _, item uintptr) bool {
 			row := itemOf(item)
 			return row != nil && !row.isGroup
 		}},
-		method{"outlineView:shouldExpandItem:", "b:oo", func(self id, _, item uintptr) bool {
+		objc.Method{Selector: "outlineView:shouldExpandItem:", Shape: "b:oo", Function: func(self id, _, item uintptr) bool {
 			if row := itemOf(item); row != nil && row.hasChildren && len(row.children) == 0 {
 				sendFromView(self, component.ExpandEvent{ID: row.id, Expanded: true})
 			}
 			return true
 		}},
-		method{"outlineView:viewForTableColumn:item:", "o:ooo", func(self id, outlineView, _, item uintptr) uintptr {
+		objc.Method{Selector: "outlineView:viewForTableColumn:item:", Shape: "o:ooo", Function: func(self id, outlineView, _, item uintptr) uintptr {
 			return uintptr(outlineCell(id(outlineView), itemOf(item)))
 		}},
-		method{"outlineViewSelectionDidChange:", "v:o", func(self id, _ uintptr) {
-			sendFromScroll(self, boundObject(self).(*outline).isQuiet, component.ChangeEvent{})
+		objc.Method{Selector: "outlineViewSelectionDidChange:", Shape: "v:o", Function: func(self id, _ uintptr) {
+			sendFromScroll(self, objc.Bound(self).(*outline).isQuiet, component.ChangeEvent{})
 		}},
 	)
 })
@@ -501,14 +502,14 @@ func outlineCell(outlineView id, item *outlineItem) id {
 	if item.isGroup {
 		identifier, iconWidth = "group", 0
 	}
-	cell := id(sendOOO(outlineView, selector("makeViewWithIdentifier:owner:"), uintptr(newString(identifier).id), 0))
+	cell := id(objc.SendOOO(outlineView, selMakeViewWithIdentifierOwner, uintptr(newString(identifier).id), 0))
 	if cell == 0 {
 		view := newTableCell(identifier, iconWidth)
 		cell = view.id
 		text := cellText(cell)
 		badge := badgeLabel("", namedColor("systemGrayColor"))
 		useConstraints(badge.nsView)
-		sendVO(badge.id, selector("setTag:"), badgeTag)
+		objc.SendVO(badge.id, selSetTag, badgeTag)
 		view.addSubview(badge.nsView)
 		if item.isGroup {
 			text.setFont(systemFontOfSizeWeight(smallSystemFontSize(), "NSFontWeightSemibold"))
@@ -522,7 +523,7 @@ func outlineCell(outlineView id, item *outlineItem) id {
 	}
 	cellText(cell).setStringValue(item.text)
 	cellImage(cell).setImage(item.icon)
-	badge := nsTextField{nsControl{nsView{nsResponder{nsObject{id(sendOO(cell, selector("viewWithTag:"), badgeTag))}}}}}
+	badge := nsTextField{nsControl{nsView{nsResponder{nsObject{id(objc.SendOO(cell, selViewWithTag, badgeTag))}}}}}
 	badge.setStringValue(item.badge)
 	badge.setHidden(item.badge == "")
 	return cell
@@ -538,7 +539,7 @@ func badgeLabel(text string, color nsColor) nsTextField {
 	badge.autorelease()
 	badge.setEditable(false)
 	badge.setSelectable(false)
-	sendVO(badge.id, selector("setBezeled:"), 0)
+	objc.SendVO(badge.id, selSetBezeled, 0)
 	badge.setBordered(false)
 	badge.setDrawsBackground(false)
 	badge.setStringValue(text)
@@ -554,42 +555,42 @@ func badgeLabel(text string, color nsColor) nsTextField {
 
 // outlineOf returns the state of an outline view, or nil.
 func outlineOf(view *nativeView) *outline {
-	state, _ := boundObject(view.object).(*outline)
+	state, _ := objc.Bound(view.object).(*outline)
 	return state
 }
 
 func (win *nativeWindow) NewOutline(isNavigation, isMultiple bool) component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	const (
 		nsUniformColumnAutoresizingStyle = 1
 		nsTableViewStyleSourceList       = 3
 	)
-	scroll := newView(outlineClass(), makeRect(0, 0, 240, 300))
+	scroll := newView(outlineClass(), objc.MakeRect(0, 0, 240, 300))
 	border := nsBezelBorder
 	if isNavigation {
 		border = nsNoBorder
 	}
 	configureScrollView(scroll, border)
-	state := &outline{outline: newView(classNamed("NSOutlineView"), nsRect{}).id, isNavigation: isNavigation}
+	state := &outline{outline: newView(classNSOutlineView, nsRect{}).id, isNavigation: isNavigation}
 	(nsObject{state.outline}).autorelease()
-	bindObject(scroll.id, state)
-	column := id(sendO(classNamed("NSTableColumn"), selector("alloc")))
-	column = id(sendOO(column, selector("initWithIdentifier:"), uintptr(newString("text").id)))
+	objc.Bind(scroll.id, state)
+	column := id(objc.SendO(classNSTableColumn, selAlloc))
+	column = id(objc.SendOO(column, selInitWithIdentifier, uintptr(newString("text").id)))
 	(nsObject{column}).autorelease()
-	sendVO(state.outline, selector("addTableColumn:"), uintptr(column))
-	sendVO(state.outline, selector("setOutlineTableColumn:"), uintptr(column))
-	sendVO(state.outline, selector("setHeaderView:"), 0)
-	sendVO(state.outline, selector("setAllowsMultipleSelection:"), boolArgument(isMultiple))
-	sendVO(state.outline, selector("setColumnAutoresizingStyle:"), nsUniformColumnAutoresizingStyle)
+	objc.SendVO(state.outline, selAddTableColumn, uintptr(column))
+	objc.SendVO(state.outline, selSetOutlineTableColumn, uintptr(column))
+	objc.SendVO(state.outline, selSetHeaderView, 0)
+	objc.SendVO(state.outline, selSetAllowsMultipleSelection, boolArgument(isMultiple))
+	objc.SendVO(state.outline, selSetColumnAutoresizingStyle, nsUniformColumnAutoresizingStyle)
 	if isNavigation {
-		sendVO(state.outline, selector("setStyle:"), nsTableViewStyleSourceList)
-		sendVO(state.outline, selector("setFloatsGroupRows:"), 0)
+		objc.SendVO(state.outline, selSetStyle, nsTableViewStyleSourceList)
+		objc.SendVO(state.outline, selSetFloatsGroupRows, 0)
 	}
-	sendVO(state.outline, selector("setDataSource:"), uintptr(scroll.id))
-	sendVO(state.outline, selector("setDelegate:"), uintptr(scroll.id))
-	sendVO(scroll.id, selector("setDocumentView:"), uintptr(state.outline))
+	objc.SendVO(state.outline, selSetDataSource, uintptr(scroll.id))
+	objc.SendVO(state.outline, selSetDelegate, uintptr(scroll.id))
+	objc.SendVO(scroll.id, selSetDocumentView, uintptr(state.outline))
 	if isNavigation {
-		sendVO(scroll.id, selector("setDrawsBackground:"), 0)
+		objc.SendVO(scroll.id, selSetDrawsBackground, 0)
 	}
 	return componentView(win.adoptNewView(scroll))
 }
@@ -598,7 +599,7 @@ func (win *nativeWindow) NewOutline(isNavigation, isMultiple bool) component.Nat
 // or the top rows for a nil parent. The nodes are in the order of the tree,
 // each with its depth below the parent.
 func (view *nativeView) SetOutlineNodes(parent *string, nodes []component.OutlineNode) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	state := outlineOf(view)
 	if state == nil {
 		return
@@ -618,7 +619,7 @@ func (view *nativeView) SetOutlineNodes(parent *string, nodes []component.Outlin
 		}
 		old := item.children
 		item.children, item.hasChildren = items, len(items) > 0
-		sendVOO(state.outline, selector("reloadItem:reloadChildren:"), uintptr(item.object), 1)
+		objc.SendVOO(state.outline, selReloadItemReloadChildren, uintptr(item.object), 1)
 		for _, each := range old {
 			each.release()
 		}
@@ -626,9 +627,9 @@ func (view *nativeView) SetOutlineNodes(parent *string, nodes []component.Outlin
 	}
 	old := state.roots
 	state.roots = items
-	sendV(state.outline, selector("reloadData"))
+	objc.SendV(state.outline, selReloadData)
 	if state.isNavigation {
-		sendVOO(state.outline, selector("expandItem:expandChildren:"), 0, 1)
+		objc.SendVOO(state.outline, selExpandItemExpandChildren, 0, 1)
 	}
 	for _, each := range old {
 		each.release()
@@ -642,7 +643,7 @@ func outlineItems(nodes []component.OutlineNode) []*outlineItem {
 	for _, node := range nodes {
 		item := &outlineItem{object: newObject(outlineItemClass()), id: node.ID, text: node.Text, badge: node.Badge,
 			icon: iconImage(node.Icon, 16), hasChildren: node.HasChildren, isGroup: node.Group}
-		bindObject(item.object, item)
+		objc.Bind(item.object, item)
 		if len(stack) > node.Depth {
 			stack = stack[:node.Depth]
 		}
@@ -663,8 +664,8 @@ func (view *nativeView) SelectedOutlineItems() []string {
 		return nil
 	}
 	var ids []string
-	for _, row := range indexesOf(id(sendO(state.outline, selector("selectedRowIndexes")))) {
-		if item := itemOf(sendOO(state.outline, selector("itemAtRow:"), uintptr(row))); item != nil {
+	for _, row := range indexesOf(id(objc.SendO(state.outline, selSelectedRowIndexes))) {
+		if item := itemOf(objc.SendOO(state.outline, selItemAtRow, uintptr(row))); item != nil {
 			ids = append(ids, item.id)
 		}
 	}
@@ -672,7 +673,7 @@ func (view *nativeView) SelectedOutlineItems() []string {
 }
 
 func (view *nativeView) SelectOutlineItems(ids []string) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	state := outlineOf(view)
 	if state == nil {
 		return
@@ -680,13 +681,13 @@ func (view *nativeView) SelectOutlineItems(ids []string) {
 	var rows []int
 	for _, identifier := range ids {
 		if item := state.find(identifier, state.roots); item != nil {
-			if row := int(sendOO(state.outline, selector("rowForItem:"), uintptr(item.object))); row >= 0 {
+			if row := int(objc.SendOO(state.outline, selRowForItem, uintptr(item.object))); row >= 0 {
 				rows = append(rows, row)
 			}
 		}
 	}
 	state.isQuiet = true
-	sendVOO(state.outline, selector("selectRowIndexes:byExtendingSelection:"), uintptr(newIndexSet(rows)), 0)
+	objc.SendVOO(state.outline, selSelectRowIndexesByExtendingSelection, uintptr(newIndexSet(rows)), 0)
 	state.isQuiet = false
 }
 
@@ -696,7 +697,7 @@ func (view *nativeView) IsOutlineItemExpanded(identifier string) bool {
 		return false
 	}
 	item := state.find(identifier, state.roots)
-	return item != nil && sendBO(state.outline, selector("isItemExpanded:"), uintptr(item.object))
+	return item != nil && objc.SendBO(state.outline, selIsItemExpanded, uintptr(item.object))
 }
 
 // SetOutlineItemExpanded expands or collapses a row. It reports false for an
@@ -711,9 +712,9 @@ func (view *nativeView) SetOutlineItemExpanded(identifier string, isExpanded boo
 		return false
 	}
 	if isExpanded {
-		sendVO(state.outline, selector("expandItem:"), uintptr(item.object))
+		objc.SendVO(state.outline, selExpandItem, uintptr(item.object))
 	} else {
-		sendVO(state.outline, selector("collapseItem:"), uintptr(item.object))
+		objc.SendVO(state.outline, selCollapseItem, uintptr(item.object))
 	}
 	return true
 }
@@ -732,15 +733,15 @@ type collection struct {
 // collectionItemClass is GKCollectionItem, an item with an image above a
 // text, which shows its selection with a tint.
 var collectionItemClass = sync.OnceValue(func() id {
-	return defineClass("GKCollectionItem", "NSCollectionViewItem", nil,
-		method{"loadView", "v:", func(self id) {
-			view := newView(classNamed("NSView"), makeRect(0, 0, 96, 96))
+	return objc.DefineClass("GKCollectionItem", "NSCollectionViewItem", nil,
+		objc.Method{Selector: "loadView", Shape: "v:", Function: func(self id) {
+			view := newView(classNSView, objc.MakeRect(0, 0, 96, 96))
 			view.autorelease()
 			view.setWantsLayer(true)
 			view.layer().setCornerRadius(6)
 			const nsImageScaleProportionallyUpOrDown = 3
 			image := newImageView()
-			sendVO(image.id, selector("setImageScaling:"), nsImageScaleProportionallyUpOrDown)
+			objc.SendVO(image.id, selSetImageScaling, nsImageScaleProportionallyUpOrDown)
 			useConstraints(image.nsView)
 			text := labelWithString("")
 			text.setAlignment(nsTextAlignmentCenter)
@@ -757,40 +758,40 @@ var collectionItemClass = sync.OnceValue(func() id {
 				equalAnchors(anchor(text.nsView, "trailingAnchor"), anchor(view, "trailingAnchor"), -2),
 				equalAnchors(anchor(text.nsView, "bottomAnchor"), anchor(view, "bottomAnchor"), -4),
 			)
-			sendVO(self, selector("setView:"), uintptr(view.id))
-			sendVO(self, selector("setImageView:"), uintptr(image.id))
-			sendVO(self, selector("setTextField:"), uintptr(text.id))
+			objc.SendVO(self, selSetView, uintptr(view.id))
+			objc.SendVO(self, selSetImageView, uintptr(image.id))
+			objc.SendVO(self, selSetTextField, uintptr(text.id))
 		}},
-		method{"setSelected:", "v:o", func(self id, isSelected uintptr) {
-			superSendVO(self, classNamed("NSCollectionViewItem"), selector("setSelected:"), isSelected)
-			view := nsView{nsResponder{nsObject{id(sendO(self, selector("view")))}}}
+		objc.Method{Selector: "setSelected:", Shape: "v:o", Function: func(self id, isSelected uintptr) {
+			objc.SuperSendVO(self, classNSCollectionViewItem, selSetSelected, isSelected)
+			view := nsView{nsResponder{nsObject{id(objc.SendO(self, selView))}}}
 			var color uintptr
 			if isSelected != 0 {
 				tint := namedColor("selectedContentBackgroundColor").colorWithAlphaComponent(0.3)
-				color = sendO(tint.id, selector("CGColor"))
+				color = objc.SendO(tint.id, selCGColor)
 			}
-			sendVO(view.layer().id, selector("setBackgroundColor:"), color)
+			objc.SendVO(view.layer().id, selSetBackgroundColor, color)
 		}},
 	)
 })
 
 var collectionClass = sync.OnceValue(func() id {
 	report := func(self id, _, _ uintptr) {
-		sendFromScroll(self, boundObject(self).(*collection).isQuiet, component.ChangeEvent{})
+		sendFromScroll(self, objc.Bound(self).(*collection).isQuiet, component.ChangeEvent{})
 	}
-	return defineClass("GKCollection", "NSScrollView", []string{"NSCollectionViewDataSource",
+	return objc.DefineClass("GKCollection", "NSScrollView", []string{"NSCollectionViewDataSource",
 		"NSCollectionViewDelegate"},
-		method{"gkAccessibleElement", "o:", func(self id) uintptr {
-			return uintptr(boundObject(self).(*collection).collection)
+		objc.Method{Selector: "gkAccessibleElement", Shape: "o:", Function: func(self id) uintptr {
+			return uintptr(objc.Bound(self).(*collection).collection)
 		}},
-		method{"collectionView:numberOfItemsInSection:", "o:oo", func(self id, _, _ uintptr) uintptr {
-			return uintptr(len(boundObject(self).(*collection).items))
+		objc.Method{Selector: "collectionView:numberOfItemsInSection:", Shape: "o:oo", Function: func(self id, _, _ uintptr) uintptr {
+			return uintptr(len(objc.Bound(self).(*collection).items))
 		}},
-		method{"collectionView:itemForRepresentedObjectAtIndexPath:", "o:oo", func(self id, view, path uintptr) uintptr {
-			state := boundObject(self).(*collection)
-			item := id(sendOOO(id(view), selector("makeItemWithIdentifier:forIndexPath:"),
+		objc.Method{Selector: "collectionView:itemForRepresentedObjectAtIndexPath:", Shape: "o:oo", Function: func(self id, view, path uintptr) uintptr {
+			state := objc.Bound(self).(*collection)
+			item := id(objc.SendOOO(id(view), selMakeItemWithIdentifierForIndexPath,
 				uintptr(newString("item").id), path))
-			index := int(sendO(id(path), selector("item")))
+			index := int(objc.SendO(id(path), selItem))
 			var text string
 			var image nsImage
 			if index < len(state.items) {
@@ -800,50 +801,50 @@ var collectionClass = sync.OnceValue(func() id {
 			cellImage(item).setImage(image)
 			return uintptr(item)
 		}},
-		method{"collectionView:didSelectItemsAtIndexPaths:", "v:oo", report},
-		method{"collectionView:didDeselectItemsAtIndexPaths:", "v:oo", report},
+		objc.Method{Selector: "collectionView:didSelectItemsAtIndexPaths:", Shape: "v:oo", Function: report},
+		objc.Method{Selector: "collectionView:didDeselectItemsAtIndexPaths:", Shape: "v:oo", Function: report},
 	)
 })
 
 // collectionOf returns the state of a collection view, or nil.
 func collectionOf(view *nativeView) *collection {
-	state, _ := boundObject(view.object).(*collection)
+	state, _ := objc.Bound(view.object).(*collection)
 	return state
 }
 
 func (win *nativeWindow) NewCollection(itemWidth, itemHeight int, selection ui.SelectionMode) component.NativeView {
-	defer autoreleasePool()()
-	scroll := newView(collectionClass(), makeRect(0, 0, 320, 240))
-	sendVO(scroll.id, selector("setHasVerticalScroller:"), 1)
-	sendVO(scroll.id, selector("setAutohidesScrollers:"), 1)
+	defer objc.AutoreleasePool()()
+	scroll := newView(collectionClass(), objc.MakeRect(0, 0, 320, 240))
+	objc.SendVO(scroll.id, selSetHasVerticalScroller, 1)
+	objc.SendVO(scroll.id, selSetAutohidesScrollers, 1)
 	if itemWidth <= 0 {
 		itemWidth = 96
 	}
 	if itemHeight <= 0 {
 		itemHeight = 96
 	}
-	layout := newObject(classNamed("NSCollectionViewFlowLayout"))
+	layout := newObject(classNSCollectionViewFlowLayout)
 	(nsObject{layout}).autorelease()
-	sendVS(layout, selector("setItemSize:"), nsSize{width: float64(itemWidth), height: float64(itemHeight)})
-	sendVD(layout, selector("setMinimumInteritemSpacing:"), 8)
-	sendVD(layout, selector("setMinimumLineSpacing:"), 8)
-	sendVE(layout, selector("setSectionInset:"), nsEdgeInsets{top: 8, left: 8, bottom: 8, right: 8})
-	state := &collection{collection: newView(classNamed("NSCollectionView"), nsRect{}).id}
+	objc.SendVS(layout, selSetItemSize, nsSize{Width: float64(itemWidth), Height: float64(itemHeight)})
+	objc.SendVD(layout, selSetMinimumInteritemSpacing, 8)
+	objc.SendVD(layout, selSetMinimumLineSpacing, 8)
+	objc.SendVE(layout, selSetSectionInset, nsEdgeInsets{Top: 8, Left: 8, Bottom: 8, Right: 8})
+	state := &collection{collection: newView(classNSCollectionView, nsRect{}).id}
 	(nsObject{state.collection}).autorelease()
-	bindObject(scroll.id, state)
-	sendVO(state.collection, selector("setCollectionViewLayout:"), uintptr(layout))
-	sendVO(state.collection, selector("setSelectable:"), boolArgument(selection != ui.SelectionNone))
-	sendVO(state.collection, selector("setAllowsMultipleSelection:"), boolArgument(selection == ui.SelectionMultiple))
-	sendVOO(state.collection, selector("registerClass:forItemWithIdentifier:"), uintptr(collectionItemClass()),
+	objc.Bind(scroll.id, state)
+	objc.SendVO(state.collection, selSetCollectionViewLayout, uintptr(layout))
+	objc.SendVO(state.collection, selSetSelectable, boolArgument(selection != ui.SelectionNone))
+	objc.SendVO(state.collection, selSetAllowsMultipleSelection, boolArgument(selection == ui.SelectionMultiple))
+	objc.SendVOO(state.collection, selRegisterClassForItemWithIdentifier, uintptr(collectionItemClass()),
 		uintptr(newString("item").id))
-	sendVO(state.collection, selector("setDataSource:"), uintptr(scroll.id))
-	sendVO(state.collection, selector("setDelegate:"), uintptr(scroll.id))
-	sendVO(scroll.id, selector("setDocumentView:"), uintptr(state.collection))
+	objc.SendVO(state.collection, selSetDataSource, uintptr(scroll.id))
+	objc.SendVO(state.collection, selSetDelegate, uintptr(scroll.id))
+	objc.SendVO(scroll.id, selSetDocumentView, uintptr(state.collection))
 	return componentView(win.adoptNewView(scroll))
 }
 
 func (view *nativeView) SetCollectionItems(items []ui.CollectionItem) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	state := collectionOf(view)
 	if state == nil {
 		return
@@ -855,7 +856,7 @@ func (view *nativeView) SetCollectionItems(items []ui.CollectionItem) {
 	old := state.images
 	state.isQuiet = true
 	state.items, state.images = slices.Clone(items), images
-	sendV(state.collection, selector("reloadData"))
+	objc.SendV(state.collection, selReloadData)
 	state.isQuiet = false
 	for _, image := range old {
 		if !image.isNil() {
@@ -865,16 +866,16 @@ func (view *nativeView) SetCollectionItems(items []ui.CollectionItem) {
 }
 
 func (view *nativeView) SelectedCollectionItems() []string {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	state := collectionOf(view)
 	if state == nil {
 		return nil
 	}
-	paths := nsArray{nsObject{id(sendO(id(sendO(state.collection, selector("selectionIndexPaths"))),
-		selector("allObjects")))}}
+	paths := nsArray{nsObject{id(objc.SendO(id(objc.SendO(state.collection, selSelectionIndexPaths)),
+		selAllObjects))}}
 	var indexes []int
 	for _, path := range paths.objects() {
-		indexes = append(indexes, int(sendO(path, selector("item"))))
+		indexes = append(indexes, int(objc.SendO(path, selItem)))
 	}
 	slices.Sort(indexes)
 	var ids []string
@@ -887,7 +888,7 @@ func (view *nativeView) SelectedCollectionItems() []string {
 }
 
 func (view *nativeView) SelectCollectionItems(ids []string) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	state := collectionOf(view)
 	if state == nil {
 		return
@@ -898,13 +899,13 @@ func (view *nativeView) SelectCollectionItems(ids []string) {
 			return item.ID == identifier
 		})
 		if index >= 0 {
-			paths = append(paths, id(sendOOO(classNamed("NSIndexPath"), selector("indexPathForItem:inSection:"),
+			paths = append(paths, id(objc.SendOOO(classNSIndexPath, selIndexPathForItemInSection,
 				uintptr(index), 0)))
 		}
 	}
-	set := sendOO(classNamed("NSSet"), selector("setWithArray:"), uintptr(newArray(paths...).id))
+	set := objc.SendOO(classNSSet, selSetWithArray, uintptr(newArray(paths...).id))
 	state.isQuiet = true
-	sendVO(state.collection, selector("setSelectionIndexPaths:"), set)
+	objc.SendVO(state.collection, selSetSelectionIndexPaths, set)
 	state.isQuiet = false
 }
 
@@ -916,14 +917,14 @@ type breadcrumbs struct {
 }
 
 var pathTargetClass = sync.OnceValue(func() id {
-	return defineClass("GKPathTarget", "NSObject", nil,
-		method{"clicked:", "v:o", func(self id, _ uintptr) {
-			state := boundObject(self).(*breadcrumbs)
-			item := id(sendO(state.path, selector("clickedPathItem")))
+	return objc.DefineClass("GKPathTarget", "NSObject", nil,
+		objc.Method{Selector: "clicked:", Shape: "v:o", Function: func(self id, _ uintptr) {
+			state := objc.Bound(self).(*breadcrumbs)
+			item := id(objc.SendO(state.path, selClickedPathItem))
 			if item == 0 {
 				return
 			}
-			items := nsArray{nsObject{id(sendO(state.path, selector("pathItems")))}}
+			items := nsArray{nsObject{id(objc.SendO(state.path, selPathItems))}}
 			if index := slices.Index(items.objects(), item); index >= 0 {
 				sendFromView(state.path, component.ActivateEvent{Index: index})
 			}
@@ -932,14 +933,14 @@ var pathTargetClass = sync.OnceValue(func() id {
 })
 
 func (win *nativeWindow) NewBreadcrumbs() component.NativeView {
-	defer autoreleasePool()()
-	path := newView(classNamed("NSPathControl"), nsRect{})
+	defer objc.AutoreleasePool()()
+	path := newView(classNSPathControl, nsRect{})
 	const nsPathStyleStandard = 0
-	sendVO(path.id, selector("setPathStyle:"), nsPathStyleStandard)
+	objc.SendVO(path.id, selSetPathStyle, nsPathStyleStandard)
 	target := newObject(pathTargetClass())
-	bindObject(target, &breadcrumbs{path: path.id})
-	sendVO(path.id, selector("setTarget:"), uintptr(target))
-	sendVO(path.id, selector("setAction:"), uintptr(selector("clicked:")))
+	objc.Bind(target, &breadcrumbs{path: path.id})
+	objc.SendVO(path.id, selSetTarget, uintptr(target))
+	objc.SendVO(path.id, selSetAction, uintptr(selClicked))
 	view := win.adoptNewView(path)
 	if view == nil {
 		(nsObject{target}).release()
@@ -951,15 +952,15 @@ func (win *nativeWindow) NewBreadcrumbs() component.NativeView {
 }
 
 func (view *nativeView) SetBreadcrumbs(titles []string) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	items := make([]id, len(titles))
 	for i, title := range titles {
-		item := newObject(classNamed("NSPathControlItem"))
+		item := newObject(classNSPathControlItem)
 		(nsObject{item}).autorelease()
-		sendVO(item, selector("setTitle:"), uintptr(newString(title).id))
+		objc.SendVO(item, selSetTitle, uintptr(newString(title).id))
 		items[i] = item
 	}
-	sendVO(view.object, selector("setPathItems:"), uintptr(newArray(items...).id))
+	objc.SendVO(view.object, selSetPathItems, uintptr(newArray(items...).id))
 }
 
 // ---- Pagination ----
@@ -992,13 +993,13 @@ func (state *pagination) update() {
 	state.pages.setHidden(state.isCompact)
 	if !state.isCompact {
 		visible, start := min(state.count, 7), state.windowStart()
-		sendVO(state.pages.id, selector("setSegmentCount:"), uintptr(visible))
+		objc.SendVO(state.pages.id, selSetSegmentCount, uintptr(visible))
 		for i := range visible {
-			sendVOO(state.pages.id, selector("setLabel:forSegment:"), uintptr(newString(fmt.Sprint(start+i+1)).id),
+			objc.SendVOO(state.pages.id, selSetLabelForSegment, uintptr(newString(fmt.Sprint(start+i+1)).id),
 				uintptr(i))
-			sendVDO(state.pages.id, selector("setWidth:forSegment:"), 0, uintptr(i))
+			objc.SendVDO(state.pages.id, selSetWidthForSegment, 0, uintptr(i))
 		}
-		sendVO(state.pages.id, selector("setSelectedSegment:"), uintptr(state.selected-start))
+		objc.SendVO(state.pages.id, selSetSelectedSegment, uintptr(state.selected-start))
 	}
 	state.view.setAccessibilityValueDescription(state.label.stringValue())
 	state.view.setNeedsLayout()
@@ -1025,55 +1026,55 @@ func (state *pagination) choose(page int) {
 
 var paginationClass = sync.OnceValue(func() id {
 	layoutViewClass()
-	return defineClass("GKPagination", "GKLayoutView", nil,
-		method{"layout", "v:", func(self id) {
-			superSendV(self, layoutViewClass(), selector("layout"))
-			state := boundObject(self).(*pagination)
+	return objc.DefineClass("GKPagination", "GKLayoutView", nil,
+		objc.Method{Selector: "layout", Shape: "v:", Function: func(self id) {
+			objc.SuperSendV(self, layoutViewClass(), selLayout)
+			state := objc.Bound(self).(*pagination)
 			bounds := state.view.bounds()
 			button := state.previous.fittingSize()
-			height := bounds.size.height
-			state.previous.setFrame(makeRect(0, (height-button.height)/2, button.width, button.height))
-			state.next.setFrame(makeRect(bounds.size.width-button.width, (height-button.height)/2, button.width,
-				button.height))
+			height := bounds.Size.Height
+			state.previous.setFrame(objc.MakeRect(0, (height-button.Height)/2, button.Width, button.Height))
+			state.next.setFrame(objc.MakeRect(bounds.Size.Width-button.Width, (height-button.Height)/2, button.Width,
+				button.Height))
 			middle := state.middle()
 			size := middle.fittingSize()
-			middle.setFrame(makeRect((bounds.size.width-size.width)/2, (height-size.height)/2, size.width, size.height))
+			middle.setFrame(objc.MakeRect((bounds.Size.Width-size.Width)/2, (height-size.Height)/2, size.Width, size.Height))
 		}},
-		method{"fittingSize", "s:", func(self id) nsSize {
-			state := boundObject(self).(*pagination)
+		objc.Method{Selector: "fittingSize", Shape: "s:", Function: func(self id) nsSize {
+			state := objc.Bound(self).(*pagination)
 			button := state.previous.fittingSize()
 			size := state.middle().fittingSize()
-			return nsSize{width: button.width*2 + size.width + 16, height: max(button.height, size.height)}
+			return nsSize{Width: button.Width*2 + size.Width + 16, Height: max(button.Height, size.Height)}
 		}},
-		method{"goPrevious:", "v:o", func(self id, _ uintptr) {
-			state := boundObject(self).(*pagination)
+		objc.Method{Selector: "goPrevious:", Shape: "v:o", Function: func(self id, _ uintptr) {
+			state := objc.Bound(self).(*pagination)
 			state.choose(state.selected - 1)
 		}},
-		method{"goNext:", "v:o", func(self id, _ uintptr) {
-			state := boundObject(self).(*pagination)
+		objc.Method{Selector: "goNext:", Shape: "v:o", Function: func(self id, _ uintptr) {
+			state := objc.Bound(self).(*pagination)
 			state.choose(state.selected + 1)
 		}},
-		method{"pick:", "v:o", func(self id, _ uintptr) {
-			state := boundObject(self).(*pagination)
-			state.choose(state.windowStart() + int(sendO(state.pages.id, selector("selectedSegment"))))
+		objc.Method{Selector: "pick:", Shape: "v:o", Function: func(self id, _ uintptr) {
+			state := objc.Bound(self).(*pagination)
+			state.choose(state.windowStart() + int(objc.SendO(state.pages.id, selSelectedSegment)))
 		}},
 	)
 })
 
 func (win *nativeWindow) NewPagination(count, selected int, isCompact bool) component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	view := newView(paginationClass(), nsRect{})
 	state := &pagination{view: view, label: labelWithString(""), count: count, selected: selected,
 		isCompact: isCompact}
-	state.previous = buttonWithImage(systemSymbol("chevron.left", "Previous page"), view.id, selector("goPrevious:"))
-	state.next = buttonWithImage(systemSymbol("chevron.right", "Next page"), view.id, selector("goNext:"))
-	state.pages = nsControl{newView(classNamed("NSSegmentedControl"), nsRect{})}
+	state.previous = buttonWithImage(systemSymbol("chevron.left", "Previous page"), view.id, selGoPrevious)
+	state.next = buttonWithImage(systemSymbol("chevron.right", "Next page"), view.id, selGoNext)
+	state.pages = nsControl{newView(classNSSegmentedControl, nsRect{})}
 	state.pages.autorelease()
 	const nsSegmentSwitchTrackingSelectOne = 0
-	sendVO(state.pages.id, selector("setTrackingMode:"), nsSegmentSwitchTrackingSelectOne)
+	objc.SendVO(state.pages.id, selSetTrackingMode, nsSegmentSwitchTrackingSelectOne)
 	state.pages.setTarget(view.id)
-	state.pages.setAction(selector("pick:"))
-	bindObject(view.id, state)
+	state.pages.setAction(selPick)
+	objc.Bind(view.id, state)
 	view.addSubview(state.previous.nsView)
 	view.addSubview(state.label.nsView)
 	view.addSubview(state.pages.nsView)
@@ -1086,8 +1087,8 @@ func (win *nativeWindow) NewPagination(count, selected int, isCompact bool) comp
 
 // SetPagination sets the number of pages and the selected page.
 func (view *nativeView) SetPagination(count, selected int) {
-	defer autoreleasePool()()
-	state, ok := boundObject(view.object).(*pagination)
+	defer objc.AutoreleasePool()()
+	state, ok := objc.Bound(view.object).(*pagination)
 	if !ok {
 		return
 	}

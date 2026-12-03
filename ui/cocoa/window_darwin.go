@@ -11,6 +11,7 @@ import (
 	"unsafe"
 
 	"github.com/bluescreen10/gamekit/gpu"
+	"github.com/bluescreen10/gamekit/internal/objc"
 	"github.com/bluescreen10/gamekit/pointer"
 	"github.com/bluescreen10/gamekit/ui"
 	"github.com/bluescreen10/gamekit/ui/internal/component"
@@ -102,81 +103,81 @@ const (
 )
 
 func (w nsWindow) styleMask() uint {
-	return uint(sendO(w.id, selector("styleMask")))
+	return uint(objc.SendO(w.id, selStyleMask))
 }
 
 func (w nsWindow) setStyleMask(mask uint) {
-	sendVO(w.id, selector("setStyleMask:"), uintptr(mask))
+	objc.SendVO(w.id, selSetStyleMask, uintptr(mask))
 }
 
 func (w nsWindow) frame() nsRect {
-	return sendR(w.id, selector("frame"))
+	return objc.SendR(w.id, selFrame)
 }
 
 func (w nsWindow) contentRectForFrameRect(frame nsRect) nsRect {
-	return sendRR(w.id, selector("contentRectForFrameRect:"), frame)
+	return objc.SendRR(w.id, selContentRectForFrameRect, frame)
 }
 
 func (w nsWindow) frameRectForContentRect(content nsRect) nsRect {
-	return sendRR(w.id, selector("frameRectForContentRect:"), content)
+	return objc.SendRR(w.id, selFrameRectForContentRect, content)
 }
 
 // contentSize returns the size of the content of the window.
 func (w nsWindow) contentSize() nsSize {
-	return w.contentRectForFrameRect(w.frame()).size
+	return w.contentRectForFrameRect(w.frame()).Size
 }
 
 func (w nsWindow) setContentSize(size nsSize) {
-	sendVS(w.id, selector("setContentSize:"), size)
+	objc.SendVS(w.id, selSetContentSize, size)
 }
 
 func (w nsWindow) setFrameOrigin(origin nsPoint) {
-	sendVP(w.id, selector("setFrameOrigin:"), origin)
+	objc.SendVP(w.id, selSetFrameOrigin, origin)
 }
 
 func (w nsWindow) setFrameAnimated(frame nsRect, display, animate bool) {
-	sendVROO(w.id, selector("setFrame:display:animate:"), frame, boolArgument(display), boolArgument(animate))
+	objc.SendVROO(w.id, selSetFrameDisplayAnimate, frame, boolArgument(display), boolArgument(animate))
 }
 
 func (w nsWindow) convertPointToScreen(point nsPoint) nsPoint {
-	return sendPP(w.id, selector("convertPointToScreen:"), point)
+	return objc.SendPP(w.id, selConvertPointToScreen, point)
 }
 
 func (w nsWindow) isMiniaturized() bool {
-	return sendB(w.id, selector("isMiniaturized"))
+	return objc.SendB(w.id, selIsMiniaturized)
 }
 
 func (w nsWindow) isZoomed() bool {
-	return sendB(w.id, selector("isZoomed"))
+	return objc.SendB(w.id, selIsZoomed)
 }
 
 func (w nsWindow) makeKeyAndOrderFront() {
-	sendVO(w.id, selector("makeKeyAndOrderFront:"), 0)
+	objc.SendVO(w.id, selMakeKeyAndOrderFront, 0)
 }
 
 func (w nsWindow) contentMaxSize() nsSize {
-	return sendS(w.id, selector("contentMaxSize"))
+	return objc.SendS(w.id, selContentMaxSize)
 }
 
 func (w nsWindow) setContentMaxSize(size nsSize) {
-	sendVS(w.id, selector("setContentMaxSize:"), size)
+	objc.SendVS(w.id, selSetContentMaxSize, size)
 }
 
 // mouseLocation returns the position of the pointer in the coordinates of
 // the window.
 func (w nsWindow) mouseLocation() nsPoint {
-	return sendP(w.id, selector("mouseLocationOutsideOfEventStream"))
+	return objc.SendP(w.id, selMouseLocationOutsideOfEventStream)
 }
 
 // activate brings the application to the front, even from another
 // application.
 func activate() {
-	sendVO(sharedApplication().id, selector("activateIgnoringOtherApps:"), boolArgument(true))
+	objc.SendVO(sharedApplication().id, selActivateIgnoringOtherApps, boolArgument(true))
 }
 
 // windowMethods are the methods of GKWindow and GKPanel. A window is its own
 // delegate.
-func windowMethods() []method {
+func windowMethods() []objc.Method {
 	notification := func(handle func(win *nativeWindow)) func(id, uintptr) {
 		return func(self id, _ uintptr) {
 			if win := windowOf(self); win != nil {
@@ -184,11 +185,11 @@ func windowMethods() []method {
 			}
 		}
 	}
-	return []method{
+	return []objc.Method{
 		// AppKit refuses the keyboard focus to borderless windows unless
 		// their class allows it, and games use borderless windows.
-		{"canBecomeKeyWindow", "b:", func(id) bool { return true }},
-		{"windowShouldClose:", "b:o", func(self id, _ uintptr) bool {
+		{Selector: "canBecomeKeyWindow", Shape: "b:", Function: func(id) bool { return true }},
+		{Selector: "windowShouldClose:", Shape: "b:o", Function: func(self id, _ uintptr) bool {
 			win := windowOf(self)
 			if win == nil || !component.Ask(win.receiver, component.CloseRequest{}) {
 				return false
@@ -199,47 +200,47 @@ func windowMethods() []method {
 			}
 			return false
 		}},
-		{"windowDidMove:", "v:o", notification(func(win *nativeWindow) {
+		{Selector: "windowDidMove:", Shape: "v:o", Function: notification(func(win *nativeWindow) {
 			if !win.isMoving {
 				win.notify(component.WindowMoveEvent{Position: win.position()})
 			}
 		})},
-		{"windowDidResize:", "v:o", notification(func(win *nativeWindow) {
+		{Selector: "windowDidResize:", Shape: "v:o", Function: notification(func(win *nativeWindow) {
 			// The user ends the maximized state by resizing the window.
 			if win.isMaximized && win.window.frame() != win.screen().visibleFrame() {
 				win.isMaximized = false
 			}
 			size := win.window.contentSize()
-			win.notify(component.WindowResizeEvent{Size: ui.Size{Width: int(size.width), Height: int(size.height)}})
+			win.notify(component.WindowResizeEvent{Size: ui.Size{Width: int(size.Width), Height: int(size.Height)}})
 		})},
-		{"windowDidBecomeKey:", "v:o", notification(func(win *nativeWindow) {
+		{Selector: "windowDidBecomeKey:", Shape: "v:o", Function: notification(func(win *nativeWindow) {
 			win.notify(component.FocusEvent{})
 		})},
-		{"windowDidResignKey:", "v:o", notification(func(win *nativeWindow) {
+		{Selector: "windowDidResignKey:", Shape: "v:o", Function: notification(func(win *nativeWindow) {
 			win.notify(component.BlurEvent{})
 		})},
-		{"windowWillEnterFullScreen:", "v:o", notification(func(win *nativeWindow) {
+		{Selector: "windowWillEnterFullScreen:", Shape: "v:o", Function: notification(func(win *nativeWindow) {
 			win.fullscreen.isTransitioning = true
 		})},
-		{"windowWillExitFullScreen:", "v:o", notification(func(win *nativeWindow) {
+		{Selector: "windowWillExitFullScreen:", Shape: "v:o", Function: notification(func(win *nativeWindow) {
 			win.fullscreen.isTransitioning = true
 		})},
-		{"windowDidEnterFullScreen:", "v:o", notification(func(win *nativeWindow) {
+		{Selector: "windowDidEnterFullScreen:", Shape: "v:o", Function: notification(func(win *nativeWindow) {
 			win.fullscreen.isTransitioning = false
 			win.fullscreen.isFullscreen = true
 			win.notify(component.FullscreenEvent{Fullscreen: true})
 			win.applyFullscreen()
 		})},
-		{"windowDidExitFullScreen:", "v:o", notification(func(win *nativeWindow) {
+		{Selector: "windowDidExitFullScreen:", Shape: "v:o", Function: notification(func(win *nativeWindow) {
 			// The window stays transitioning until finishWindowed runs.
 			win.fullscreen.isFullscreen = false
 			win.notify(component.FullscreenEvent{Fullscreen: false})
 			win.scheduleFinishWindowed(0, finishWindowedRetries)
 		})},
-		{"windowDidFailToEnterFullScreen:", "v:o", notification(func(win *nativeWindow) {
+		{Selector: "windowDidFailToEnterFullScreen:", Shape: "v:o", Function: notification(func(win *nativeWindow) {
 			win.scheduleFinishWindowed(0, finishWindowedRetries)
 		})},
-		{"windowDidFailToExitFullScreen:", "v:o", notification(func(win *nativeWindow) {
+		{Selector: "windowDidFailToExitFullScreen:", Shape: "v:o", Function: notification(func(win *nativeWindow) {
 			win.fullscreen.isTransitioning = false
 			win.applyFullscreen()
 		})},
@@ -247,12 +248,12 @@ func windowMethods() []method {
 }
 
 var windowClass = sync.OnceValue(func() id {
-	methods := append(windowMethods(), method{"canBecomeMainWindow", "b:", func(id) bool { return true }})
-	return defineClass("GKWindow", "NSWindow", []string{"NSWindowDelegate"}, methods...)
+	methods := append(windowMethods(), objc.Method{Selector: "canBecomeMainWindow", Shape: "b:", Function: func(id) bool { return true }})
+	return objc.DefineClass("GKWindow", "NSWindow", []string{"NSWindowDelegate"}, methods...)
 })
 
 var panelClass = sync.OnceValue(func() id {
-	return defineClass("GKPanel", "NSPanel", []string{"NSWindowDelegate"}, windowMethods()...)
+	return objc.DefineClass("GKPanel", "NSPanel", []string{"NSWindowDelegate"}, windowMethods()...)
 })
 
 // errNotMainThread is the error of a window that a thread other than the
@@ -264,14 +265,14 @@ var errNotMainThread = errors.New("ui/cocoa: Cocoa windows must be created on th
 func (platform) NewNativeWindow(title string, width, height int, options component.WindowOptions,
 	ownerValue component.NativeWindow) (component.NativeWindow, error) {
 	owner, _ := ownerValue.(*nativeWindow)
-	if !sendB(classNamed("NSThread"), selector("isMainThread")) {
+	if !objc.SendB(classNSThread, selIsMainThread) {
 		return nil, errNotMainThread
 	}
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	app := sharedApplication()
 	const nsApplicationActivationPolicyRegular = 0
-	sendVO(app.id, selector("setActivationPolicy:"), nsApplicationActivationPolicyRegular)
-	sendV(app.id, selector("finishLaunching"))
+	objc.SendVO(app.id, selSetActivationPolicy, nsApplicationActivationPolicyRegular)
+	objc.SendV(app.id, selFinishLaunching)
 
 	isUtility := options.Kind == ui.WindowUtility
 	class := windowClass()
@@ -279,9 +280,9 @@ func (platform) NewNativeWindow(title string, width, height int, options compone
 		class = panelClass()
 	}
 	win := &nativeWindow{isUtility: isUtility, isResizable: options.Resizable, isBorderless: options.Borderless}
-	object := id(sendO(class, selector("alloc")))
-	object = id(sendOROOO(object, selector("initWithContentRect:styleMask:backing:defer:"),
-		makeRect(0, 0, float64(width), float64(height)), uintptr(win.styleMaskFor(options.Resizable, options.Borderless)),
+	object := id(objc.SendO(class, selAlloc))
+	object = id(objc.SendOROOO(object, selInitWithContentRectStyleMaskBackingDefer,
+		objc.MakeRect(0, 0, float64(width), float64(height)), uintptr(win.styleMaskFor(options.Resizable, options.Borderless)),
 		nsBackingStoreBuffered, boolArgument(false)))
 	if object == 0 {
 		return nil, errors.New("ui/cocoa: Cocoa could not create NSWindow")
@@ -289,37 +290,37 @@ func (platform) NewNativeWindow(title string, width, height int, options compone
 	win.window = nsWindow{nsResponder{nsObject{object}}}
 	windowsByObject[object] = win
 	window := win.window
-	sendVO(object, selector("setDelegate:"), uintptr(object))
-	sendVO(object, selector("setAcceptsMouseMovedEvents:"), boolArgument(true))
+	objc.SendVO(object, selSetDelegate, uintptr(object))
+	objc.SendVO(object, selSetAcceptsMouseMovedEvents, boolArgument(true))
 	content := newView(contentViewClass(), window.contentView().frame())
 	const nsViewWidthSizable, nsViewHeightSizable = 2, 16
 	content.setAutoresizingMask(nsViewWidthSizable | nsViewHeightSizable)
 	// The content view reports the touches of the trackpad.
 	const nsTouchTypeMaskIndirect = 1 << 1
-	sendVO(content.id, selector("setAllowedTouchTypes:"), nsTouchTypeMaskIndirect)
-	sendVO(content.id, selector("setWantsRestingTouches:"), boolArgument(false))
+	objc.SendVO(content.id, selSetAllowedTouchTypes, nsTouchTypeMaskIndirect)
+	objc.SendVO(content.id, selSetWantsRestingTouches, boolArgument(false))
 	window.setContentView(content)
 	window.makeFirstResponder(content.nsResponder)
 	content.release()
-	sendVO(object, selector("setReleasedWhenClosed:"), boolArgument(false))
+	objc.SendVO(object, selSetReleasedWhenClosed, boolArgument(false))
 	window.setTitle(title)
 	if owner != nil {
 		const nsWindowAbove = 1
 		win.owner = owner.window
-		sendVOO(owner.window.id, selector("addChildWindow:ordered:"), uintptr(object), nsWindowAbove)
+		objc.SendVOO(owner.window.id, selAddChildWindowOrdered, uintptr(object), nsWindowAbove)
 		topLeft := owner.contentTopLeft()
-		height := window.frame().size.height
-		window.setFrameOrigin(nsPoint{x: topLeft.x + float64(options.Position.X),
-			y: topLeft.y - float64(options.Position.Y) - height})
+		height := window.frame().Size.Height
+		window.setFrameOrigin(nsPoint{X: topLeft.X + float64(options.Position.X),
+			Y: topLeft.Y - float64(options.Position.Y) - height})
 	} else {
 		window.center()
 	}
 	if options.AlwaysOnTop {
-		sendVO(object, selector("setLevel:"), nsFloatingWindowLevel)
+		objc.SendVO(object, selSetLevel, nsFloatingWindowLevel)
 	}
 	if options.TransparentFramebuffer {
-		sendVO(object, selector("setOpaque:"), boolArgument(false))
-		sendVO(object, selector("setBackgroundColor:"), uintptr(namedColor("clearColor").id))
+		objc.SendVO(object, selSetOpaque, boolArgument(false))
+		objc.SendVO(object, selSetBackgroundColor, uintptr(namedColor("clearColor").id))
 	}
 	if !options.Hidden {
 		if isUtility {
@@ -337,15 +338,15 @@ func (platform) NewNativeWindow(title string, width, height int, options compone
 func (win *nativeWindow) contentTopLeft() nsPoint {
 	content := win.window.contentView()
 	bounds := content.bounds()
-	corner := sendPPO(content.id, selector("convertPoint:toView:"),
-		nsPoint{x: bounds.origin.x, y: bounds.origin.y + bounds.size.height}, 0)
+	corner := objc.SendPPO(content.id, selConvertPointToView,
+		nsPoint{X: bounds.Origin.X, Y: bounds.Origin.Y + bounds.Size.Height}, 0)
 	return win.window.convertPointToScreen(corner)
 }
 
 // Close destroys the window. The window forgets its receiver first, so that
 // an event that is on its way finds no window.
 func (win *nativeWindow) Close() {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	win.receiver = nil
 	window := win.window
 	delete(focusedViews, window.id)
@@ -356,20 +357,20 @@ func (win *nativeWindow) Close() {
 		win.applyCursorMode()
 	}
 	window.orderOut()
-	sendV(window.id, selector("close"))
-	sendVO(window.id, selector("setDelegate:"), 0)
+	objc.SendV(window.id, selClose)
+	objc.SendVO(window.id, selSetDelegate, 0)
 	delete(windowsByObject, window.id)
 	(nsObject{win.trackingArea}).release()
 	window.release()
 	win.window = nsWindow{}
 }
 
-// Poll handles the pending events of the application, then reports the
-// changes of the focus of each window. The window handles the input of its
-// events before AppKit sends them, and a canvas that captures the pointer
-// gets the pointer events of its window.
+// Poll handles the pending events of the application, then reports the changes
+// of the focus of each window. The window handles the input of its events
+// before AppKit sends them. A canvas that captures the pointer gets the pointer
+// events of its window.
 func (win *nativeWindow) Poll() {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	app := sharedApplication()
 	for {
 		event := app.nextEvent(0)
@@ -390,7 +391,7 @@ func (win *nativeWindow) Poll() {
 		}
 		app.sendEvent(event)
 	}
-	sendV(app.id, selector("updateWindows"))
+	objc.SendV(app.id, selUpdateWindows)
 	trackAllFocus()
 }
 
@@ -407,18 +408,18 @@ func (win *nativeWindow) SetShouldClose(shouldClose bool) {
 // Size returns the size of the content in points.
 func (win *nativeWindow) Size() (width, height int) {
 	size := win.window.contentSize()
-	return int(size.width), int(size.height)
+	return int(size.Width), int(size.Height)
 }
 
 // FramebufferSize returns the size of the content in device pixels.
 func (win *nativeWindow) FramebufferSize() (width, height int) {
 	content := win.window.contentView()
-	pixels := sendRR(content.id, selector("convertRectToBacking:"), content.bounds())
-	return int(pixels.size.width), int(pixels.size.height)
+	pixels := objc.SendRR(content.id, selConvertRectToBacking, content.bounds())
+	return int(pixels.Size.Width), int(pixels.Size.Height)
 }
 
 func (win *nativeWindow) SetSize(width, height int) {
-	win.window.setContentSize(nsSize{width: float64(max(1, width)), height: float64(max(1, height))})
+	win.window.setContentSize(nsSize{Width: float64(max(1, width)), Height: float64(max(1, height))})
 }
 
 // position returns the position of the window from the top left corner of
@@ -429,11 +430,11 @@ func (win *nativeWindow) position() ui.Point {
 	if owner := windowOf(win.owner.id); owner != nil {
 		reference = owner.contentTopLeft()
 	} else {
-		main := nsScreen{nsObject{id(sendO(classNamed("NSScreen"), selector("mainScreen")))}}
-		reference.y = main.frame().origin.y + main.frame().size.height
+		main := nsScreen{nsObject{id(objc.SendO(classNSScreen, selMainScreen))}}
+		reference.Y = main.frame().Origin.Y + main.frame().Size.Height
 	}
-	return ui.Point{X: int(math.Round(frame.origin.x - reference.x)),
-		Y: int(math.Round(reference.y - (frame.origin.y + frame.size.height)))}
+	return ui.Point{X: int(math.Round(frame.Origin.X - reference.X)),
+		Y: int(math.Round(reference.Y - (frame.Origin.Y + frame.Size.Height)))}
 }
 
 func (win *nativeWindow) Position() (x, y int) {
@@ -447,8 +448,8 @@ func (win *nativeWindow) SetPosition(x, y int) {
 	current := win.position()
 	frame := win.window.frame()
 	win.isMoving = true
-	win.window.setFrameOrigin(nsPoint{x: frame.origin.x + float64(x-current.X),
-		y: frame.origin.y + float64(current.Y-y)})
+	win.window.setFrameOrigin(nsPoint{X: frame.Origin.X + float64(x-current.X),
+		Y: frame.Origin.Y + float64(current.Y-y)})
 	win.isMoving = false
 	if moved := win.position(); moved != current {
 		win.notify(component.WindowMoveEvent{Position: moved})
@@ -480,7 +481,7 @@ func (win *nativeWindow) BringToFront() {
 }
 
 func (win *nativeWindow) SetTitle(title string) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	win.window.setTitle(title)
 }
 
@@ -489,9 +490,9 @@ func (win *nativeWindow) SetTheme(theme int) {
 	var appearance uintptr
 	names := map[int]string{1: "NSAppearanceNameAqua", 2: "NSAppearanceNameDarkAqua"}
 	if name, ok := names[theme]; ok {
-		appearance = sendOO(classNamed("NSAppearance"), selector("appearanceNamed:"), uintptr(constantString(name).id))
+		appearance = objc.SendOO(classNSAppearance, selAppearanceNamed, uintptr(constantString(name).id))
 	}
-	sendVO(win.window.id, selector("setAppearance:"), appearance)
+	objc.SendVO(win.window.id, selSetAppearance, appearance)
 }
 
 // NativeHandle returns the address of the NSWindow.
@@ -514,16 +515,16 @@ func (win *nativeWindow) NativeSurface() gpu.NativeSurface {
 }
 
 func (win *nativeWindow) CanBecomeKey() bool {
-	return sendB(win.window.id, selector("canBecomeKeyWindow"))
+	return objc.SendB(win.window.id, selCanBecomeKeyWindow)
 }
 
 // SetAcceptFiles lets the user drop files on the content of the window.
 func (win *nativeWindow) SetAcceptFiles(acceptsFiles bool) {
 	content := win.window.contentView()
 	if acceptsFiles {
-		sendVO(content.id, selector("registerForDraggedTypes:"), uintptr(newArray(nsPasteboardTypeFileURL.id).id))
+		objc.SendVO(content.id, selRegisterForDraggedTypes, uintptr(newArray(nsPasteboardTypeFileURL.id).id))
 	} else {
-		sendV(content.id, selector("unregisterDraggedTypes"))
+		objc.SendV(content.id, selUnregisterDraggedTypes)
 	}
 }
 
@@ -560,9 +561,9 @@ func (win *nativeWindow) SetSizeLimits(minWidth, minHeight, maxWidth, maxHeight 
 		}
 		return math.MaxFloat64
 	}
-	maximum := nsSize{width: unbounded(maxWidth), height: unbounded(maxHeight)}
-	minimum := nsSize{width: float64(max(1, minWidth)), height: float64(max(1, minHeight))}
-	sendVS(window.id, selector("setContentMinSize:"), minimum)
+	maximum := nsSize{Width: unbounded(maxWidth), Height: unbounded(maxHeight)}
+	minimum := nsSize{Width: float64(max(1, minWidth)), Height: float64(max(1, minHeight))}
+	objc.SendVS(window.id, selSetContentMinSize, minimum)
 	if win.fullscreen.isWindowedSaved {
 		// The window applies the maximum when it leaves fullscreen.
 		win.fullscreen.savedMaxSize = maximum
@@ -570,8 +571,8 @@ func (win *nativeWindow) SetSizeLimits(minWidth, minHeight, maxWidth, maxHeight 
 	}
 	window.setContentMaxSize(maximum)
 	current := window.contentSize()
-	size := nsSize{width: min(max(current.width, minimum.width), maximum.width),
-		height: min(max(current.height, minimum.height), maximum.height)}
+	size := nsSize{Width: min(max(current.Width, minimum.Width), maximum.Width),
+		Height: min(max(current.Height, minimum.Height), maximum.Height)}
 	if size != current {
 		window.setContentSize(size)
 	}
@@ -594,7 +595,7 @@ func (win *nativeWindow) SetAlwaysOnTop(isAlwaysOnTop bool) {
 	if isAlwaysOnTop {
 		level = nsFloatingWindowLevel
 	}
-	sendVO(win.window.id, selector("setLevel:"), uintptr(level))
+	objc.SendVO(win.window.id, selSetLevel, uintptr(level))
 }
 
 // wait runs the event loop until done returns true or a second passes.
@@ -604,7 +605,7 @@ func wait(done func() bool) {
 	deadline := time.Now().Add(time.Second)
 	for !done() && time.Now().Before(deadline) {
 		func() {
-			defer autoreleasePool()()
+			defer objc.AutoreleasePool()()
 			app.processNextEvent(0.01)
 		}()
 	}
@@ -628,7 +629,7 @@ func (win *nativeWindow) Minimize() bool {
 	if style := window.styleMask(); style&nsWindowStyleMaskMiniaturizable == 0 {
 		window.setStyleMask(style | nsWindowStyleMaskMiniaturizable)
 	}
-	sendVO(window.id, selector("miniaturize:"), 0)
+	objc.SendVO(window.id, selMiniaturize, 0)
 	wait(window.isMiniaturized)
 	return window.isMiniaturized()
 }
@@ -636,7 +637,7 @@ func (win *nativeWindow) Minimize() bool {
 // deminiaturize restores the window from the Dock.
 func (win *nativeWindow) deminiaturize() {
 	if win.window.isMiniaturized() {
-		sendVO(win.window.id, selector("deminiaturize:"), 0)
+		objc.SendVO(win.window.id, selDeminiaturize, 0)
 		wait(func() bool { return !win.window.isMiniaturized() })
 	}
 }
@@ -682,19 +683,19 @@ func (win *nativeWindow) Restore() bool {
 	} else if !state.isFullscreen && !state.isTransitioning && window.isVisible() &&
 		window.styleMask()&nsWindowStyleMaskTitled != 0 && window.isZoomed() {
 		// A zoom during a change of fullscreen interrupts the change.
-		sendVO(window.id, selector("zoom:"), 0)
+		objc.SendVO(window.id, selZoom, 0)
 	}
 	return !window.isMiniaturized()
 }
 
 // ---- Fullscreen ----
 
-// Fullscreen is the native fullscreen of macOS: the window moves to its own
-// Space, which enables Game Mode, keeps the content clear of the camera
-// housing, and hides the menu bar until the pointer reaches the top of the
-// screen. AppKit animates the change, which completes later and reports to
-// the delegate. A window must be visible to enter fullscreen, so a hidden
-// window applies a request when it is shown.
+// Fullscreen is the native fullscreen of macOS. The window moves to its own
+// Space, which enables Game Mode and keeps the content clear of the camera
+// housing. The menu bar stays hidden until the pointer reaches the top of the
+// screen. AppKit animates the change, which completes later and reports to the
+// delegate. A window must be visible to enter fullscreen, so a hidden window
+// applies a request when it shows.
 
 func (win *nativeWindow) IsFullscreen() bool {
 	return win.fullscreen.isFullscreen
@@ -715,9 +716,9 @@ func (win *nativeWindow) toggleFullscreen() {
 	)
 	window := win.window
 	state := &win.fullscreen
-	behavior := uint(sendO(window.id, selector("collectionBehavior")))
+	behavior := uint(objc.SendO(window.id, selCollectionBehavior))
 	behavior &^= nsWindowCollectionBehaviorFullScreenAuxiliary | nsWindowCollectionBehaviorFullScreenNone
-	sendVO(window.id, selector("setCollectionBehavior:"), uintptr(behavior|nsWindowCollectionBehaviorFullScreenPrimary))
+	objc.SendVO(window.id, selSetCollectionBehavior, uintptr(behavior|nsWindowCollectionBehaviorFullScreenPrimary))
 	if !win.inFullscreenSpace() {
 		if win.isMaximized {
 			window.setFrame(win.normalFrame, false)
@@ -731,7 +732,7 @@ func (win *nativeWindow) toggleFullscreen() {
 			state.savedMaxSize = window.contentMaxSize()
 			state.restoresBorderless = window.styleMask()&nsWindowStyleMaskTitled == 0
 		}
-		window.setContentMaxSize(nsSize{width: math.MaxFloat64, height: math.MaxFloat64})
+		window.setContentMaxSize(nsSize{Width: math.MaxFloat64, Height: math.MaxFloat64})
 		if window.styleMask()&nsWindowStyleMaskTitled == 0 {
 			window.setStyleMask(win.styleMaskFor(true, false))
 		}
@@ -741,7 +742,7 @@ func (win *nativeWindow) toggleFullscreen() {
 		window.makeKeyAndOrderFront()
 	}
 	state.isTransitioning = true
-	sendVO(window.id, selector("toggleFullScreen:"), 0)
+	objc.SendVO(window.id, selToggleFullScreen, 0)
 }
 
 // applyFullscreen starts a waiting request when the window can take it.
@@ -776,7 +777,7 @@ func displayIsAvailable() bool {
 // window cannot change now; a hidden window keeps the request until it is
 // shown.
 func (win *nativeWindow) SetFullscreen(isFullscreen bool) bool {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	window := win.window
 	if (window.isVisible() || window.isMiniaturized()) && isFullscreen != win.inFullscreenSpace() &&
 		!displayIsAvailable() {
@@ -798,8 +799,8 @@ func (win *nativeWindow) restoreWindowed() {
 	window := win.window
 	state.isWindowedSaved = false
 	maximum := state.savedMaxSize
-	if maximum.width <= 0 {
-		maximum = nsSize{width: math.MaxFloat64, height: math.MaxFloat64}
+	if maximum.Width <= 0 {
+		maximum = nsSize{Width: math.MaxFloat64, Height: math.MaxFloat64}
 	}
 	window.setContentMaxSize(maximum)
 	content := window.contentRectForFrameRect(window.frame())
@@ -822,12 +823,12 @@ func (win *nativeWindow) scheduleFinishWindowed(delay time.Duration, retries int
 	})
 }
 
-// finishWindowed completes an exit from fullscreen or a failed entry: it
-// restores the windowed state and starts a request that came during the
-// change. It must not run inside windowDidExitFullScreen: AppKit dismantles
-// its transition controller after that method returns, and a change of the
-// style mask before then raises NSInternalInconsistencyException ("Must have
-// content controller"). The window stays transitioning until this runs, so no
+// finishWindowed completes an exit from fullscreen or a failed entry. It
+// restores the windowed state and starts a request that came during the change.
+// It must not run inside windowDidExitFullScreen. AppKit dismantles its
+// transition controller after that method returns. A change of the style mask
+// before then raises NSInternalInconsistencyException ("Must have content
+// controller"). The window stays transitioning until finishWindowed runs, so no
 // change starts before it.
 func (win *nativeWindow) finishWindowed(retries int) {
 	if win.window.isNil() {
@@ -856,33 +857,33 @@ type nsScreen struct {
 }
 
 func (s nsScreen) frame() nsRect {
-	return sendR(s.id, selector("frame"))
+	return objc.SendR(s.id, selFrame)
 }
 
 func (s nsScreen) visibleFrame() nsRect {
-	return sendR(s.id, selector("visibleFrame"))
+	return objc.SendR(s.id, selVisibleFrame)
 }
 
 func (s nsScreen) backingScaleFactor() float64 {
-	return sendD(s.id, selector("backingScaleFactor"))
+	return objc.SendD(s.id, selBackingScaleFactor)
 }
 
 func (s nsScreen) colorSpace() id {
-	return id(sendO(s.id, selector("colorSpace")))
+	return id(objc.SendO(s.id, selColorSpace))
 }
 
 // mainScreen returns the screen of the key window, or the first screen.
 func mainScreen() nsScreen {
-	class := classNamed("NSScreen")
-	if screen := id(sendO(class, selector("mainScreen"))); screen != 0 {
+	class := classNSScreen
+	if screen := id(objc.SendO(class, selMainScreen)); screen != 0 {
 		return nsScreen{nsObject{screen}}
 	}
-	return nsScreen{nsObject{nsArray{nsObject{id(sendO(class, selector("screens")))}}.firstObject()}}
+	return nsScreen{nsObject{nsArray{nsObject{id(objc.SendO(class, selScreens))}}.firstObject()}}
 }
 
 // screen returns the screen that shows the window, or the main screen.
 func (win *nativeWindow) screen() nsScreen {
-	if screen := id(sendO(win.window.id, selector("screen"))); screen != 0 {
+	if screen := id(objc.SendO(win.window.id, selScreen)); screen != 0 {
 		return nsScreen{nsObject{screen}}
 	}
 	return mainScreen()
@@ -891,31 +892,31 @@ func (win *nativeWindow) screen() nsScreen {
 // topLeftRect returns a rectangle of the screen coordinates of AppKit from
 // the top left corner of the primary screen.
 func topLeftRect(rect nsRect) nsRect {
-	top := rect.origin.y + rect.size.height
-	screens := nsArray{nsObject{id(sendO(classNamed("NSScreen"), selector("screens")))}}
+	top := rect.Origin.Y + rect.Size.Height
+	screens := nsArray{nsObject{id(objc.SendO(classNSScreen, selScreens))}}
 	if primary := screens.firstObject(); primary != 0 {
 		frame := (nsScreen{nsObject{primary}}).frame()
-		top = frame.origin.y + frame.size.height
+		top = frame.Origin.Y + frame.Size.Height
 	}
-	return makeRect(rect.origin.x, top-(rect.origin.y+rect.size.height), rect.size.width, rect.size.height)
+	return objc.MakeRect(rect.Origin.X, top-(rect.Origin.Y+rect.Size.Height), rect.Size.Width, rect.Size.Height)
 }
 
 // Screen describes the screen that shows the window.
 func (win *nativeWindow) Screen() component.ScreenInfo {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	screen := win.screen()
 	frame, visible := topLeftRect(screen.frame()), topLeftRect(screen.visibleFrame())
 	scale := screen.backingScaleFactor()
 	display := cgMainDisplayID()
-	description := nsDictionary{nsObject{id(sendO(screen.id, selector("deviceDescription")))}}
+	description := nsDictionary{nsObject{id(objc.SendO(screen.id, selDeviceDescription))}}
 	if number := description.objectForKey(newString("NSScreenNumber").id); number != 0 {
-		display = uint32(sendO(number, selector("unsignedIntValue")))
+		display = uint32(objc.SendO(number, selUnsignedIntValue))
 	}
 	dpi := 72 * scale
-	if millimeters := cgDisplayScreenSize(display); millimeters.width > 0 {
-		dpi = float64(cgDisplayPixelsWide(display)) * scale / (millimeters.width / 25.4)
+	if millimeters := cgDisplayScreenSize(display); millimeters.Width > 0 {
+		dpi = float64(cgDisplayPixelsWide(display)) * scale / (millimeters.Width / 25.4)
 	}
-	refresh := float64(int(sendO(screen.id, selector("maximumFramesPerSecond"))))
+	refresh := float64(int(objc.SendO(screen.id, selMaximumFramesPerSecond)))
 	if refresh <= 0 {
 		if mode := cgDisplayCopyDisplayMode(display); mode != 0 {
 			refresh = cgDisplayModeGetRefreshRate(mode)
@@ -926,17 +927,17 @@ func (win *nativeWindow) Screen() component.ScreenInfo {
 		refresh = 60
 	}
 	return component.ScreenInfo{
-		X: frame.origin.x, Y: frame.origin.y, Width: frame.size.width, Height: frame.size.height,
-		WorkX: visible.origin.x, WorkY: visible.origin.y, WorkWidth: visible.size.width, WorkHeight: visible.size.height,
+		X: frame.Origin.X, Y: frame.Origin.Y, Width: frame.Size.Width, Height: frame.Size.Height,
+		WorkX: visible.Origin.X, WorkY: visible.Origin.Y, WorkWidth: visible.Size.Width, WorkHeight: visible.Size.Height,
 		Scale: scale, Dpi: dpi, Refresh: refresh,
-		Name: nsString{nsObject{id(sendO(screen.id, selector("localizedName")))}}.goString(),
+		Name: nsString{nsObject{id(objc.SendO(screen.id, selLocalizedName))}}.goString(),
 	}
 }
 
 // themeOf returns the theme of an appearance: 1 for light and 2 for dark.
 func themeOf(appearance id) int {
 	names := newArray(constantString("NSAppearanceNameAqua").id, constantString("NSAppearanceNameDarkAqua").id)
-	match := nsString{nsObject{id(sendOO(appearance, selector("bestMatchFromAppearancesWithNames:"),
+	match := nsString{nsObject{id(objc.SendOO(appearance, selBestMatchFromAppearancesWithNames,
 		uintptr(names.id)))}}
 	if match.isEqualToString(constantString("NSAppearanceNameDarkAqua")) {
 		return 2
@@ -951,24 +952,24 @@ func resolvedTheme(window nsWindow) int {
 	if !window.isNil() {
 		object = window.id
 	}
-	return themeOf(id(sendO(object, selector("effectiveAppearance"))))
+	return themeOf(id(objc.SendO(object, selEffectiveAppearance)))
 }
 
 // SystemPreferenceValuesOf returns the preferences of the system, with the
 // theme of a window, or of the system for nil.
 func (platform) SystemPreferenceValuesOf(winValue component.NativeWindow) component.SystemPreferenceValues {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	var window nsWindow
 	if win, _ := winValue.(*nativeWindow); win != nil {
 		window = win.window
 	}
-	workspace := id(sendO(classNamed("NSWorkspace"), selector("sharedWorkspace")))
+	workspace := id(objc.SendO(classNSWorkspace, selSharedWorkspace))
 	accent := namedColor("controlAccentColor").sRGBComponents()
-	languages := nsArray{nsObject{id(sendO(classNamed("NSLocale"), selector("preferredLanguages")))}}
+	languages := nsArray{nsObject{id(objc.SendO(classNSLocale, selPreferredLanguages))}}
 	language := nsString{nsObject{languages.firstObject()}}.goString()
 	if language == "" {
-		locale := id(sendO(classNamed("NSLocale"), selector("currentLocale")))
-		language = strings.ReplaceAll(nsString{nsObject{id(sendO(locale, selector("localeIdentifier")))}}.goString(),
+		locale := id(objc.SendO(classNSLocale, selCurrentLocale))
+		language = strings.ReplaceAll(nsString{nsObject{id(objc.SendO(locale, selLocaleIdentifier))}}.goString(),
 			"_", "-")
 	}
 	if language == "" {
@@ -977,9 +978,9 @@ func (platform) SystemPreferenceValuesOf(winValue component.NativeWindow) compon
 	return component.SystemPreferenceValues{
 		Theme:              resolvedTheme(window),
 		TextScale:          1,
-		HighContrast:       sendB(workspace, selector("accessibilityDisplayShouldIncreaseContrast")),
-		ReduceMotion:       sendB(workspace, selector("accessibilityDisplayShouldReduceMotion")),
-		ReduceTransparency: sendB(workspace, selector("accessibilityDisplayShouldReduceTransparency")),
+		HighContrast:       objc.SendB(workspace, selAccessibilityDisplayShouldIncreaseContrast),
+		ReduceMotion:       objc.SendB(workspace, selAccessibilityDisplayShouldReduceMotion),
+		ReduceTransparency: objc.SendB(workspace, selAccessibilityDisplayShouldReduceTransparency),
 		Accent: component.ThemeColor{
 			R: float32(accent[0]), G: float32(accent[1]), B: float32(accent[2]), A: float32(accent[3]),
 		},
@@ -999,14 +1000,14 @@ func colorSpaceKind(space id) int {
 	if space == 0 {
 		return colorSpaceSRGB
 	}
-	class := classNamed("NSColorSpace")
+	class := classNSColorSpace
 	switch {
-	case (nsObject{space}).isEqual(nsObject{id(sendO(class, selector("displayP3ColorSpace")))}):
+	case (nsObject{space}).isEqual(nsObject{id(objc.SendO(class, selDisplayP3ColorSpace))}):
 		return colorSpaceDisplayP3
-	case (nsObject{space}).isEqual(nsObject{id(sendO(class, selector("extendedSRGBColorSpace")))}):
+	case (nsObject{space}).isEqual(nsObject{id(objc.SendO(class, selExtendedSRGBColorSpace))}):
 		return colorSpaceExtendedSRGB
 	}
-	cgSpace := id(sendO(space, selector("CGColorSpace")))
+	cgSpace := id(objc.SendO(space, selCGColorSpace))
 	if cgSpace == 0 {
 		return colorSpaceSRGB
 	}
@@ -1016,9 +1017,9 @@ func colorSpaceKind(space id) int {
 	}
 	defer cfRelease(name.id)
 	switch {
-	case name.isEqualToString(nsString{nsObject{symbolObject("kCGColorSpaceDisplayP3")}}):
+	case name.isEqualToString(nsString{nsObject{objc.SymbolObject("kCGColorSpaceDisplayP3")}}):
 		return colorSpaceDisplayP3
-	case name.isEqualToString(nsString{nsObject{symbolObject("kCGColorSpaceExtendedSRGB")}}):
+	case name.isEqualToString(nsString{nsObject{objc.SymbolObject("kCGColorSpaceExtendedSRGB")}}):
 		return colorSpaceExtendedSRGB
 	}
 	return colorSpaceSRGB
@@ -1027,7 +1028,7 @@ func colorSpaceKind(space id) int {
 // colorSpace returns the ui.ColorSpace value of the window, or of its
 // screen.
 func (win *nativeWindow) colorSpace() int {
-	space := id(sendO(win.window.id, selector("colorSpace")))
+	space := id(objc.SendO(win.window.id, selColorSpace))
 	if space == 0 {
 		space = win.screen().colorSpace()
 	}

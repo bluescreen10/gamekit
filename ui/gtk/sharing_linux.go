@@ -23,8 +23,8 @@ type sharePicker struct {
 	done    bool
 }
 
-// Share shows a popover of desktop services under the view and returns the
-// name of the service that the user chooses. Linux has no share sheet, so the
+// Share shows a popover of desktop services under the view, and returns the
+// name of the service that the user chooses. Linux has no share sheet. So the
 // popover offers the clipboard ("Copy"), e-mail ("Mail"), and the applications
 // that open a link or a file ("Open With").
 func (view *nativeView) Share(ctx context.Context, items []ui.ShareItem) (string, error) {

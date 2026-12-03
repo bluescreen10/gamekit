@@ -26,8 +26,8 @@ type menuEntry struct {
 }
 
 // nativeMenu is a menu or a submenu. Each one has a GMenu model. The top menu
-// also has the action group of all its items, which the widgets that show the
-// menu install under the prefix of the menu.
+// also has the action group of all its items. The widgets that show the menu
+// install that group under the prefix of the menu.
 type nativeMenu struct {
 	// root is the top menu. It is the menu itself for a top menu.
 	root    *nativeMenu

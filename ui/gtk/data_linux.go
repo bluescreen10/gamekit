@@ -62,8 +62,8 @@ func dataRowOf(object unsafe.Pointer) *dataRow {
 	return nativeCallback(data).(*dataRow)
 }
 
-// dataState is the state of a table, a list, an outline or a collection: a
-// list model, its selection, and the list widget that shows them.
+// dataState is the state of a table, a list, an outline or a collection. It has
+// a list model, its selection, and the list widget that shows them.
 type dataState struct {
 	view *nativeView
 	list *gtkWidget
@@ -712,8 +712,8 @@ func (view *nativeView) SetBreadcrumbs(titles []string) {
 // ---- Pagination ----
 
 // paginationState is the state of a pagination control, which GTK does not
-// have: a previous and a next button around the page buttons, or around a
-// text in the compact form.
+// have. It has a previous and a next button around the page buttons. In the
+// compact form, the buttons are around a text.
 type paginationState struct {
 	view *nativeView
 

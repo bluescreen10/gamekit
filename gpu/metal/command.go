@@ -7,11 +7,12 @@ import (
 	"time"
 
 	"github.com/bluescreen10/gamekit/gpu"
+	"github.com/bluescreen10/gamekit/internal/objc"
 )
 
-// The stages a fence may name for the two encoder types this backend uses: the
-// all-stages mask includes bits an encoder type cannot produce or consume, which
-// validation rejects.
+// The stages that a fence can name for the two encoder types of this backend.
+// The all-stages mask includes bits that an encoder type cannot produce or
+// consume, and validation rejects those bits.
 const (
 	renderStages  = mtlStageVertex | mtlStageFragment | mtlStageTile | mtlStageObject | mtlStageMesh
 	computeStages = mtlStageDispatch | mtlStageBlit | mtlStageAccelerationStructure
@@ -33,14 +34,16 @@ type attachment struct {
 	store   mtlStoreAction
 }
 
-// command records into the backend's one command buffer (see Backend.allocator).
+// command records into the one command buffer of the backend (see
+// Backend.allocator).
 //
-// MTL4 has no automatic hazard tracking between encoders at all — not even between
-// two compute encoders opened and closed back to back in the same command buffer. One
-// fence, updated when any encoder closes and waited on when any encoder opens, orders
-// every encoder in a command buffer against the one before it. Coarse (every encoder
-// waits on everything before it, not just what it actually depends on), but correct,
-// and nothing is pipelined within a frame, so the cost is small.
+// MTL4 has no automatic hazard tracking between encoders. This is true even for
+// two compute encoders that open and close one after the other in the same
+// command buffer. One fence orders every encoder in a command buffer against
+// the encoder before it. Each encoder updates the fence when it closes and
+// waits on it when it opens. This is coarse, because every encoder waits on all
+// the work before it, not only on its dependencies. But it is correct. Nothing
+// is pipelined within a frame, so the cost is small.
 type command struct {
 	backend   *Backend
 	submitted bool
@@ -74,12 +77,15 @@ type command struct {
 	rootCursor uint64
 }
 
+// Begin resets the command allocator of the device and begins a command
+// buffer. A device records one command buffer at a time: Begin panics when a
+// command buffer is open.
 func (b *Backend) Begin() gpu.CommandBuffer {
-	// The device's allocator, buffer and argument table are reused rather than created
-	// fresh (see Backend.allocator), which makes concurrent recording impossible: a
-	// second Begin before the first Submits or Presents would reset an allocator still
-	// backing an open recording. If that changes, the fix is a small pool of
-	// allocator/buffer/table triples, one per recording in flight.
+	// The device reuses its allocator, its buffer and its argument table (see
+	// Backend.allocator). So two recordings cannot run at the same time. A
+	// second Begin before the first Submit or Present resets an allocator that
+	// an open recording still uses. If that must change, use a small pool of
+	// allocator, buffer and table triples, one for each recording in flight.
 	check(b.open == nil, "a command buffer from this device is already open")
 
 	b.allocator.reset()
@@ -93,7 +99,7 @@ func (b *Backend) Begin() gpu.CommandBuffer {
 func (b *Backend) cmd(c gpu.CommandBuffer) *command {
 	v, ok := c.(*command)
 	if !ok || v.backend != b || v.submitted {
-		panic("metal: invalid or submitted command buffer")
+		panic("gpu/metal: invalid or submitted command buffer")
 	}
 
 	return v
@@ -101,7 +107,7 @@ func (b *Backend) cmd(c gpu.CommandBuffer) *command {
 
 func (c *command) ready() {
 	if c.submitted {
-		panic("metal: command buffer already submitted")
+		panic("gpu/metal: command buffer already submitted")
 	}
 }
 
@@ -142,9 +148,9 @@ func (c *command) computeEncoder() mtl4ComputeCommandEncoder {
 	return c.compute
 }
 
-// rootSlot copies data into the root arena and returns its GPU address. Each call
-// claims a fresh 256-byte slot, so draws recorded earlier in the same command buffer
-// keep their own root even though nothing has been submitted yet.
+// rootSlot copies data into the root arena and returns its GPU address. Each
+// call takes a new 256-byte slot. So draws that the command buffer recorded
+// earlier keep their own root, before any submission.
 func (c *command) rootSlot(data []byte) uint64 {
 	b := c.backend
 	off := c.rootCursor
@@ -175,10 +181,10 @@ func (c *command) rootSlot(data []byte) uint64 {
 	return b.rootArenaAddr + off
 }
 
-// bindings writes the draw or dispatch data into the root arena and binds its address
-// at argument-table slot 0. The data belongs to the call rather than to the encoder, so
-// a draw that supplies none binds nothing rather than silently inheriting the previous
-// draw's.
+// bindings writes the data of a draw or a dispatch into the root arena, and
+// binds its address at slot 0 of the argument table. The data belongs to the
+// call, not to the encoder. So a draw that supplies no data binds nothing, and
+// does not take the data of the previous draw.
 func (c *command) bindings(data []byte) {
 	if len(data) == 0 {
 		return
@@ -186,11 +192,12 @@ func (c *command) bindings(data []byte) {
 
 	check(len(data) <= 4096, "draw/dispatch data exceeds the root arena's per-slot budget")
 
-	// Catch a root argument the shader would read past. MSL rounds a struct's size up to
-	// its alignment, so a caller that packs the same fields to 8-byte alignment comes up
-	// short — silently, until something perturbs what follows the buffer.
+	// Catch a root argument that the shader reads past. MSL rounds the size of
+	// a struct up to its alignment. A caller that packs the same fields to
+	// 8-byte alignment has too few bytes. Nothing shows this until something
+	// changes what follows the buffer.
 	if uint64(len(data)) < c.pipeline.rootSize {
-		panic(fmt.Sprintf("metal: draw/dispatch data is %d bytes but the shader's root argument is %d; pad it to a multiple of 16",
+		panic(fmt.Sprintf("gpu/metal: draw/dispatch data is %d bytes but the shader's root argument is %d; pad it to a multiple of 16",
 			len(data), c.pipeline.rootSize))
 	}
 
@@ -231,15 +238,16 @@ func (c *command) dispatch(data []byte) {
 	c.bindings(data)
 }
 
-// Metal 4 writes a timestamp directly into whatever encoder is open, at the point
-// requested — no render-pass split needed. Not every RHI stage maps precisely yet.
-// Fragment is the legal "all rendering work has completed" stage and matches the
-// precision of sampling at an encoder's end.
+// Metal 4 writes a timestamp into the open encoder, at the point that the call
+// requests. No split of the render pass is necessary. Not every stage of the
+// RHI maps precisely yet. Fragment is the legal stage for "all rendering work
+// has completed". It has the precision of a sample at the end of an encoder.
 //
-// The granularity must be Precise. Relaxed lets Metal take the timestamp at the
-// encoder's boundary instead, which collapses every timestamp inside one compute
-// encoder onto it: timing consecutive dispatches gave the first all their time and the
-// rest none, or an end before its start (TestTimestampsAroundEachDispatchMeasureIt).
+// The granularity must be Precise. With Relaxed, Metal can take the timestamp
+// at the boundary of the encoder. Then every timestamp inside one compute
+// encoder moves to that boundary. When we timed consecutive dispatches, the
+// first got all the time and the others got none. Some ends came before their
+// starts (TestTimestampsAroundEachDispatchMeasureIt).
 func (c *command) sampleQuery(q query) {
 	switch {
 	case c.render != 0:
@@ -255,10 +263,10 @@ func (c *command) sampleQuery(q query) {
 	}
 }
 
-// prepareWork places the pending queries just before the operation about to be
-// recorded, when it is known which encoder is open. A leading StageNone query is
-// resolved from the command buffer's GPU start when it completes instead, and queries
-// with no following work from its GPU end (see submit).
+// prepareWork places the pending queries just before the next recorded
+// operation, when the open encoder is known. A leading StageNone query gets the
+// GPU start time of the command buffer when it completes. A query with no work
+// after it gets the GPU end time (see submit).
 func (c *command) prepareWork() {
 	for _, q := range c.pending {
 		if q.stage == gpu.StageNone {
@@ -324,7 +332,7 @@ func (c *command) BeginRenderPass(r gpu.RenderTargets) {
 	c.colors = c.colors[:0]
 	for i, x := range r.Color {
 		t := resourceOf[*texture](b, x.Texture)
-		a := mtlRenderPassColorAttachmentDescriptor(arrayObjectAtIndexedSubscript(colors, uint(i)))
+		a := mtlRenderPassColorAttachmentDescriptor(id(objc.SendOO(objc.ID(colors), selObjectAtIndexedSubscript, uintptr(uint(i)))))
 		a.setTexture(t.mtlTexture)
 		a.setLoadAction(loadAction(x.Load))
 
@@ -371,7 +379,7 @@ func (b *Backend) checkTransientAttachment(t gpu.Texture, load gpu.LoadOp, store
 	}
 
 	if load == gpu.LoadKeep || store == gpu.StoreKeep {
-		panic("metal: BeginRenderPass: a transient attachment can only be cleared or not cared about, and never stored")
+		panic("gpu/metal: BeginRenderPass: a transient attachment can only be cleared or not cared about, and never stored")
 	}
 }
 
@@ -409,7 +417,7 @@ func (c *command) resumeRender(load bool) {
 
 	colors := d.colorAttachments()
 	for i := range c.colors {
-		a := mtlRenderPassColorAttachmentDescriptor(arrayObjectAtIndexedSubscript(colors, uint(i)))
+		a := mtlRenderPassColorAttachmentDescriptor(id(objc.SendOO(objc.ID(colors), selObjectAtIndexedSubscript, uintptr(uint(i)))))
 		if load {
 			a.setLoadAction(mtlLoadActionLoad)
 		}
@@ -482,7 +490,7 @@ func (c *command) SetViewport(x, y, w, h, min, max float32) {
 func (c *command) SetScissor(x, y, w, h int32) {
 	c.ready()
 	if x < 0 || y < 0 || w < 0 || h < 0 {
-		panic("metal: negative scissor")
+		panic("gpu/metal: negative scissor")
 	}
 
 	check(c.render != 0, "scissor outside render pass")
@@ -707,12 +715,13 @@ type feedback struct {
 	start, end uint64
 }
 
-// submit commits the recording, signalling the device's event with a new value, and
-// presents drawable if there is one. It returns the submission's completion fence.
+// submit commits the recording and signals the event of the device with a new
+// value. It presents the drawable if there is one. It returns the completion
+// fence of the submission.
 //
-// MTL4 command buffers carry no waitUntilCompleted, status or error of their own:
-// completion is reported through the shared event the queue signals, and errors and GPU
-// times through a commit feedback handler.
+// MTL4 command buffers have no waitUntilCompleted, status or error of their
+// own. The queue reports completion through the shared event that it signals. A
+// commit feedback handler reports errors and GPU times.
 func (b *Backend) submit(c *command, drawable mtlDrawable) *fence {
 	c.outside()
 
@@ -730,8 +739,8 @@ func (b *Backend) submit(c *command, drawable mtlDrawable) *fence {
 	pool := pushPool()
 	defer pool.drain()
 
-	options := newObject("MTL4CommitOptions")
-	commitOptionsAddFeedbackHandler(options, func(fb id) {
+	options := newObject(classMTL4CommitOptions)
+	addFeedbackHandler(options, func(fb id) {
 		f.feedback <- feedbackOf(f, fb)
 	})
 
@@ -739,10 +748,11 @@ func (b *Backend) submit(c *command, drawable mtlDrawable) *fence {
 	b.queue.commit(&buffers[0], 1, options)
 	release(options)
 
-	// signalDrawable MUST follow the commit it is meant to cover. The queue is an ordered
-	// timeline, so signalling first marks the drawable ready ahead of the work that draws
-	// into it, and the present below then shows whatever the frame happened to contain at
-	// that moment — torn or half-drawn frames under load.
+	// signalDrawable MUST follow the commit that it covers. The queue is an
+	// ordered timeline. If the signal comes first, it marks the drawable ready
+	// before the work that draws into it. Then the present below shows what the
+	// frame contains at that time. Under load, this shows torn or half-drawn
+	// frames.
 	if drawable != 0 {
 		b.queue.signalDrawable(drawable)
 	}
@@ -762,7 +772,7 @@ func (b *Backend) submit(c *command, drawable mtlDrawable) *fence {
 // feedbackOf reads a commit's feedback, on the thread Metal reports it from.
 func feedbackOf(s *fence, fb id) feedback {
 	f := feedback{}
-	if err := commitFeedbackError(fb); err != 0 {
+	if err := id(objc.SendO(objc.ID(fb), selError)); err != 0 {
 		f.err = errorText(err, "GPU command failed")
 	}
 
@@ -773,11 +783,11 @@ func feedbackOf(s *fence, fb id) feedback {
 		hostNow := float64(machAbsoluteTime()) * hostScale()
 		origin := hostNow - caCurrentMediaTime()*1e9
 
-		if t := commitFeedbackGPUStartTime(fb); t > 0 {
+		if t := objc.SendD(objc.ID(fb), selGPUStartTime); t > 0 {
 			f.start = uint64(origin + t*1e9)
 		}
 
-		if t := commitFeedbackGPUEndTime(fb); t > 0 {
+		if t := objc.SendD(objc.ID(fb), selGPUEndTime); t > 0 {
 			f.end = uint64(origin + t*1e9)
 		}
 	}
@@ -799,7 +809,7 @@ func (f *fence) wait() {
 	select {
 	case result = <-f.feedback:
 	case <-time.After(30 * time.Second):
-		panic("metal: GPU completion feedback timed out")
+		panic("gpu/metal: GPU completion feedback timed out")
 	}
 
 	for _, q := range f.starts {
@@ -828,10 +838,23 @@ func (f *fence) wait() {
 	check(result.err == "", result.err)
 }
 
+// Submit commits the command buffer and returns a fence that signals when
+// the GPU completes it.
 func (b *Backend) Submit(c gpu.CommandBuffer) gpu.Fence {
 	return b.submit(b.cmd(c), 0)
 }
 
+// Wait blocks until the fence signals.
 func (b *Backend) Wait(f gpu.Fence) {
 	resourceOf[*fence](b, f).wait()
+}
+
+// addFeedbackHandler adds a feedback handler to the options of a commit. The
+// handler runs once, on a thread that Metal owns.
+func addFeedbackHandler(options id, handler func(feedback id)) {
+	block := objc.NewBlock(true, func(feedback, _, _ uintptr) {
+		handler(id(feedback))
+	})
+	objc.SendVO(objc.ID(options), selAddFeedbackHandler, uintptr(block))
+	objc.ReleaseBlock(block)
 }

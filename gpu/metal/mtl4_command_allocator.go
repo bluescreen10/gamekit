@@ -2,6 +2,8 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 type mtl4CommandAllocator id
 
 func (a mtl4CommandAllocator) release() {
@@ -9,5 +11,5 @@ func (a mtl4CommandAllocator) release() {
 }
 
 func (a mtl4CommandAllocator) reset() {
-	commandAllocatorReset(a)
+	objc.SendV(objc.ID(a), selReset)
 }

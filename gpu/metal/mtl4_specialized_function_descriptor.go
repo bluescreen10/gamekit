@@ -2,20 +2,18 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 type mtl4SpecializedFunctionDescriptor id
 
-func (d mtl4SpecializedFunctionDescriptor) release() {
-	release(d)
-}
-
 func newMTL4SpecializedFunctionDescriptor() mtl4SpecializedFunctionDescriptor {
-	return mtl4SpecializedFunctionDescriptor(newObject("MTL4SpecializedFunctionDescriptor"))
+	return mtl4SpecializedFunctionDescriptor(newObject(classMTL4SpecializedFunctionDescriptor))
 }
 
 func (d mtl4SpecializedFunctionDescriptor) setFunctionDescriptor(f mtl4LibraryFunctionDescriptor) {
-	specializedFunctionDescriptorSetFunctionDescriptor(d, f)
+	objc.SendVO(objc.ID(d), selSetFunctionDescriptor, uintptr(f))
 }
 
 func (d mtl4SpecializedFunctionDescriptor) setConstantValues(v id) {
-	specializedFunctionDescriptorSetConstantValues(d, v)
+	objc.SendVO(objc.ID(d), selSetConstantValues, uintptr(v))
 }

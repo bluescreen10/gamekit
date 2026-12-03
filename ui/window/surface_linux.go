@@ -17,7 +17,7 @@ func (w *Window) NativeSurface() gpu.NativeSurface {
 	}
 	return gpu.NativeSurface{
 		Kind:    gpu.NativeSurfaceXlibWindow,
-		Handle:  w.GetNativeHandle(),
+		Handle:  w.NativeHandle(),
 		Display: uintptr(C.gkWindowNativeDisplayHandle(native)),
 	}
 }

@@ -6,6 +6,8 @@ import (
 	"github.com/bluescreen10/gamekit/ui"
 )
 
+// NewWindow creates a window with options on the platform of the backend
+// that called SetPlatform.
 func NewWindow(options ui.WindowOptions) (ui.Window, error) {
 	if err := options.Validate(); err != nil {
 		return nil, err

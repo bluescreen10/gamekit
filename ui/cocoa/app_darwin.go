@@ -5,6 +5,7 @@ package cocoa
 import (
 	"sync"
 
+	"github.com/bluescreen10/gamekit/internal/objc"
 	"github.com/bluescreen10/gamekit/ui"
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
@@ -15,40 +16,40 @@ var appReceiver component.EventReceiver
 // appObserver is the GKAppObserver of the application, or 0.
 var appObserver id
 
-// appObserverClass is GKAppObserver, the delegate of the application, which
-// reports reopen and quit requests and observes the activation, the
-// preferences and the devices. An application that embeds the package can
-// have its own delegate: the observer keeps it, and forwards to it every
+// appObserverClass is GKAppObserver, the delegate of the application. It
+// reports reopen and quit requests. It also observes the activation, the
+// preferences and the devices. An application that embeds the package can have
+// its own delegate. The observer keeps that delegate and forwards to it every
 // message of a delegate, such as application:openURLs:.
 var appObserverClass = sync.OnceValue(func() id {
 	previous := func(self id) nsObject {
-		object, _ := boundObject(self).(id)
+		object, _ := objc.Bound(self).(id)
 		return nsObject{object}
 	}
-	return defineClass("GKAppObserver", "NSObject", []string{"NSApplicationDelegate"},
-		method{"respondsToSelector:", "b:o", func(self id, name uintptr) bool {
-			return superSendBO(self, classNamed("NSObject"), selector("respondsToSelector:"), name) ||
+	return objc.DefineClass("GKAppObserver", "NSObject", []string{"NSApplicationDelegate"},
+		objc.Method{Selector: "respondsToSelector:", Shape: "b:o", Function: func(self id, name uintptr) bool {
+			return objc.SuperSendBO(self, classNSObject, selRespondsToSelector, name) ||
 				previous(self).respondsToSelector(sel(name))
 		}},
-		method{"forwardingTargetForSelector:", "o:o", func(self id, name uintptr) uintptr {
+		objc.Method{Selector: "forwardingTargetForSelector:", Shape: "o:o", Function: func(self id, name uintptr) uintptr {
 			if delegate := previous(self); delegate.respondsToSelector(sel(name)) {
 				return uintptr(delegate.id)
 			}
-			return superSendOO(self, classNamed("NSObject"), selector("forwardingTargetForSelector:"), name)
+			return objc.SuperSendOO(self, classNSObject, selForwardingTargetForSelector, name)
 		}},
-		method{"active:", "v:o", func(id, uintptr) {
+		objc.Method{Selector: "active:", Shape: "v:o", Function: func(id, uintptr) {
 			component.Send(appReceiver, component.AppActivationEvent{Active: true})
 		}},
-		method{"inactive:", "v:o", func(id, uintptr) {
+		objc.Method{Selector: "inactive:", Shape: "v:o", Function: func(id, uintptr) {
 			component.Send(appReceiver, component.AppActivationEvent{Active: false})
 		}},
-		method{"preferences:", "v:o", func(id, uintptr) {
+		objc.Method{Selector: "preferences:", Shape: "v:o", Function: func(id, uintptr) {
 			component.Send(appReceiver, component.PreferencesEvent{})
 		}},
-		method{"device:", "v:o", func(_ id, notification uintptr) {
-			name := nsString{nsObject{id(sendO(id(notification), selector("name")))}}
-			device := id(sendO(id(notification), selector("object")))
-			event := ui.DeviceChangeEvent{Kind: ui.DeviceGamepad, DeviceID: int(sendO(device, selector("hash")) & 0x7fffffff)}
+		objc.Method{Selector: "device:", Shape: "v:o", Function: func(_ id, notification uintptr) {
+			name := nsString{nsObject{id(objc.SendO(id(notification), selName))}}
+			device := id(objc.SendO(id(notification), selObject))
+			event := ui.DeviceChangeEvent{Kind: ui.DeviceGamepad, DeviceID: int(objc.SendO(device, selHash) & 0x7fffffff)}
 			fallback := "Controller"
 			switch {
 			case name.isEqualToString(constantString("GCKeyboardDidConnectNotification")):
@@ -62,21 +63,21 @@ var appObserverClass = sync.OnceValue(func() id {
 			default:
 				event.Connected = name.isEqualToString(constantString("GCControllerDidConnectNotification"))
 			}
-			event.Name = nsString{nsObject{id(sendO(device, selector("vendorName")))}}.goString()
+			event.Name = nsString{nsObject{id(objc.SendO(device, selVendorName))}}.goString()
 			if event.Name == "" {
 				event.Name = fallback
 			}
 			component.Send(appReceiver, event)
 		}},
-		method{"applicationShouldHandleReopen:hasVisibleWindows:", "b:oo", func(self id, app, flag uintptr) bool {
+		objc.Method{Selector: "applicationShouldHandleReopen:hasVisibleWindows:", Shape: "b:oo", Function: func(self id, app, flag uintptr) bool {
 			component.Send(appReceiver, component.ReopenEvent{})
-			name := selector("applicationShouldHandleReopen:hasVisibleWindows:")
+			name := selApplicationShouldHandleReopenHasVisibleWindows
 			if delegate := previous(self); delegate.respondsToSelector(name) {
-				return sendBOO(delegate.id, name, app, flag&0xff)
+				return objc.SendBOO(delegate.id, name, app, flag&0xff)
 			}
 			return true
 		}},
-		method{"applicationShouldTerminate:", "o:o", func(self id, app uintptr) uintptr {
+		objc.Method{Selector: "applicationShouldTerminate:", Shape: "o:o", Function: func(self id, app uintptr) uintptr {
 			const (
 				nsTerminateCancel = 0
 				nsTerminateNow    = 1
@@ -84,9 +85,9 @@ var appObserverClass = sync.OnceValue(func() id {
 			if appReceiver != nil && !component.Ask(appReceiver, component.QuitRequest{}) {
 				return nsTerminateCancel
 			}
-			name := selector("applicationShouldTerminate:")
+			name := selApplicationShouldTerminate
 			if delegate := previous(self); delegate.respondsToSelector(name) {
-				return sendOO(delegate.id, name, app)
+				return objc.SendOO(delegate.id, name, app)
 			}
 			return nsTerminateNow
 		}},
@@ -99,12 +100,12 @@ func (platform) SetAppReceiver(receiver component.EventReceiver) {
 	if appObserver != 0 {
 		return
 	}
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	appObserver = newObject(appObserverClass())
 	observe := func(center id, handler string, names ...string) {
 		for _, name := range names {
-			sendVOOOO(center, selector("addObserver:selector:name:object:"), uintptr(appObserver),
-				uintptr(selector(handler)), uintptr(constantString(name).id), 0)
+			objc.SendVOOOO(center, selAddObserverSelectorNameObject, uintptr(appObserver),
+				uintptr(objc.Selector(handler)), uintptr(constantString(name).id), 0)
 		}
 	}
 	center := defaultNotificationCenter()
@@ -112,23 +113,23 @@ func (platform) SetAppReceiver(receiver component.EventReceiver) {
 	observe(center, "inactive:", "NSApplicationDidResignActiveNotification")
 	observe(center, "preferences:", "NSSystemColorsDidChangeNotification", "NSCurrentLocaleDidChangeNotification",
 		"NSApplicationDidChangeScreenParametersNotification")
-	workspace := id(sendO(classNamed("NSWorkspace"), selector("sharedWorkspace")))
-	observe(id(sendO(workspace, selector("notificationCenter"))), "preferences:",
+	workspace := id(objc.SendO(classNSWorkspace, selSharedWorkspace))
+	observe(id(objc.SendO(workspace, selNotificationCenter)), "preferences:",
 		"NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification")
-	sendVOOOO(id(sendO(classNamed("NSDistributedNotificationCenter"), selector("defaultCenter"))),
-		selector("addObserver:selector:name:object:"), uintptr(appObserver), uintptr(selector("preferences:")),
+	objc.SendVOOOO(id(objc.SendO(classNSDistributedNotificationCenter, selDefaultCenter)),
+		selAddObserverSelectorNameObject, uintptr(appObserver), uintptr(selPreferences),
 		uintptr(newString("AppleInterfaceThemeChangedNotification").id), 0)
 	observe(center, "device:", "GCKeyboardDidConnectNotification", "GCKeyboardDidDisconnectNotification",
 		"GCMouseDidConnectNotification", "GCMouseDidDisconnectNotification", "GCControllerDidConnectNotification",
 		"GCControllerDidDisconnectNotification")
 	app := sharedApplication()
-	if delegate := id(sendO(app.id, selector("delegate"))); delegate != appObserver {
+	if delegate := id(objc.SendO(app.id, selDelegate)); delegate != appObserver {
 		(nsObject{delegate}).retain()
-		bindObject(appObserver, delegate)
+		objc.Bind(appObserver, delegate)
 		// The application asks the delegate which messages it handles when
 		// the delegate is set, so the observer keeps the previous delegate
 		// first.
-		sendVO(app.id, selector("setDelegate:"), uintptr(appObserver))
+		objc.SendVO(app.id, selSetDelegate, uintptr(appObserver))
 	}
 }
 

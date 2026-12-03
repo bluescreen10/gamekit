@@ -1,17 +1,18 @@
 //go:build darwin && cgo
 
-// Package metal implements gpu.Backend directly on Metal 4 (macOS 26+), using
-// GPU addresses and Tier 2 argument buffers. See README.md for the shader ABI.
+// Package metal implements gpu.Backend directly on Metal 4 (macOS 26 or later),
+// with GPU addresses and Tier 2 argument buffers. See README.md for the shader
+// ABI.
 //
-// Residency is explicit (no useResources:) and there is no setVertexBytes: equivalent:
-// per-draw data goes through an MTL4ArgumentTable populated with raw GPU addresses
-// instead.
+// Residency is explicit (no useResources:). There is no equivalent of
+// setVertexBytes:. The data of each draw goes through an MTL4ArgumentTable,
+// which holds raw GPU addresses.
 //
-// Every submission is fully synchronized (Wait follows Submit, and Present waits), so
-// there is never more than one command buffer in flight. That keeps several things
-// simple: the root-struct scratch buffer and the argument table are reused across
-// frames without double-buffering, because by the time a frame's recording starts the
-// previous frame's GPU work has completed.
+// Every submission is fully synchronized: Wait follows Submit, and Present
+// waits. So there is never more than one command buffer in flight. That keeps
+// several things simple. The scratch buffer of root structs and the argument
+// table are reused across frames without double-buffering. When the recording
+// of a frame starts, the GPU work of the previous frame has completed.
 package metal
 
 import (
@@ -24,6 +25,7 @@ import (
 
 	"github.com/bluescreen10/gamekit/gpu"
 	"github.com/bluescreen10/gamekit/gpu/internal/specialization"
+	"github.com/bluescreen10/gamekit/internal/objc"
 )
 
 // Bindless table sizes: texture and sampler slot 0 is never handed out.
@@ -44,13 +46,14 @@ type Backend struct {
 	residencySet mtlResidencySet
 	event        mtlSharedEvent
 	fence        mtlFence
-	// The command allocator, command buffer and argument table are created once and
-	// reused every frame rather than recreated each Begin. That reuse is exactly what
-	// MTL4's allocator model exists to make cheap — recreating them per frame was
-	// measured to cost roughly what the classic bridge's whole encode phase costs. It
-	// is safe because every submission is fully synchronized: by the time the next
-	// Begin resets the allocator, the previous frame's GPU work has completed, which is
-	// the allocator's documented precondition for reset.
+	// The backend creates the command allocator, the command buffer and the
+	// argument table once, and reuses them every frame. MTL4 designed its
+	// allocator model to make this reuse cheap. To create them again each frame
+	// cost about as much as the whole encode phase of the classic bridge
+	// (measured). The reuse is safe because every submission is fully
+	// synchronized. When the next Begin resets the allocator, the GPU work of
+	// the previous frame has completed. The documentation of the allocator
+	// gives that as the condition for a reset.
 	allocator mtl4CommandAllocator
 	argTable  mtl4ArgumentTable
 	buffer    mtl4CommandBuffer
@@ -162,19 +165,16 @@ func (b *Backend) SupportedFormats() []gpu.Format {
 	return supportedFormats
 }
 
+// New returns a backend with no device. Init creates the device.
 func New() *Backend {
 	return &Backend{}
-}
-
-func init() {
-	gpu.RegisterBackend(New(), "metal", 1)
 }
 
 // check panics with message unless condition holds: the backend's errors are panics,
 // as gpu.Backend has no error returns past Init.
 func check(condition bool, message string) {
 	if !condition {
-		panic("metal: " + message)
+		panic("gpu/metal: " + message)
 	}
 }
 
@@ -186,6 +186,8 @@ func flag(v bool) uint {
 	return 0
 }
 
+// Init creates the Metal device, its command queue and its bindless heap. A
+// second call adds a user of the device, which Destroy removes.
 func (b *Backend) Init() error {
 	if b.device != 0 {
 		b.users++
@@ -194,7 +196,7 @@ func (b *Backend) Init() error {
 
 	if err := b.init(); err != nil {
 		b.destroy()
-		return fmt.Errorf("metal: %s", err)
+		return fmt.Errorf("gpu/metal: %s", err)
 	}
 
 	b.users = 1
@@ -277,9 +279,9 @@ func (b *Backend) init() error {
 	b.argTable.setAddress(textures, 1)
 	b.argTable.setAddress(b.samplerTable.gpuAddress(), 2)
 
-	// Storage images (Vulkan's binding 1) read the same table as sampled ones: a Metal
-	// texture handle does not care how it is accessed, so a texture's one index serves
-	// both, as it does on Vulkan.
+	// Storage images (binding 1 in Vulkan) read the same table as sampled
+	// images. A Metal texture handle does not depend on how it is accessed. So
+	// one index of a texture serves both uses, as on Vulkan.
 	b.argTable.setAddress(textures, 3)
 
 	// Slots are handed out lowest first.
@@ -356,6 +358,9 @@ func (b *Backend) releaseLater(o id) {
 	release(o)
 }
 
+// Alloc creates a buffer of size bytes. MemoryHost is shared memory that the
+// CPU can write through Buffer.Ptr; MemoryDevice is private to the GPU. Both
+// have a device address.
 func (b *Backend) Alloc(size uint64, mem gpu.MemoryType, label string) gpu.Buffer {
 	check(size > 0 && size <= b.maxBufferLength && mem <= gpu.MemoryDevice, "invalid buffer allocation")
 
@@ -382,6 +387,7 @@ func (b *Backend) Alloc(size uint64, mem gpu.MemoryType, label string) gpu.Buffe
 	return r
 }
 
+// Free destroys the buffer.
 func (b *Backend) Free(v gpu.Buffer) {
 	resourceOf[*buffer](b, v).destroy()
 }
@@ -409,6 +415,8 @@ func textureType(k gpu.TextureKind) mtlTextureType {
 	return textureTypes[k]
 }
 
+// CreateTexture creates a texture. A sampled or storage texture also gets a
+// slot in the bindless heap, which Texture.Index gives.
 func (b *Backend) CreateTexture(d gpu.TextureDescriptor) gpu.Texture {
 	check(d.Width > 0 && d.Height > 0, "texture dimensions must be positive")
 
@@ -495,6 +503,8 @@ func (b *Backend) CreateTexture(d gpu.TextureDescriptor) gpu.Texture {
 	return r
 }
 
+// TextureView creates a view of a range of the mip levels and the layers of a
+// texture, with a kind of texture.
 func (b *Backend) TextureView(t gpu.Texture, k gpu.TextureKind, firstMip, mipCount, firstLayer, layerCount uint32) gpu.Texture {
 	src := resourceOf[*texture](b, t)
 	check(mipCount > 0 && layerCount > 0 && uint64(firstMip+mipCount) <= src.mips, "invalid texture view range")
@@ -525,6 +535,8 @@ func (b *Backend) TextureView(t gpu.Texture, k gpu.TextureKind, firstMip, mipCou
 	return &v
 }
 
+// DestroyTexture destroys the texture and frees its slot in the bindless
+// heap.
 func (b *Backend) DestroyTexture(t gpu.Texture) {
 	resourceOf[*texture](b, t).destroy()
 }
@@ -534,6 +546,7 @@ var addressModes = [...]mtlSamplerAddressMode{
 	gpu.AddressMirror: mtlSamplerAddressModeMirrorRepeat,
 }
 
+// CreateSampler creates a sampler and puts it in the bindless heap.
 func (b *Backend) CreateSampler(d gpu.SamplerDescriptor) gpu.Sampler {
 	check(int(d.AddressU) < len(addressModes) && int(d.AddressV) < len(addressModes) &&
 		int(d.AddressW) < len(addressModes) && d.Compare < 8, "invalid sampler descriptor")
@@ -578,6 +591,8 @@ func (b *Backend) CreateSampler(d gpu.SamplerDescriptor) gpu.Sampler {
 	return r
 }
 
+// DestroySampler destroys the sampler and frees its slot in the bindless
+// heap.
 func (b *Backend) DestroySampler(s gpu.Sampler) {
 	resourceOf[*sampler](b, s).destroy()
 }
@@ -607,8 +622,8 @@ func (b *Backend) shaderLibrary(code []byte) mtlLibrary {
 		source := nsString(string(code))
 		check(source != 0, "shader is not UTF-8 MSL or a metallib")
 
-		options := newObject("MTLCompileOptions")
-		compileOptionsSetLanguageVersion(options, mtlLanguageVersion3_0)
+		options := newObject(classMTLCompileOptions)
+		objc.SendVO(objc.ID(options), selSetLanguageVersion, uintptr(mtlLanguageVersion3_0))
 
 		lib, err = b.device.newLibraryWithSource(source, options)
 
@@ -617,10 +632,10 @@ func (b *Backend) shaderLibrary(code []byte) mtlLibrary {
 	}
 
 	if err != nil {
-		panic("metal: " + err.Error())
+		panic("gpu/metal: " + err.Error())
 	}
 
-	return mtlLibrary(objectAutorelease(id(lib)))
+	return mtlLibrary(id(objc.SendO(objc.ID(lib), selAutorelease)))
 }
 
 // libraryFunction names an entry of a shader for MTL4's descriptor-based pipeline
@@ -633,7 +648,7 @@ func (b *Backend) libraryFunction(code []byte, entryName string) mtl4LibraryFunc
 	fd.setName(name)
 	release(name)
 
-	return mtl4LibraryFunctionDescriptor(objectAutorelease(id(fd)))
+	return mtl4LibraryFunctionDescriptor(id(objc.SendO(objc.ID(fd), selAutorelease)))
 }
 
 // constant is one resolved function constant.
@@ -648,13 +663,14 @@ var constantTypes = [...]mtlDataType{
 	specialization.Uint: mtlDataTypeUInt, specialization.Float: mtlDataTypeFloat,
 }
 
-// specializedFunction fixes a function's constants (see gpu.Constant). A function
-// constant left unset keeps the default its shader declares. It specializes even with
-// no constants: Metal refuses to build a pipeline from a function that declares
-// function constants and was never specialized, however every one of them has a
-// default. It is autoreleased.
+// specializedFunction fixes the constants of a function (see gpu.Constant). A
+// function constant that is not set keeps the default that its shader declares.
+// The function is specialized even with no constants. Metal refuses to build a
+// pipeline from a function that declares function constants and is not
+// specialized, even when every constant has a default. The result is
+// autoreleased.
 func specializedFunction(function mtl4LibraryFunctionDescriptor, constants []constant) mtl4SpecializedFunctionDescriptor {
-	values := newObject("MTLFunctionConstantValues")
+	values := newObject(classMTLFunctionConstantValues)
 
 	for _, c := range constants {
 		check(int(c.kind) < len(constantTypes), "invalid constant type")
@@ -667,7 +683,7 @@ func specializedFunction(function mtl4LibraryFunctionDescriptor, constants []con
 			binary.NativeEndian.PutUint32(value[:], c.bits)
 		}
 
-		functionConstantValuesSetConstantValue(values, unsafe.Pointer(&value[0]), constantTypes[c.kind], uint(c.index))
+		objc.SendVUOO(objc.ID(values), selSetConstantValueTypeAtIndex, unsafe.Pointer(&value[0]), uintptr(constantTypes[c.kind]), uintptr(uint(c.index)))
 	}
 
 	fd := newMTL4SpecializedFunctionDescriptor()
@@ -676,41 +692,44 @@ func specializedFunction(function mtl4LibraryFunctionDescriptor, constants []con
 
 	release(values)
 
-	return mtl4SpecializedFunctionDescriptor(objectAutorelease(id(fd)))
+	return mtl4SpecializedFunctionDescriptor(id(objc.SendO(objc.ID(fd), selAutorelease)))
 }
 
 // pipelineOptions asks for binding reflection, which rootBytes reads. It is
 // autoreleased.
 func pipelineOptions() id {
-	o := newObject("MTL4PipelineOptions")
-	pipelineOptionsSetShaderReflection(o, mtl4ShaderReflectionBindingInfo)
+	o := newObject(classMTL4PipelineOptions)
+	objc.SendVO(objc.ID(o), selSetShaderReflection, uintptr(mtl4ShaderReflectionBindingInfo))
 
-	return objectAutorelease(o)
+	return id(objc.SendO(objc.ID(o), selAutorelease))
 }
 
 // rootBytes reports how many bytes the shader expects at buffer(0) — the RHI's root
 // argument — or 0 if it binds nothing there.
 func rootBytes(bindings id) uint64 {
-	for i := range arrayCount(bindings) {
-		x := arrayObjectAtIndex(bindings, i)
+	for i := range uint(objc.SendO(objc.ID(bindings), selCount)) {
+		x := id(objc.SendOO(objc.ID(bindings), selObjectAtIndex, uintptr(i)))
 
-		if bindingIndex(x) == 0 && bindingType(x) == mtlBindingTypeBuffer && bindingIsUsed(x) {
-			return uint64(bufferBindingBufferDataSize(x))
+		if uint(objc.SendO(objc.ID(x), selIndex)) == 0 && mtlBindingType(objc.SendO(objc.ID(x), selType)) == mtlBindingTypeBuffer && objc.SendB(objc.ID(x), selIsUsed) {
+			return uint64(uint(objc.SendO(objc.ID(x), selBufferDataSize)))
 		}
 	}
 
 	return 0
 }
 
+// CreateComputePipeline compiles a compute pipeline from a Metal shader. It
+// panics for a workgroup size with a zero dimension or for constants that the
+// shader does not declare.
 func (b *Backend) CreateComputePipeline(d gpu.ComputePipelineDescriptor) gpu.Pipeline {
 	code, group := d.Shader, d.WorkgroupSize
 	if group[0] == 0 || group[1] == 0 || group[2] == 0 {
-		panic(fmt.Sprintf("metal: CreateComputePipeline(%q): every WorkgroupSize dimension must be at least 1, not %v", d.Label, group))
+		panic(fmt.Sprintf("gpu/metal: CreateComputePipeline(%q): every WorkgroupSize dimension must be at least 1, not %v", d.Label, group))
 	}
 
 	constants, err := b.resolveConstants(d.Constants, stageShader{code: code, entry: d.Entry})
 	if err != nil {
-		panic(fmt.Sprintf("metal: CreateComputePipeline(%q): %v", d.Label, err))
+		panic(fmt.Sprintf("gpu/metal: CreateComputePipeline(%q): %v", d.Label, err))
 	}
 
 	pool := pushPool()
@@ -725,7 +744,7 @@ func (b *Backend) CreateComputePipeline(d gpu.ComputePipelineDescriptor) gpu.Pip
 
 	ps, err := b.compiler.newComputePipelineState(desc, 0)
 	if err != nil {
-		panic("metal: " + err.Error())
+		panic("gpu/metal: " + err.Error())
 	}
 
 	r := &pipeline{compute: ps}
@@ -733,10 +752,10 @@ func (b *Backend) CreateComputePipeline(d gpu.ComputePipelineDescriptor) gpu.Pip
 
 	if uint64(group[0])*uint64(group[1])*uint64(group[2]) > uint64(ps.maxTotalThreadsPerThreadgroup()) {
 		ps.release()
-		panic("metal: workgroup too large")
+		panic("gpu/metal: workgroup too large")
 	}
 
-	r.rootSize = rootBytes(computePipelineReflectionBindings(ps.reflection()))
+	r.rootSize = rootBytes(id(objc.SendO(objc.ID(ps.reflection()), selBindings)))
 
 	r.reference = reference{backend: b}
 	return r
@@ -757,6 +776,9 @@ var cullModes = [...]mtlCullMode{
 	gpu.CullNone: mtlCullModeNone, gpu.CullBack: mtlCullModeBack, gpu.CullFront: mtlCullModeFront,
 }
 
+// CreateGraphicsPipeline compiles a render pipeline from Metal shaders. It
+// panics for more than 8 color targets or for constants that the shaders do
+// not declare.
 func (b *Backend) CreateGraphicsPipeline(d gpu.PipelineDescriptor) gpu.Pipeline {
 	vertex, fragment := d.VertexShader, d.FragmentShader
 	check(len(d.ColorFormats) <= 8, "at most 8 color targets")
@@ -766,7 +788,7 @@ func (b *Backend) CreateGraphicsPipeline(d gpu.PipelineDescriptor) gpu.Pipeline 
 		stageShader{code: vertex, entry: d.VertexEntry},
 		stageShader{code: fragment, entry: d.FragmentEntry})
 	if err != nil {
-		panic(fmt.Sprintf("metal: CreateGraphicsPipeline(%q): %v", d.Label, err))
+		panic(fmt.Sprintf("gpu/metal: CreateGraphicsPipeline(%q): %v", d.Label, err))
 	}
 
 	pool := pushPool()
@@ -789,7 +811,7 @@ func (b *Backend) CreateGraphicsPipeline(d gpu.PipelineDescriptor) gpu.Pipeline 
 
 	attachments := desc.colorAttachments()
 	for i, f := range d.ColorFormats {
-		t := mtl4RenderPipelineColorAttachmentDescriptor(arrayObjectAtIndexedSubscript(attachments, uint(i)))
+		t := mtl4RenderPipelineColorAttachmentDescriptor(id(objc.SendOO(objc.ID(attachments), selObjectAtIndexedSubscript, uintptr(uint(i)))))
 		t.setPixelFormat(pixelFormat(f))
 
 		var blend gpu.BlendState
@@ -828,14 +850,14 @@ func (b *Backend) CreateGraphicsPipeline(d gpu.PipelineDescriptor) gpu.Pipeline 
 	// select the depth-stencil state's compare and write behavior below.
 	ps, err := b.compiler.newRenderPipelineState(desc, 0)
 	if err != nil {
-		panic("metal: " + err.Error())
+		panic("gpu/metal: " + err.Error())
 	}
 
 	r := &pipeline{render: ps, depthWrite: d.DepthWrite}
 
 	// bindings() pushes the root to both stages, so the larger expectation governs.
 	reflection := ps.reflection()
-	r.rootSize = max(rootBytes(renderPipelineReflectionVertexBindings(reflection)), rootBytes(renderPipelineReflectionFragmentBindings(reflection)))
+	r.rootSize = max(rootBytes(id(objc.SendO(objc.ID(reflection), selVertexBindings))), rootBytes(id(objc.SendO(objc.ID(reflection), selFragmentBindings))))
 
 	depth := newMTLDepthStencilDescriptor()
 	compare := mtlCompareFunctionAlways
@@ -908,13 +930,13 @@ func (b *Backend) functionConstants(stage stageShader) []specialization.Declarat
 	check(function != 0, "shader has no such entry point")
 	defer release(function)
 
-	values := dictionaryAllValues(functionFunctionConstantsDictionary(function))
+	values := id(objc.SendO(objc.ID(objc.SendO(objc.ID(function), selFunctionConstantsDictionary)), selAllValues))
 	var declarations []specialization.Declaration
-	for i := range arrayCount(values) {
-		c := arrayObjectAtIndex(values, i)
+	for i := range uint(objc.SendO(objc.ID(values), selCount)) {
+		c := id(objc.SendOO(objc.ID(values), selObjectAtIndex, uintptr(i)))
 
 		var kind specialization.Type
-		switch functionConstantType(c) {
+		switch mtlDataType(objc.SendO(objc.ID(c), selType)) {
 		case mtlDataTypeBool:
 			kind = specialization.Bool
 		case mtlDataTypeInt:
@@ -924,12 +946,12 @@ func (b *Backend) functionConstants(stage stageShader) []specialization.Declarat
 		case mtlDataTypeFloat:
 			kind = specialization.Float
 		default:
-			panic(fmt.Sprintf("metal: function constant %s is not a bool, int, uint or float", stringOf(functionConstantName(c))))
+			panic(fmt.Sprintf("gpu/metal: function constant %s is not a bool, int, uint or float", stringOf(id(objc.SendO(objc.ID(c), selName)))))
 		}
 
 		declarations = append(declarations, specialization.Declaration{
-			ID:   uint32(functionConstantIndex(c)),
-			Name: strings.TrimSuffix(stringOf(functionConstantName(c)), "_tmp"),
+			ID:   uint32(uint(objc.SendO(objc.ID(c), selIndex))),
+			Name: strings.TrimSuffix(stringOf(id(objc.SendO(objc.ID(c), selName))), "_tmp"),
 			Type: kind,
 		})
 	}
@@ -937,6 +959,7 @@ func (b *Backend) functionConstants(stage stageShader) []specialization.Declarat
 	return declarations
 }
 
+// DestroyPipeline destroys the pipeline.
 func (b *Backend) DestroyPipeline(p gpu.Pipeline) {
 	resourceOf[*pipeline](b, p).destroy()
 }
@@ -949,11 +972,11 @@ func (b *Backend) CreateSwapchain(surface gpu.Surface, desc gpu.SwapchainDescrip
 	}
 
 	if !slices.Contains(layerFormats, format) {
-		return nil, fmt.Errorf("metal: swapchain format %v is not one a CAMetalLayer presents", format)
+		return nil, fmt.Errorf("gpu/metal: swapchain format %v is not one a CAMetalLayer presents", format)
 	}
 
 	layer := caMetalLayer(surface)
-	check(objectIsKindOfClass(id(layer), class("CAMetalLayer")), "surface must be a CAMetalLayer")
+	check(objc.SendBO(objc.ID(layer), selIsKindOfClass, uintptr(id(classCAMetalLayer))), "surface must be a CAMetalLayer")
 
 	layer.setDevice(b.device)
 	layer.setPixelFormat(pixelFormat(format))
@@ -975,10 +998,13 @@ func (b *Backend) SwapchainFormats(surface gpu.Surface) []gpu.Format {
 	return slices.Clone(layerFormats)
 }
 
+// DestroySwapchain destroys the swapchain. The layer of its surface stays.
 func (b *Backend) DestroySwapchain(s gpu.Swapchain) {
 	resourceOf[*swapchain](b, s).destroy()
 }
 
+// ResizeSwapchain sets the size of the drawables of the swapchain in pixels.
+// It panics while a drawable is acquired.
 func (b *Backend) ResizeSwapchain(s gpu.Swapchain, w, h uint32) {
 	r := resourceOf[*swapchain](b, s)
 	check(r.drawable == 0, "cannot resize with an acquired drawable")
@@ -997,16 +1023,21 @@ func (b *Backend) setDisplaySync(s gpu.Swapchain, mode gpu.PresentMode) {
 	resourceOf[*swapchain](b, s).caMetalLayer.setDisplaySyncEnabled(mode != gpu.PresentImmediate)
 }
 
+// SwapchainSize returns the size of the drawables of the swapchain in pixels.
 func (b *Backend) SwapchainSize(s gpu.Swapchain) (uint32, uint32) {
 	w, h := resourceOf[*swapchain](b, s).caMetalLayer.drawableSize()
 
 	return uint32(w), uint32(h)
 }
 
+// SwapchainFormat returns the pixel format of the swapchain.
 func (b *Backend) SwapchainFormat(s gpu.Swapchain) gpu.Format {
 	return resourceOf[*swapchain](b, s).format
 }
 
+// AcquireNext acquires the next drawable of the swapchain and returns its
+// texture. The fence is nil: the drawable is ready when Present commits. It
+// panics when the layer has no drawable, such as for a hidden window.
 func (b *Backend) AcquireNext(s gpu.Swapchain) (gpu.Texture, gpu.Fence) {
 	r := resourceOf[*swapchain](b, s)
 	check(r.drawable == 0, "drawable already acquired")
@@ -1035,6 +1066,8 @@ func (b *Backend) AcquireNext(s gpu.Swapchain) (gpu.Texture, gpu.Fence) {
 	return tex, nil
 }
 
+// Present commits the command buffer and presents the acquired drawable when
+// the command buffer completes.
 func (b *Backend) Present(s gpu.Swapchain, c gpu.CommandBuffer) {
 	v := b.cmd(c)
 	r := resourceOf[*swapchain](b, s)
@@ -1052,6 +1085,8 @@ func (b *Backend) Present(s gpu.Swapchain, c gpu.CommandBuffer) {
 	fence.wait()
 }
 
+// CreateTimestampPool creates a counter heap with n timestamps, or returns nil
+// for n of 0.
 func (b *Backend) CreateTimestampPool(n uint32) gpu.QueryPool {
 	if n == 0 {
 		return nil
@@ -1078,6 +1113,7 @@ func (b *Backend) CreateTimestampPool(n uint32) gpu.QueryPool {
 	return r
 }
 
+// DestroyTimestampPool destroys the timestamp pool.
 func (b *Backend) DestroyTimestampPool(p gpu.QueryPool) {
 	resourceOf[*queryPool](b, p).destroy()
 }
@@ -1096,9 +1132,9 @@ func (b *Backend) ReadTimestamps(p gpu.QueryPool, n uint32) []uint64 {
 	defer pool.drain()
 
 	data := r.mtl4CounterHeap.resolveCounterRange(0, uint(n))
-	check(data != 0 && uint64(dataLength(data)) >= uint64(n)*8, "timestamp resolve failed")
+	check(data != 0 && uint64(uint(objc.SendO(objc.ID(data), selLength))) >= uint64(n)*8, "timestamp resolve failed")
 
-	values := unsafe.Slice((*uint64)(dataBytes(data)), n)
+	values := unsafe.Slice((*uint64)(objc.SendU(objc.ID(data), selBytes)), n)
 
 	var cpu, gpuNow uint64
 	b.device.sampleTimestamps(&cpu, &gpuNow)
@@ -1126,15 +1162,16 @@ func hostScale() float64 {
 	return float64(numer) / float64(denom)
 }
 
+// TimestampPeriod returns 1: ReadTimestamps returns nanoseconds.
 func (b *Backend) TimestampPeriod() float64 {
 	return 1
 }
 
-// GetMaxDataSize is the largest draw/dispatch data this device accepts, in bytes.
+// MaxDataSize is the largest draw/dispatch data this device accepts, in bytes.
 //
 // Metal's setBytes: is documented for data under 4 KB; past that Apple directs callers
 // to an MTLBuffer instead. There is no queryable device property for it, so the
 // documented threshold is the limit.
-func (b *Backend) GetMaxDataSize() int32 {
+func (b *Backend) MaxDataSize() int32 {
 	return 4096
 }

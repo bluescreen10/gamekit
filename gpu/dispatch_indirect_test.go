@@ -57,8 +57,9 @@ func TestDispatchIndirectRunsWholeWorkgroups(t *testing.T) {
 	}
 }
 
-// A DispatchIndirect whose counts are not three whole uint32s inside the buffer, at a
-// multiple of 4, panics and records nothing: the command buffer still submits.
+// A DispatchIndirect panics and records nothing when its counts are not three
+// whole uint32s inside the buffer, at a multiple of 4. The command buffer still
+// submits.
 func TestDispatchIndirectOutsideItsBufferPanics(t *testing.T) {
 	b := testBackend(t)
 	comp := b.CreateComputePipeline(gpu.ComputePipelineDescriptor{

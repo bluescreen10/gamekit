@@ -30,10 +30,10 @@ func whiteTriangleRoot(t *testing.T, b gpu.Backend) uint64 {
 	return rb.Addr()
 }
 
-// TestMultisampleColorResolve draws a white triangle on black into a 4x target and
-// resolves it. Pixels the edges cross only partly hold some samples of each, so their
-// resolved value lies strictly between black and white; a single-sample render has
-// none.
+// TestMultisampleColorResolve draws a white triangle on black into a 4x target
+// and resolves it. A pixel that an edge crosses only partly holds some samples
+// of each color. So its resolved value is strictly between black and white. A
+// single-sample render has no such pixels.
 func TestMultisampleColorResolve(t *testing.T) {
 	b := testBackend(t)
 
@@ -94,9 +94,10 @@ func TestMultisampleColorResolve(t *testing.T) {
 	}
 }
 
-// TestMultisampleDepthResolve clears a 4x depth buffer to 1, writes 0 under a triangle,
-// and resolves it: each resolved pixel must hold its sample zero's depth, so the far
-// corner reads 1 and the triangle's middle 0.
+// TestMultisampleDepthResolve clears a 4x depth buffer to 1, writes 0 under a
+// triangle, and resolves it. Each resolved pixel must hold the depth of its
+// sample zero. So the far corner reads 1 and the middle of the triangle reads
+// 0.
 func TestMultisampleDepthResolve(t *testing.T) {
 	b := testBackend(t)
 
@@ -155,10 +156,10 @@ func TestMultisampleDepthResolve(t *testing.T) {
 	}
 }
 
-// TestMultisampleResolveInLaterPass writes 4x colour and depth in one pass and resolves
-// both in a later pass that only loads them: a renderer drawing a scene over several
-// passes resolves once they are all done. Every resolved pixel must hold what the first
-// pass wrote.
+// TestMultisampleResolveInLaterPass writes 4x colour and depth in one pass. A
+// later pass only loads them and resolves both. A renderer that draws a scene
+// in several passes resolves when they are all done. Every resolved pixel must
+// hold what the first pass wrote.
 func TestMultisampleResolveInLaterPass(t *testing.T) {
 	b := testBackend(t)
 
@@ -220,12 +221,13 @@ type readSamplesData struct {
 	size, sampleCount uint32
 }
 
-// TestMultisampledTexturesReadPerSample draws a white triangle at depth 0 into a 4x
-// colour target and depth buffer cleared to black and 1, then reads every sample back
-// through the sampled heap from a compute shader. Each sample must hold what was drawn
-// at it: white with depth 0 under the triangle, black with depth 1 outside, and the
-// pixels its edges cross must hold some of each — which only individual samples can
-// show, since a resolve would average them.
+// TestMultisampledTexturesReadPerSample draws a white triangle at depth 0 into
+// a 4x colour target and a 4x depth buffer, cleared to black and 1. A compute
+// shader then reads every sample back through the sampled heap. Each sample
+// must hold what was drawn at it. Under the triangle that is white with depth
+// 0, and outside it is black with depth 1. A pixel that an edge crosses must
+// hold some of each. Only individual samples can show this, because a resolve
+// averages them.
 func TestMultisampledTexturesReadPerSample(t *testing.T) {
 	b := testBackend(t)
 
@@ -299,11 +301,12 @@ func TestMultisampledTexturesReadPerSample(t *testing.T) {
 	t.Logf("%d pixels hold both covered and uncovered samples", partial)
 }
 
-// TestTransientMultisampleResolve draws a white triangle at depth 0 into 4x colour and
-// depth that are transient — they live only within the pass, in tile memory on GPUs
-// that have it — and resolves both as the pass ends. The resolves must be what they are
-// for stored images: the triangle's edges partly covered, black around it, and each
-// pixel's sample zero depth.
+// TestTransientMultisampleResolve draws a white triangle at depth 0 into
+// transient 4x colour and depth. These live only within the pass, in tile
+// memory on GPUs that have it. The pass resolves both as it ends. The resolves
+// must be the same as for stored images. The edges of the triangle are partly
+// covered, there is black around it, and each pixel has the depth of its sample
+// zero.
 func TestTransientMultisampleResolve(t *testing.T) {
 	b := testBackend(t)
 

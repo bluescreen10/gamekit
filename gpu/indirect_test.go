@@ -15,9 +15,10 @@ type drawIndexedIndirect struct {
 	firstInstance                         uint32
 }
 
-// TestComputeIndirect exercises the exact GPU-driven path that failed on gogpu:
-// a compute pass writes the draw args (with atomicAdd on instanceCount) via BDA,
-// a barrier orders compute→indirect, then DrawIndexedIndirect consumes them.
+// TestComputeIndirect tests the GPU-driven path that failed on gogpu. A compute
+// pass writes the draw arguments through BDA, with atomicAdd on instanceCount.
+// A barrier orders compute before indirect. Then DrawIndexedIndirect uses the
+// arguments.
 func TestComputeIndirect(t *testing.T) {
 	b := testBackend(t)
 

@@ -2,11 +2,13 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 type caMetalLayer id
 
 // newCAMetalLayer returns an autoreleased layer from CAMetalLayer.layer.
 func newCAMetalLayer() caMetalLayer {
-	return metalLayerLayer()
+	return caMetalLayer(objc.SendO(classCAMetalLayer, selLayer))
 }
 
 func (l caMetalLayer) release() {
@@ -18,33 +20,34 @@ func (l caMetalLayer) retain() caMetalLayer {
 }
 
 func (l caMetalLayer) setDevice(device mtlDevice) {
-	metalLayerSetDevice(l, device)
+	objc.SendVO(objc.ID(l), selSetDevice, uintptr(device))
 }
 
 func (l caMetalLayer) setPixelFormat(format mtlPixelFormat) {
-	metalLayerSetPixelFormat(l, format)
+	objc.SendVO(objc.ID(l), selSetPixelFormat, uintptr(format))
 }
 
 func (l caMetalLayer) setFramebufferOnly(enabled bool) {
-	metalLayerSetFramebufferOnly(l, enabled)
+	objc.SendVO(objc.ID(l), selSetFramebufferOnly, boolArgument(enabled))
 }
 
 func (l caMetalLayer) setDisplaySyncEnabled(enabled bool) {
-	metalLayerSetDisplaySyncEnabled(l, enabled)
+	objc.SendVO(objc.ID(l), selSetDisplaySyncEnabled, boolArgument(enabled))
 }
 
 func (l caMetalLayer) setContentsScale(scale float64) {
-	metalLayerSetContentsScale(l, scale)
+	objc.SendVD(objc.ID(l), selSetContentsScale, scale)
 }
 
 func (l caMetalLayer) setDrawableSize(width, height float64) {
-	metalLayerSetDrawableSize(l, width, height)
+	objc.SendVS(objc.ID(l), selSetDrawableSize, objc.Size{Width: width, Height: height})
 }
 
 func (l caMetalLayer) drawableSize() (width, height float64) {
-	return metalLayerDrawableSize(l)
+	size := objc.SendS(objc.ID(l), selDrawableSize)
+	return size.Width, size.Height
 }
 
 func (l caMetalLayer) nextDrawable() mtlDrawable {
-	return metalLayerNextDrawable(l)
+	return mtlDrawable(objc.SendO(objc.ID(l), selNextDrawable))
 }

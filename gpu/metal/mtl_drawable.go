@@ -2,6 +2,8 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 // mtlDrawable wraps a CAMetalDrawable, which extends MTLDrawable with a texture.
 type mtlDrawable id
 
@@ -14,9 +16,9 @@ func (d mtlDrawable) retain() mtlDrawable {
 }
 
 func (d mtlDrawable) texture() mtlTexture {
-	return drawableTexture(d)
+	return mtlTexture(objc.SendO(objc.ID(d), selTexture))
 }
 
 func (d mtlDrawable) present() {
-	drawablePresent(d)
+	objc.SendV(objc.ID(d), selPresent)
 }

@@ -11,11 +11,11 @@ import (
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
-// A system tray item is an icon in the notification area of the taskbar,
-// which Shell_NotifyIcon manages through a hidden window. The notification
-// area shows only icons, so an item with a title and no icon shows the first
-// letters of the title as its icon, and an item that wants attention shows a
-// dot on its icon.
+// A system tray item is an icon in the notification area of the taskbar.
+// Shell_NotifyIcon manages it through a hidden window. The notification area
+// shows only icons. So an item with a title and no icon shows the first letters
+// of the title as its icon. An item that wants attention shows a dot on its
+// icon.
 
 const (
 	trayMessage = wmApp + 0x47

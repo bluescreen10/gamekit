@@ -47,9 +47,9 @@ func labelFont(view *nativeView, state *labelView) fontSpec {
 	return view.fontOr(font)
 }
 
-// labelShown returns the text that a label shows: its text shortened at the
-// start or in the middle, which a static control cannot do itself, so that it
-// fits the width of the label.
+// labelShown returns the text that a label shows, so that it fits the width of
+// the label. The text is shortened at the start or in the middle. A static
+// control cannot do this itself.
 func labelShown(view *nativeView, state *labelView) string {
 	text := view.text
 	if (state.truncation != 1 && state.truncation != 2) || view.width <= 0 {
@@ -695,14 +695,6 @@ func (view *nativeView) SetButtonBadge(text string) {
 	view.accessibleDescription = text
 }
 
-// buttonBadge returns the badge of a button.
-func buttonBadge(view *nativeView) string {
-	if parts := buttonPartsOf[view]; parts != nil {
-		return parts.badgeText
-	}
-	return ""
-}
-
 // setButtonText sets the text of a push button or a toggle button.
 func setButtonText(view *nativeView, text string) {
 	view.text = text
@@ -816,9 +808,9 @@ func editText(edit hwnd) []uint16 {
 	return text[:length]
 }
 
-// TextSelection returns the selection of a text view in the code units
-// of the Go layer, which count a line break as one unit where an edit control
-// counts two.
+// TextSelection returns the selection of a text view in the code units of the
+// Go layer. These count a line break as one unit, where an edit control counts
+// two.
 func (view *nativeView) TextSelection() (start, length int) {
 	edit := textControl(view)
 	if edit == 0 {
@@ -875,14 +867,6 @@ type textAreaView struct {
 }
 
 var textAreaStates = map[*nativeView]*textAreaView{}
-
-// textAreaWraps reports whether a text area wraps its lines.
-func textAreaWraps(view *nativeView) bool {
-	if state := textAreaStates[view]; state != nil {
-		return state.wrap
-	}
-	return true
-}
 
 // textAreaTabMovesFocus reports whether Tab moves the focus out of a text
 // area.
@@ -1255,14 +1239,6 @@ func (view *nativeView) ConfigureProgress(indeterminate bool, vertical bool, tex
 	win32SendMessage(bar, pbmSetState, states[state], 0)
 	view.accessibleValue = text
 	win32InvalidateRect(bar, nil, true)
-}
-
-// progressStateOf returns the state of a progress bar.
-func progressStateOf(view *nativeView) int {
-	if state := progressStates[view]; state != nil {
-		return state.state
-	}
-	return 0
 }
 
 func forgetProgress(view *nativeView) {

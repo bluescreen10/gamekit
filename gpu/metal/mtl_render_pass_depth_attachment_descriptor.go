@@ -2,22 +2,16 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 type mtlRenderPassDepthAttachmentDescriptor id
 
-func (d mtlRenderPassDepthAttachmentDescriptor) release() {
-	release(d)
-}
-
-func newMTLRenderPassDepthAttachmentDescriptor() mtlRenderPassDepthAttachmentDescriptor {
-	return mtlRenderPassDepthAttachmentDescriptor(newObject("MTLRenderPassDepthAttachmentDescriptor"))
-}
-
 func (d mtlRenderPassDepthAttachmentDescriptor) setClearDepth(v float64) {
-	renderPassDepthAttachmentDescriptorSetClearDepth(d, v)
+	objc.SendVD(objc.ID(d), selSetClearDepth, v)
 }
 
 func (d mtlRenderPassDepthAttachmentDescriptor) setDepthResolveFilter(v mtlMultisampleDepthResolveFilter) {
-	renderPassDepthAttachmentDescriptorSetDepthResolveFilter(d, v)
+	objc.SendVO(objc.ID(d), selSetDepthResolveFilter, uintptr(v))
 }
 
 func (d mtlRenderPassDepthAttachmentDescriptor) setTexture(t mtlTexture) {

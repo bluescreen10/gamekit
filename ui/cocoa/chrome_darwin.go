@@ -5,6 +5,7 @@ package cocoa
 import (
 	"sync"
 
+	"github.com/bluescreen10/gamekit/internal/objc"
 	"github.com/bluescreen10/gamekit/ui"
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
@@ -20,33 +21,33 @@ type statusBar struct {
 
 var statusBarClass = sync.OnceValue(func() id {
 	layoutViewClass()
-	return defineClass("GKStatusBar", "GKLayoutView", nil,
-		method{"gkAccessibleElement", "o:", func(self id) uintptr {
-			return uintptr(boundObject(self).(*statusBar).label.id)
+	return objc.DefineClass("GKStatusBar", "GKLayoutView", nil,
+		objc.Method{Selector: "gkAccessibleElement", Shape: "o:", Function: func(self id) uintptr {
+			return uintptr(objc.Bound(self).(*statusBar).label.id)
 		}},
-		method{"drawRect:", "v:r", func(self id, _ nsRect) {
-			bounds := boundObject(self).(*statusBar).view.bounds()
+		objc.Method{Selector: "drawRect:", Shape: "v:r", Function: func(self id, _ nsRect) {
+			bounds := objc.Bound(self).(*statusBar).view.bounds()
 			namedColor("windowBackgroundColor").setFill()
 			fillRect(bounds)
 			namedColor("separatorColor").setFill()
-			fillRect(makeRect(0, 0, bounds.size.width, 1))
+			fillRect(objc.MakeRect(0, 0, bounds.Size.Width, 1))
 		}},
-		method{"layout", "v:", func(self id) {
-			superSendV(self, layoutViewClass(), selector("layout"))
-			bar := boundObject(self).(*statusBar)
+		objc.Method{Selector: "layout", Shape: "v:", Function: func(self id) {
+			objc.SuperSendV(self, layoutViewClass(), selLayout)
+			bar := objc.Bound(self).(*statusBar)
 			bounds := bar.view.bounds()
 			size := bar.label.fittingSize()
-			bar.label.setFrame(makeRect(8, (bounds.size.height-size.height)/2+0.5, max(0, bounds.size.width-16),
-				size.height))
+			bar.label.setFrame(objc.MakeRect(8, (bounds.Size.Height-size.Height)/2+0.5, max(0, bounds.Size.Width-16),
+				size.Height))
 		}},
-		method{"fittingSize", "s:", func(self id) nsSize {
-			return nsSize{width: boundObject(self).(*statusBar).label.fittingSize().width + 16, height: 22}
+		objc.Method{Selector: "fittingSize", Shape: "s:", Function: func(self id) nsSize {
+			return nsSize{Width: objc.Bound(self).(*statusBar).label.fittingSize().Width + 16, Height: 22}
 		}},
 	)
 })
 
 func (win *nativeWindow) NewStatusBar(text string) component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	view := newView(statusBarClass(), nsRect{})
 	bar := &statusBar{view: view, label: labelWithString(text)}
 	bar.label.setFont(systemFontOfSize(smallSystemFontSize()))
@@ -55,15 +56,15 @@ func (win *nativeWindow) NewStatusBar(text string) component.NativeView {
 	bar.label.setAccessibilityRole("NSAccessibilityStaticTextRole")
 	view.setAccessibilityRole("NSAccessibilityGroupRole")
 	view.addSubview(bar.label.nsView)
-	bindObject(view.id, bar)
+	objc.Bind(view.id, bar)
 	return componentView(win.adoptNewView(view))
 }
 
 // SetStatus sets the text of a status bar, and tells assistive technologies
 // that it changed.
 func (view *nativeView) SetStatus(text string) {
-	defer autoreleasePool()()
-	bar, ok := boundObject(view.object).(*statusBar)
+	defer objc.AutoreleasePool()()
+	bar, ok := objc.Bound(view.object).(*statusBar)
 	if !ok {
 		return
 	}
@@ -84,27 +85,27 @@ type commandBar struct {
 
 var commandBarClass = sync.OnceValue(func() id {
 	layoutViewClass()
-	return defineClass("GKCommandBar", "GKLayoutView", nil,
-		method{"activate:", "v:o", sendAction},
-		method{"chooseOverflow:", "v:o", func(self id, sender uintptr) {
-			item := id(sendO(id(sender), selector("selectedItem")))
-			identifier := nsString{nsObject{id(sendO(item, selector("representedObject")))}}
+	return objc.DefineClass("GKCommandBar", "GKLayoutView", nil,
+		objc.Method{Selector: "activate:", Shape: "v:o", Function: sendAction},
+		objc.Method{Selector: "chooseOverflow:", Shape: "v:o", Function: func(self id, sender uintptr) {
+			item := id(objc.SendO(id(sender), selSelectedItem))
+			identifier := nsString{nsObject{id(objc.SendO(item, selRepresentedObject))}}
 			if !identifier.isNil() {
 				sendFromView(self, component.ActionEvent{ID: identifier.goString()})
 			}
 		}},
-		method{"layout", "v:", func(self id) {
-			superSendV(self, layoutViewClass(), selector("layout"))
-			boundObject(self).(*commandBar).layout()
+		objc.Method{Selector: "layout", Shape: "v:", Function: func(self id) {
+			objc.SuperSendV(self, layoutViewClass(), selLayout)
+			objc.Bound(self).(*commandBar).layout()
 		}},
-		method{"fittingSize", "s:", func(self id) nsSize {
+		objc.Method{Selector: "fittingSize", Shape: "s:", Function: func(self id) nsSize {
 			width, height := 0.0, 0.0
-			for _, button := range boundObject(self).(*commandBar).buttons {
+			for _, button := range objc.Bound(self).(*commandBar).buttons {
 				size := button.fittingSize()
-				width += size.width + 4
-				height = max(height, size.height)
+				width += size.Width + 4
+				height = max(height, size.Height)
 			}
-			return nsSize{width: max(0, width-4), height: height}
+			return nsSize{Width: max(0, width-4), Height: height}
 		}},
 	)
 })
@@ -113,13 +114,13 @@ var commandBarClass = sync.OnceValue(func() id {
 // menu.
 func (bar *commandBar) layout() {
 	bounds := bar.view.bounds()
-	available := bounds.size.width
-	overflowWidth := bar.overflow.fittingSize().width
-	menu := id(sendO(bar.overflow.id, selector("menu")))
-	sendV(menu, selector("removeAllItems"))
-	first := id(sendOOOO(menu, selector("addItemWithTitle:action:keyEquivalent:"), uintptr(newString("").id), 0,
+	available := bounds.Size.Width
+	overflowWidth := bar.overflow.fittingSize().Width
+	menu := id(objc.SendO(bar.overflow.id, selMenu))
+	objc.SendV(menu, selRemoveAllItems)
+	first := id(objc.SendOOOO(menu, selAddItemWithTitleActionKeyEquivalent, uintptr(newString("").id), 0,
 		uintptr(newString("").id)))
-	sendVO(first, selector("setImage:"), uintptr(systemSymbol("ellipsis", "More").id))
+	objc.SendVO(first, selSetImage, uintptr(systemSymbol("ellipsis", "More").id))
 	x, isOverflowing := 0.0, false
 	for i, button := range bar.buttons {
 		size := button.fittingSize()
@@ -127,52 +128,52 @@ func (bar *commandBar) layout() {
 		if i == len(bar.buttons)-1 {
 			reserve = 0
 		}
-		if isOverflowing || x+size.width+reserve > available {
+		if isOverflowing || x+size.Width+reserve > available {
 			isOverflowing = true
 			button.setHidden(true)
 			title := button.title()
 			if title == "" {
-				title = nsString{nsObject{id(sendO(button.id, selector("toolTip")))}}.goString()
+				title = nsString{nsObject{id(objc.SendO(button.id, selToolTip))}}.goString()
 			}
-			item := id(sendOOOO(menu, selector("addItemWithTitle:action:keyEquivalent:"), uintptr(newString(title).id),
+			item := id(objc.SendOOOO(menu, selAddItemWithTitleActionKeyEquivalent, uintptr(newString(title).id),
 				0, uintptr(newString("").id)))
-			sendVO(item, selector("setRepresentedObject:"), uintptr(newString(button.identifier()).id))
-			sendVO(item, selector("setEnabled:"), boolArgument(button.isEnabled()))
+			objc.SendVO(item, selSetRepresentedObject, uintptr(newString(button.identifier()).id))
+			objc.SendVO(item, selSetEnabled, boolArgument(button.isEnabled()))
 			continue
 		}
 		button.setHidden(false)
-		button.setFrame(makeRect(x, (bounds.size.height-size.height)/2, size.width, size.height))
-		x += size.width + 4
+		button.setFrame(objc.MakeRect(x, (bounds.Size.Height-size.Height)/2, size.Width, size.Height))
+		x += size.Width + 4
 	}
 	bar.overflow.setHidden(!isOverflowing)
 	size := bar.overflow.fittingSize()
-	bar.overflow.setFrame(makeRect(min(x, available-size.width), (bounds.size.height-size.height)/2, size.width,
-		size.height))
+	bar.overflow.setFrame(objc.MakeRect(min(x, available-size.Width), (bounds.Size.Height-size.Height)/2, size.Width,
+		size.Height))
 }
 
 func (win *nativeWindow) NewCommandBar() component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	view := newView(commandBarClass(), nsRect{})
 	bar := &commandBar{view: view}
-	object := id(sendO(classNamed("NSPopUpButton"), selector("alloc")))
-	object = id(sendORO(object, selector("initWithFrame:pullsDown:"), nsRect{}, 1))
+	object := id(objc.SendO(classNSPopUpButton, selAlloc))
+	object = id(objc.SendORO(object, selInitWithFramePullsDown, nsRect{}, 1))
 	bar.overflow = nsButton{nsControl{nsView{nsResponder{nsObject{object}}}}}
 	bar.overflow.autorelease()
 	bar.overflow.setBordered(false)
 	bar.overflow.setTarget(view.id)
-	bar.overflow.setAction(selector("chooseOverflow:"))
+	bar.overflow.setAction(selChooseOverflow)
 	bar.overflow.setHidden(true)
 	view.setAccessibilityRole("NSAccessibilityToolbarRole")
 	view.addSubview(bar.overflow.nsView)
-	bindObject(view.id, bar)
+	objc.Bind(view.id, bar)
 	return componentView(win.adoptNewView(view))
 }
 
 // SetCommandBarActions replaces the actions of a command bar. A compact bar
 // shows only the icons of the actions that have one.
 func (view *nativeView) SetCommandBarActions(actions []ui.Action, isCompact bool) {
-	defer autoreleasePool()()
-	bar, ok := boundObject(view.object).(*commandBar)
+	defer objc.AutoreleasePool()()
+	bar, ok := objc.Bound(view.object).(*commandBar)
 	if !ok {
 		return
 	}
@@ -194,7 +195,7 @@ func (view *nativeView) SetCommandBarActions(actions []ui.Action, isCompact bool
 		if isCompact && !icon.isNil() {
 			title = ""
 		}
-		button := buttonWithTitle(title, bar.view.id, selector("activate:"))
+		button := buttonWithTitle(title, bar.view.id, selActivate)
 		button.setIdentifier(action.ID)
 		button.setImage(icon)
 		position := nsImageLeading
@@ -204,7 +205,7 @@ func (view *nativeView) SetCommandBarActions(actions []ui.Action, isCompact bool
 		case isCompact:
 			position = nsImageOnly
 		}
-		sendVO(button.id, selector("setImagePosition:"), uintptr(position))
+		objc.SendVO(button.id, selSetImagePosition, uintptr(position))
 		button.setBezelStyle(nsBezelStyleAccessoryBarAction)
 		button.setToolTip(action.Text)
 		button.setAccessibilityLabel(action.Text)

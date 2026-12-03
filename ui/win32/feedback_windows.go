@@ -153,8 +153,8 @@ func (view *nativeView) Announce(text string, priority int) {
 
 // ---- Info bar ----
 //
-// An info bar is a band in the color of its severity with an icon, a title, a
-// message, its actions, and a close button.
+// An info bar is a band in the color of its severity. It has an icon, a title,
+// a message, its actions and a close button.
 
 type infoBarExtension struct {
 	baseExtension
@@ -393,8 +393,8 @@ func (tooltip *nativeTooltip) Hide() {
 // ---- Toast ----
 //
 // A toast is a message that floats above the bottom of the content of a window
-// for a while: a dark band with the message and its actions, in the style of
-// the notifications of Windows.
+// for a while. It is a dark band with the message and its actions, in the style
+// of the notifications of Windows.
 
 type nativeToast struct {
 	receiver component.EventReceiver
@@ -526,8 +526,8 @@ func (toast *nativeToast) Release() {
 
 // ---- Badge ----
 //
-// A badge is a count or a short text in a pill in the color of its severity,
-// which Windows has no control for.
+// A badge is a count or a short text in a pill in the color of its severity.
+// Windows has no control for it.
 
 type badgeExtension struct {
 	baseExtension

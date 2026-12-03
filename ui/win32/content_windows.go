@@ -164,9 +164,9 @@ func (d *documentExtension) themeChanged(view *nativeView) {
 	}
 }
 
-// link returns the URL of the link in a range of a document: the field
-// instruction of an RTF hyperlink, the URL of a Markdown link with the text, or
-// the text.
+// link returns the URL of the link in a range of a document. This is the field
+// instruction of an RTF hyperlink, or the URL of a Markdown link with the text.
+// Otherwise it is the text.
 func (d *documentExtension) link(chars charRange) string {
 	buffer := make([]uint16, max(chars.cpMax-chars.cpMin+1, 1))
 	request := textRange{chrg: chars, lpstrText: &buffer[0]}
@@ -339,9 +339,10 @@ func (view *nativeView) SetDocumentRTF(rtf []byte) bool {
 
 // ---- Markdown ----
 //
-// The renderer covers CommonMark blocks (headings, paragraphs, block quotes,
-// lists, code blocks, and thematic breaks) and inlines (emphasis, strong
-// emphasis, code spans, and links), and writes them as RTF.
+// The renderer covers CommonMark blocks and inlines, and writes them as RTF.
+// The blocks are headings, paragraphs, block quotes, lists, code blocks and
+// thematic breaks. The inlines are emphasis, strong emphasis, code spans and
+// links.
 
 func rtfText(out *strings.Builder, text string) {
 	for _, unit := range utf16.Encode([]rune(text)) {
@@ -751,8 +752,8 @@ func (view *nativeView) SetVectorImage(data []byte, label string) (width, height
 //
 // An animated image draws its frames in turn, on a timer.
 
-// animationFrame is a frame of an animated image: its pixels, how long it
-// shows, and the bitmap of Direct2D for it, made when it first paints.
+// animationFrame is a frame of an animated image. It has its pixels, the time
+// that it shows, and its Direct2D bitmap, which the first paint makes.
 type animationFrame struct {
 	pixels        []byte
 	width, height int
@@ -1158,7 +1159,7 @@ func (view *nativeView) ReleaseVideo() {
 //
 // A web view is WebView2 with the WebView2 Runtime that Windows includes. The
 // backend loads the runtime from where Windows installs it, as the loader
-// library of the WebView2 SDK does, so the program needs no library beside it.
+// library of the WebView2 SDK does. So the program needs no library beside it.
 // Its data folder is in the local application data of the user, because the
 // folder of the executable can be read-only.
 

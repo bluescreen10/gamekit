@@ -7,10 +7,10 @@ import "testing"
 // failed rather than found a small device.
 func TestMaxDataSizeIsUsable(t *testing.T) {
 	b := testBackend(t)
-	got := b.GetMaxDataSize()
+	got := b.MaxDataSize()
 	if got < 128 {
-		t.Fatalf("GetMaxDataSize = %d, below Vulkan's guaranteed 128-byte minimum — "+
+		t.Fatalf("MaxDataSize = %d, below Vulkan's guaranteed 128-byte minimum — "+
 			"the limit was probably not queried", got)
 	}
-	t.Logf("GetMaxDataSize = %d", got)
+	t.Logf("MaxDataSize = %d", got)
 }

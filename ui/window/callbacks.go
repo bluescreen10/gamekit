@@ -15,12 +15,14 @@ import (
 	"github.com/bluescreen10/gamekit/ui"
 )
 
-// Event callbacks, in the GLFW shape: register one per window, and it is invoked from
-// PollEvents on the goroutine that called it. A nil callback removes the previous one.
+// Event callbacks, in the shape of GLFW. Register one for each window.
+// PollEvents calls it on the goroutine that called PollEvents. A nil callback
+// removes the previous one.
 //
-// Callbacks report things polling cannot: the characters a keystroke actually produced
-// (which depend on layout and dead keys), auto-repeat at the rate the OS is configured
-// for, scroll deltas, and events that begin and end inside a single frame.
+// Callbacks report things that polling cannot. These are the characters that a
+// keystroke produced, which depend on the layout and dead keys. They also
+// include auto-repeat at the rate that the OS sets, scroll deltas, and events
+// that begin and end inside a single frame.
 type (
 	// KeyCallback receives physical key transitions. scancode is the raw
 	// platform-specific code, for keys with no portable identity.
@@ -91,16 +93,16 @@ func (w *Window) SetPointerButtonCallback(cb PointerButtonCallback) PointerButto
 	return previous
 }
 
-// windowFromHandle resolves the cgo.Handle the C layer was given back to its *Window.
+// windowFromHandle gives the *Window of the cgo.Handle that the C layer got.
 //
-// A handle rather than the native pointer, for two reasons: C may not store a Go
-// pointer at all, and handles are never reused, so one can never come to name a
-// different window the way a recycled address could.
+// The C layer gets a handle and not the native pointer, for two reasons. C must
+// not store a Go pointer at all. Handles are never reused, so a handle can
+// never name a different window, as a recycled address can.
 //
-// Note that Handle.Value panics on a handle that has been deleted — it does not return
-// nil. Destroy therefore clears the C-side handle to zero BEFORE releasing the Go one,
-// so anything still dispatching sees zero and stops here. That ordering is what makes
-// this safe, not any tolerance for stale handles.
+// Handle.Value panics on a deleted handle. It does not return nil. So Destroy
+// sets the C-side handle to zero BEFORE it releases the Go handle. Then a
+// dispatch that is still running sees zero and stops here. That order makes
+// this safe. The code does not accept stale handles.
 func windowFromHandle(h C.uintptr_t) *Window {
 	if h == 0 {
 		// Either the window is mid-construction and has no handle yet, or it has been

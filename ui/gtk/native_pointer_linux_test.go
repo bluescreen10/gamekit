@@ -17,14 +17,14 @@ func TestGTKPointerInitialState(t *testing.T) {
 		t.Fatal(gtkTestWindowError)
 	}
 	for _, button := range []pointer.Button{pointer.ButtonLeft, pointer.ButtonRight, pointer.ButtonMiddle} {
-		if action := gtkTestWindow.GetPointerButton(button); action != pointer.Released {
+		if action := gtkTestWindow.PointerButtonState(button); action != pointer.Released {
 			t.Errorf("button %v = %v on a new window, want Released", button, action)
 		}
 	}
-	if x, y := gtkTestWindow.GetScroll(); x != 0 || y != 0 {
+	if x, y := gtkTestWindow.ScrollOffset(); x != 0 || y != 0 {
 		t.Errorf("scroll = (%v, %v) on a new window, want (0, 0)", x, y)
 	}
-	if mode := gtkTestWindow.GetPointerMode(); mode != pointer.Normal {
+	if mode := gtkTestWindow.PointerMode(); mode != pointer.Normal {
 		t.Errorf("cursor mode = %v on a new window, want Normal", mode)
 	}
 }
@@ -36,19 +36,19 @@ func TestGTKPointerButtonOutOfRange(t *testing.T) {
 		t.Fatal(gtkTestWindowError)
 	}
 	for _, button := range []pointer.Button{-1, pointer.ButtonCount, pointer.ButtonCount + 100} {
-		if action := gtkTestWindow.GetPointerButton(button); action != pointer.Released {
+		if action := gtkTestWindow.PointerButtonState(button); action != pointer.Released {
 			t.Errorf("out-of-range button %v = %v, want Released", button, action)
 		}
 	}
 }
 
-// TestGTKPointerModeRoundTrips checks the mode actually reaches the native layer and
-// comes back.
+// TestGTKPointerModeRoundTrips checks that the mode reaches the native layer
+// and comes back.
 //
-// Disabled is deliberately not exercised: it calls
-// CGAssociateMouseAndMouseCursorPosition(false), which detaches the pointer for the
-// whole system, and a test that failed midway would leave the developer's mouse frozen.
-// Hidden takes the same path through gkGTKWindowSetCursorMode without that risk.
+// The test does not set Disabled. Disabled confines the pointer to the window.
+// A test that failed midway could leave the mouse of the developer confined.
+// Hidden takes the same path through SetCursorMode of the native window without
+// that risk.
 func TestGTKPointerModeRoundTrips(t *testing.T) {
 	if gtkTestWindowError != nil {
 		t.Fatal(gtkTestWindowError)
@@ -56,23 +56,24 @@ func TestGTKPointerModeRoundTrips(t *testing.T) {
 	defer gtkTestWindow.EnablePointer()
 
 	gtkTestWindow.SetPointerMode(pointer.Hidden)
-	if mode := gtkTestWindow.GetPointerMode(); mode != pointer.Hidden {
+	if mode := gtkTestWindow.PointerMode(); mode != pointer.Hidden {
 		t.Fatalf("cursor mode = %v after SetPointerMode(Hidden)", mode)
 	}
 	gtkTestWindow.EnablePointer()
-	if mode := gtkTestWindow.GetPointerMode(); mode != pointer.Normal {
+	if mode := gtkTestWindow.PointerMode(); mode != pointer.Normal {
 		t.Fatalf("cursor mode = %v after EnablePointer", mode)
 	}
 }
 
-// TestGTKCallbacksRegisterOnANativeWindow: callbacks must attach to and detach from a
-// real native window, not just the zero value the portable tests use.
+// TestGTKCallbacksRegisterOnANativeWindow: callbacks must attach to and detach
+// from a real native window, not only the zero value that the portable tests
+// use.
 //
-// It stops short of calling PollEvents, which would be the interesting half: GTK
-// runs on the thread that created the first window (see Window's doc comment), and Go
-// runs every test function on another goroutine, so polling here would use GTK from
-// the wrong thread rather than test anything. Exercising a real event round trip needs a harness that
-// drives the loop from TestMain.
+// The test does not call PollEvents. GTK runs on the thread that created the
+// first window, as the doc comment of Window says. Go runs every test function
+// on another goroutine. So polling here uses GTK from the wrong thread, and
+// tests nothing. A real event round trip needs a harness that runs the loop
+// from TestMain.
 func TestGTKCallbacksRegisterOnANativeWindow(t *testing.T) {
 	if gtkTestWindowError != nil {
 		t.Fatal(gtkTestWindowError)

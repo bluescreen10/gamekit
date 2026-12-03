@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/bluescreen10/gamekit/internal/objc"
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
@@ -35,8 +36,8 @@ func (view *nativeView) AddChild(childValue component.NativeView) {
 		return
 	}
 	container := nsView{nsResponder{nsObject{view.object}}}
-	if container.respondsToSelector(selector("gkContentView")) {
-		container = nsView{nsResponder{nsObject{id(sendO(container.id, selector("gkContentView")))}}}
+	if container.respondsToSelector(selGkContentView) {
+		container = nsView{nsResponder{nsObject{id(objc.SendO(container.id, selGkContentView))}}}
 	}
 	subview := nsView{nsResponder{nsObject{child.object}}}
 	subview.removeFromSuperview()
@@ -54,50 +55,50 @@ type groupBox struct {
 }
 
 var groupBoxClass = sync.OnceValue(func() id {
-	return defineClass("GKGroupBox", "NSBox", nil,
-		method{"gkContentView", "o:", func(self id) uintptr {
-			return uintptr(boundObject(self).(*groupBox).body.id)
+	return objc.DefineClass("GKGroupBox", "NSBox", nil,
+		objc.Method{Selector: "gkContentView", Shape: "o:", Function: func(self id) uintptr {
+			return uintptr(objc.Bound(self).(*groupBox).body.id)
 		}},
 	)
 })
 
 // groupBoxOf returns the state of a group box, or nil.
 func groupBoxOf(view *nativeView) *groupBox {
-	state, _ := boundObject(view.object).(*groupBox)
+	state, _ := objc.Bound(view.object).(*groupBox)
 	return state
 }
 
 func (win *nativeWindow) NewGroupBox(title, subtitle string) component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	const (
 		nsBoxPrimary = 0
 		nsAtTop      = 2
 	)
 	box := newView(groupBoxClass(), nsRect{})
-	sendVO(box.id, selector("setBoxType:"), nsBoxPrimary)
-	sendVO(box.id, selector("setTitlePosition:"), nsAtTop)
+	objc.SendVO(box.id, selSetBoxType, nsBoxPrimary)
+	objc.SendVO(box.id, selSetTitlePosition, nsAtTop)
 	state := &groupBox{box: box, body: newLayoutView(nsRect{}),
 		subtitle: wrappingLabelWithString("")}
 	state.body.autorelease()
 	state.subtitle.setTextColor(namedColor("secondaryLabelColor"))
 	state.subtitle.setFont(systemFontOfSize(smallSystemFontSize()))
 	state.body.addSubview(state.subtitle.nsView)
-	sendVO(box.id, selector("setContentView:"), uintptr(state.body.id))
-	bindObject(box.id, state)
+	objc.SendVO(box.id, selSetContentView, uintptr(state.body.id))
+	objc.Bind(box.id, state)
 	state.set(title, subtitle)
 	return componentView(win.adoptNewView(box))
 }
 
 // set sets the title and the subtitle. An empty subtitle hides it.
 func (state *groupBox) set(title, subtitle string) {
-	sendVO(state.box.id, selector("setTitle:"), uintptr(newString(title).id))
+	objc.SendVO(state.box.id, selSetTitle, uintptr(newString(title).id))
 	state.box.setAccessibilityLabel(title)
 	state.subtitle.setStringValue(subtitle)
 	state.subtitle.setHidden(subtitle == "")
 }
 
 func (view *nativeView) SetGroupBoxTitle(title, subtitle string) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	if state := groupBoxOf(view); state != nil {
 		state.set(title, subtitle)
 	}
@@ -111,9 +112,9 @@ func (view *nativeView) GroupBoxChrome() (width, height int) {
 		return 0, 0
 	}
 	frame := state.box.frame()
-	content := nsView{nsResponder{nsObject{id(sendO(state.box.id, selector("contentView")))}}}.frame().size
-	return int(math.Ceil(max(16, frame.size.width-content.width))),
-		int(math.Ceil(max(28, frame.size.height-content.height)))
+	content := nsView{nsResponder{nsObject{id(objc.SendO(state.box.id, selContentView))}}}.frame().Size
+	return int(math.Ceil(max(16, frame.Size.Width-content.Width))),
+		int(math.Ceil(max(28, frame.Size.Height-content.Height)))
 }
 
 // GroupBoxSubtitleHeight returns the height that the subtitle takes above
@@ -123,11 +124,11 @@ func (view *nativeView) GroupBoxSubtitleHeight(width int) int {
 	if state == nil || state.subtitle.isHidden() {
 		return 0
 	}
-	previous := sendD(state.subtitle.id, selector("preferredMaxLayoutWidth"))
+	previous := objc.SendD(state.subtitle.id, selPreferredMaxLayoutWidth)
 	state.subtitle.setPreferredMaxLayoutWidth(max(0, float64(width)-8))
 	text := state.subtitle.fittingSize()
 	state.subtitle.setPreferredMaxLayoutWidth(previous)
-	return int(math.Ceil(text.height + 6))
+	return int(math.Ceil(text.Height + 6))
 }
 
 // GroupBoxBody returns the size of the area inside the box, and the distance
@@ -137,16 +138,16 @@ func (view *nativeView) GroupBoxBody() (width, height, top int) {
 	if state == nil {
 		return 0, 0, 0
 	}
-	sendV(state.box.id, selector("layoutSubtreeIfNeeded"))
-	size := nsView{nsResponder{nsObject{id(sendO(state.box.id, selector("contentView")))}}}.frame().size
+	objc.SendV(state.box.id, selLayoutSubtreeIfNeeded)
+	size := nsView{nsResponder{nsObject{id(objc.SendO(state.box.id, selContentView))}}}.frame().Size
 	subtitle := 0.0
 	if !state.subtitle.isHidden() {
-		state.subtitle.setPreferredMaxLayoutWidth(max(0, size.width-8))
+		state.subtitle.setPreferredMaxLayoutWidth(max(0, size.Width-8))
 		text := state.subtitle.fittingSize()
-		state.subtitle.setFrame(makeRect(4, 2, max(0, size.width-8), text.height))
-		subtitle = text.height + 6
+		state.subtitle.setFrame(objc.MakeRect(4, 2, max(0, size.Width-8), text.Height))
+		subtitle = text.Height + 6
 	}
-	return int(math.Floor(size.width)), int(math.Floor(size.height)), int(math.Ceil(subtitle))
+	return int(math.Floor(size.Width)), int(math.Floor(size.Height)), int(math.Ceil(subtitle))
 }
 
 // ---- Split view ----
@@ -165,11 +166,11 @@ type splitView struct {
 
 // arrangedPanes returns the panes of the split view.
 func (state *splitView) arrangedPanes() []id {
-	return nsArray{nsObject{id(sendO(state.split.id, selector("arrangedSubviews")))}}.objects()
+	return nsArray{nsObject{id(objc.SendO(state.split.id, selArrangedSubviews))}}.objects()
 }
 
 func (state *splitView) isVertical() bool {
-	return sendB(state.split.id, selector("isVertical"))
+	return objc.SendB(state.split.id, selIsVertical)
 }
 
 // minimum returns the minimum size of the pane at index.
@@ -181,41 +182,39 @@ func (state *splitView) minimum(index int) float64 {
 }
 
 var splitViewClass = sync.OnceValue(func() id {
-	return defineClass("GKSplitView", "NSSplitView", []string{"NSSplitViewDelegate"},
-		method{"splitView:constrainMinCoordinate:ofSubviewAt:", "d:odo",
-			func(self id, _ uintptr, proposed float64, index uintptr) float64 {
-				state := boundObject(self).(*splitView)
-				start := 0.0
-				if panes := state.arrangedPanes(); int(index) < len(panes) {
-					frame := (nsView{nsResponder{nsObject{panes[index]}}}).frame()
-					start = frame.origin.y
-					if state.isVertical() {
-						start = frame.origin.x
-					}
-				}
-				return max(proposed, start+state.minimum(int(index)))
-			}},
-		method{"splitView:constrainMaxCoordinate:ofSubviewAt:", "d:odo",
-			func(self id, _ uintptr, proposed float64, index uintptr) float64 {
-				state := boundObject(self).(*splitView)
-				panes := state.arrangedPanes()
-				if int(index)+1 >= len(panes) {
-					return proposed
-				}
-				next := (nsView{nsResponder{nsObject{panes[index+1]}}}).frame()
-				end := next.origin.y + next.size.height
+	return objc.DefineClass("GKSplitView", "NSSplitView", []string{"NSSplitViewDelegate"},
+		objc.Method{Selector: "splitView:constrainMinCoordinate:ofSubviewAt:", Shape: "d:odo", Function: func(self id, _ uintptr, proposed float64, index uintptr) float64 {
+			state := objc.Bound(self).(*splitView)
+			start := 0.0
+			if panes := state.arrangedPanes(); int(index) < len(panes) {
+				frame := (nsView{nsResponder{nsObject{panes[index]}}}).frame()
+				start = frame.Origin.Y
 				if state.isVertical() {
-					end = next.origin.x + next.size.width
+					start = frame.Origin.X
 				}
-				thickness := sendD(self, selector("dividerThickness"))
-				return min(proposed, end-state.minimum(int(index)+1)-thickness)
-			}},
-		method{"splitView:canCollapseSubview:", "b:oo", func(self id, _, subview uintptr) bool {
-			state := boundObject(self).(*splitView)
+			}
+			return max(proposed, start+state.minimum(int(index)))
+		}},
+		objc.Method{Selector: "splitView:constrainMaxCoordinate:ofSubviewAt:", Shape: "d:odo", Function: func(self id, _ uintptr, proposed float64, index uintptr) float64 {
+			state := objc.Bound(self).(*splitView)
+			panes := state.arrangedPanes()
+			if int(index)+1 >= len(panes) {
+				return proposed
+			}
+			next := (nsView{nsResponder{nsObject{panes[index+1]}}}).frame()
+			end := next.Origin.Y + next.Size.Height
+			if state.isVertical() {
+				end = next.Origin.X + next.Size.Width
+			}
+			thickness := objc.SendD(self, selDividerThickness)
+			return min(proposed, end-state.minimum(int(index)+1)-thickness)
+		}},
+		objc.Method{Selector: "splitView:canCollapseSubview:", Shape: "b:oo", Function: func(self id, _, subview uintptr) bool {
+			state := objc.Bound(self).(*splitView)
 			index := slices.Index(state.arrangedPanes(), id(subview))
 			return index >= 0 && index < len(state.panes) && state.panes[index].isCollapsible
 		}},
-		method{"splitViewDidResizeSubviews:", "v:o", func(self id, _ uintptr) {
+		objc.Method{Selector: "splitViewDidResizeSubviews:", Shape: "v:o", Function: func(self id, _ uintptr) {
 			sendFromView(self, component.LayoutChangeEvent{})
 		}},
 	)
@@ -223,34 +222,34 @@ var splitViewClass = sync.OnceValue(func() id {
 
 // splitViewOf returns the state of a split view, or nil.
 func splitViewOf(view *nativeView) *splitView {
-	state, _ := boundObject(view.object).(*splitView)
+	state, _ := objc.Bound(view.object).(*splitView)
 	return state
 }
 
 func (win *nativeWindow) NewSplitView(isHorizontal bool, count int) component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	const (
 		nsSplitViewDividerStyleThin = 2
 		nsLayoutPriorityDefaultLow  = 250
 	)
-	split := newView(splitViewClass(), makeRect(0, 0, 400, 300))
-	sendVO(split.id, selector("setVertical:"), boolArgument(isHorizontal))
-	sendVO(split.id, selector("setDividerStyle:"), nsSplitViewDividerStyleThin)
+	split := newView(splitViewClass(), objc.MakeRect(0, 0, 400, 300))
+	objc.SendVO(split.id, selSetVertical, boolArgument(isHorizontal))
+	objc.SendVO(split.id, selSetDividerStyle, nsSplitViewDividerStyleThin)
 	state := &splitView{split: split, panes: make([]splitPane, count)}
-	bindObject(split.id, state)
+	objc.Bind(split.id, state)
 	for i := range count {
-		pane := newClipView(makeRect(0, 0, 100, 100))
+		pane := newClipView(objc.MakeRect(0, 0, 100, 100))
 		pane.autorelease()
-		sendVO(split.id, selector("addArrangedSubview:"), uintptr(pane.id))
+		objc.SendVO(split.id, selAddArrangedSubview, uintptr(pane.id))
 		// The last pane takes the change when the split view resizes, as in
 		// GTK. The other panes keep their size.
 		priority := float32(nsLayoutPriorityDefaultLow + 10)
 		if i == count-1 {
 			priority = nsLayoutPriorityDefaultLow
 		}
-		sendVFO(split.id, selector("setHoldingPriority:forSubviewAtIndex:"), priority, uintptr(i))
+		objc.SendVFO(split.id, selSetHoldingPriorityForSubviewAtIndex, priority, uintptr(i))
 	}
-	sendVO(split.id, selector("setDelegate:"), uintptr(split.id))
+	objc.SendVO(split.id, selSetDelegate, uintptr(split.id))
 	return componentView(win.adoptNewView(split))
 }
 
@@ -286,7 +285,7 @@ func (state *splitView) paneFrame(index int) nsRect {
 	pane := nsView{nsResponder{nsObject{panes[index]}}}
 	frame := pane.frame()
 	if pane.isHidden() {
-		frame.size = nsSize{}
+		frame.Size = nsSize{}
 	}
 	return frame
 }
@@ -298,8 +297,8 @@ func (view *nativeView) PaneFrame(index int) (x, y, width, height int) {
 		return 0, 0, 0, 0
 	}
 	frame := state.paneFrame(index)
-	return int(frame.origin.x), int(frame.origin.y), int(math.Floor(frame.size.width)),
-		int(math.Floor(frame.size.height))
+	return int(frame.Origin.X), int(frame.Origin.Y), int(math.Floor(frame.Size.Width)),
+		int(math.Floor(frame.Size.Height))
 }
 
 // DividerPosition returns the position of the divider after the pane at
@@ -315,16 +314,16 @@ func (view *nativeView) DividerPosition(index int) float64 {
 	}
 	frame := (nsView{nsResponder{nsObject{panes[index]}}}).frame()
 	if state.isVertical() {
-		return frame.origin.x + frame.size.width
+		return frame.Origin.X + frame.Size.Width
 	}
-	return frame.origin.y + frame.size.height
+	return frame.Origin.Y + frame.Size.Height
 }
 
 func (view *nativeView) SetDividerPosition(index int, position float64) {
 	split := view.object
-	sendV(split, selector("layoutSubtreeIfNeeded"))
-	sendVDO(split, selector("setPosition:ofDividerAtIndex:"), position, uintptr(index))
-	sendV(split, selector("adjustSubviews"))
+	objc.SendV(split, selLayoutSubtreeIfNeeded)
+	objc.SendVDO(split, selSetPositionOfDividerAtIndex, position, uintptr(index))
+	objc.SendV(split, selAdjustSubviews)
 }
 
 // ---- Popover ----
@@ -339,9 +338,9 @@ type nativePopover struct {
 }
 
 var popoverDelegateClass = sync.OnceValue(func() id {
-	return defineClass("GKPopoverDelegate", "NSObject", []string{"NSPopoverDelegate"},
-		method{"popoverDidClose:", "v:o", func(self id, _ uintptr) {
-			if popover, ok := boundObject(self).(*nativePopover); ok && popover.receiver != nil {
+	return objc.DefineClass("GKPopoverDelegate", "NSObject", []string{"NSPopoverDelegate"},
+		objc.Method{Selector: "popoverDidClose:", Shape: "v:o", Function: func(self id, _ uintptr) {
+			if popover, ok := objc.Bound(self).(*nativePopover); ok && popover.receiver != nil {
 				component.Send(popover.receiver, component.CloseEvent{})
 			}
 		}},
@@ -351,25 +350,25 @@ var popoverDelegateClass = sync.OnceValue(func() id {
 // NewPopover makes a popover that reports to receiver when the user closes
 // it. A transient popover closes when the user clicks outside it.
 func (platform) NewPopover(receiver component.EventReceiver, isTransient bool) component.NativePopover {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	const (
 		nsPopoverBehaviorApplicationDefined = 0
 		nsPopoverBehaviorTransient          = 1
 	)
-	popover := &nativePopover{popover: newObject(classNamed("NSPopover")), delegate: newObject(popoverDelegateClass()),
+	popover := &nativePopover{popover: newObject(classNSPopover), delegate: newObject(popoverDelegateClass()),
 		receiver: receiver}
-	bindObject(popover.delegate, popover)
-	body := newLayoutView(makeRect(0, 0, 200, 100))
-	controller := newObject(classNamed("NSViewController"))
+	objc.Bind(popover.delegate, popover)
+	body := newLayoutView(objc.MakeRect(0, 0, 200, 100))
+	controller := newObject(classNSViewController)
 	(nsObject{controller}).autorelease()
-	sendVO(controller, selector("setView:"), uintptr(body.id))
-	sendVO(popover.popover, selector("setContentViewController:"), uintptr(controller))
+	objc.SendVO(controller, selSetView, uintptr(body.id))
+	objc.SendVO(popover.popover, selSetContentViewController, uintptr(controller))
 	behavior := nsPopoverBehaviorApplicationDefined
 	if isTransient {
 		behavior = nsPopoverBehaviorTransient
 	}
-	sendVO(popover.popover, selector("setBehavior:"), uintptr(behavior))
-	sendVO(popover.popover, selector("setDelegate:"), uintptr(popover.delegate))
+	objc.SendVO(popover.popover, selSetBehavior, uintptr(behavior))
+	objc.SendVO(popover.popover, selSetDelegate, uintptr(popover.delegate))
 	// The body keeps the reference of newView, which its widget releases.
 	popover.bodyView = adoptView(nil, body.id)
 	return componentPopover(popover)
@@ -399,25 +398,25 @@ func (popover *nativePopover) Show(anchorValue component.NativeView, edge, width
 	if view.isFlipped() && (preferred == nsRectEdgeMaxY || preferred == nsRectEdgeMinY) {
 		preferred = nsRectEdgeMaxY + nsRectEdgeMinY - preferred
 	}
-	sendVS(popover.popover, selector("setContentSize:"),
-		nsSize{width: float64(max(1, width)), height: float64(max(1, height))})
-	sendVROO(popover.popover, selector("showRelativeToRect:ofView:preferredEdge:"), view.bounds(), uintptr(view.id),
+	objc.SendVS(popover.popover, selSetContentSize,
+		nsSize{Width: float64(max(1, width)), Height: float64(max(1, height))})
+	objc.SendVROO(popover.popover, selShowRelativeToRectOfViewPreferredEdge, view.bounds(), uintptr(view.id),
 		uintptr(preferred))
 	return true
 }
 
 func (popover *nativePopover) Hide() {
-	sendV(popover.popover, selector("close"))
+	objc.SendV(popover.popover, selClose)
 }
 
 func (popover *nativePopover) IsShown() bool {
-	return sendB(popover.popover, selector("isShown"))
+	return objc.SendB(popover.popover, selIsShown)
 }
 
 func (popover *nativePopover) Destroy() {
 	popover.receiver = nil
-	sendV(popover.popover, selector("close"))
-	sendVO(popover.popover, selector("setDelegate:"), 0)
+	objc.SendV(popover.popover, selClose)
+	objc.SendVO(popover.popover, selSetDelegate, 0)
 	(nsObject{popover.popover}).release()
 	(nsObject{popover.delegate}).release()
 }
@@ -436,7 +435,7 @@ func (win *nativeWindow) AddTitleAccessory(viewValue component.NativeView, align
 	height int) component.NativeAccessory {
 	view, _ := viewValue.(*nativeView)
 	window := nsWindow{nsResponder{nsObject{win.window.id}}}
-	if view == nil || sendO(window.id, selector("styleMask"))&nsWindowStyleMaskTitled == 0 {
+	if view == nil || objc.SendO(window.id, selStyleMask)&nsWindowStyleMaskTitled == 0 {
 		return nil
 	}
 	const (
@@ -444,10 +443,10 @@ func (win *nativeWindow) AddTitleAccessory(viewValue component.NativeView, align
 		nsLayoutAttributeRight  = 2
 		nsLayoutAttributeBottom = 4
 	)
-	controller := newObject(classNamed("NSTitlebarAccessoryViewController"))
+	controller := newObject(classNSTitlebarAccessoryViewController)
 	accessory := nsView{nsResponder{nsObject{view.object}}}
-	accessory.setFrame(makeRect(0, 0, float64(max(1, width)), float64(max(1, height))))
-	sendVO(controller, selector("setView:"), uintptr(accessory.id))
+	accessory.setFrame(objc.MakeRect(0, 0, float64(max(1, width)), float64(max(1, height))))
+	objc.SendVO(controller, selSetView, uintptr(accessory.id))
 	attribute := nsLayoutAttributeBottom
 	switch alignment {
 	case 1:
@@ -455,12 +454,12 @@ func (win *nativeWindow) AddTitleAccessory(viewValue component.NativeView, align
 	case 3:
 		attribute = nsLayoutAttributeRight
 	}
-	sendVO(controller, selector("setLayoutAttribute:"), uintptr(attribute))
-	sendVO(window.id, selector("addTitlebarAccessoryViewController:"), uintptr(controller))
+	objc.SendVO(controller, selSetLayoutAttribute, uintptr(attribute))
+	objc.SendVO(window.id, selAddTitlebarAccessoryViewController, uintptr(controller))
 	return componentAccessory(&nativeAccessory{controller: controller})
 }
 
 func (accessory *nativeAccessory) Remove() {
-	sendV(accessory.controller, selector("removeFromParentViewController"))
+	objc.SendV(accessory.controller, selRemoveFromParentViewController)
 	(nsObject{accessory.controller}).release()
 }

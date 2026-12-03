@@ -214,7 +214,6 @@ func (w *Window) Close() {
 }
 
 // PollEvents processes pending operating-system events for this window.
-
 func (w *Window) PollEvents() {
 	if native := w.nativeWindow(); native != nil {
 		native.Poll()
@@ -256,32 +255,22 @@ func (w *Window) SetShouldClose(close bool) {
 	}
 }
 
-// GetSize returns the native window's drawable client size in logical pixels.
-func (w *Window) GetSize() (width, height int) {
-	if native := w.nativeWindow(); native != nil {
-		return native.Size()
-	}
-	return 0, 0
-}
-
-// GetFramebufferSize returns the drawable size in physical pixels.
-func (w *Window) GetFramebufferSize() (width, height int) {
-	if native := w.nativeWindow(); native != nil {
-		return native.FramebufferSize()
-	}
-	return 0, 0
-}
-
 // Size returns the client size in logical pixels.
 func (w *Window) Size() ui.Size {
-	width, height := w.GetSize()
-	return ui.Size{Width: width, Height: height}
+	if native := w.nativeWindow(); native != nil {
+		width, height := native.Size()
+		return ui.Size{Width: width, Height: height}
+	}
+	return ui.Size{}
 }
 
 // FramebufferSize returns the drawable size in physical pixels.
 func (w *Window) FramebufferSize() ui.Size {
-	width, height := w.GetFramebufferSize()
-	return ui.Size{Width: width, Height: height}
+	if native := w.nativeWindow(); native != nil {
+		width, height := native.FramebufferSize()
+		return ui.Size{Width: width, Height: height}
+	}
+	return ui.Size{}
 }
 
 // Kind reports the window's application role.
@@ -395,19 +384,14 @@ func (w *Window) SetTitle(title string) {
 	}
 }
 
-// GetTitle returns the last title assigned through GameKit.
-func (w *Window) GetTitle() string {
+// Title returns the last title assigned through GameKit.
+func (w *Window) Title() string {
 	if w == nil {
 		return ""
 	}
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	return w.title
-}
-
-// Title returns the last title assigned through GameKit.
-func (w *Window) Title() string {
-	return w.GetTitle()
 }
 
 // Theme returns the window's requested native appearance.
@@ -436,21 +420,21 @@ func (w *Window) SetTheme(theme ui.Theme) error {
 	return nil
 }
 
-// GetNativeHandle returns the handle of the window: an NSWindow pointer on
+// NativeHandle returns the handle of the window: an NSWindow pointer on
 // macOS, an X11 Window on Linux, and an HWND on Windows.
 // Prefer passing the window to gpu.Backend.CreateSurface unless integrating
 // another native API.
-func (w *Window) GetNativeHandle() uintptr {
+func (w *Window) NativeHandle() uintptr {
 	if native := w.nativeWindow(); native != nil {
 		return native.NativeHandle()
 	}
 	return 0
 }
 
-// GetNativeDisplay returns what surface APIs take with the window: the Xlib
-// Display on Linux, the module instance (HINSTANCE) of the process on Windows,
-// and nil on macOS.
-func (w *Window) GetNativeDisplay() unsafe.Pointer {
+// NativeDisplay returns what surface APIs take with the window. That is the
+// Xlib Display on Linux, the module instance (HINSTANCE) of the process on
+// Windows, and nil on macOS.
+func (w *Window) NativeDisplay() unsafe.Pointer {
 	if native := w.nativeWindow(); native != nil {
 		return native.NativeDisplay()
 	}

@@ -19,17 +19,17 @@ func TestNativeWin32Window(t *testing.T) {
 	if win32TestWindowError != nil {
 		t.Fatal(win32TestWindowError)
 	}
-	if win32TestWindow.GetNativeHandle() == 0 {
+	if win32TestWindow.NativeHandle() == 0 {
 		t.Fatal("native NSWindow handle is missing")
 	}
-	if width, height := win32TestWindow.GetSize(); width != 320 || height != 200 {
-		t.Fatalf("window size = %dx%d, want 320x200", width, height)
+	if size := win32TestWindow.Size(); size.Width != 320 || size.Height != 200 {
+		t.Fatalf("Size() = %dx%d, want 320x200", size.Width, size.Height)
 	}
-	x, y := win32TestWindow.GetPointerPos()
+	x, y := win32TestWindow.PointerPosition()
 	if math.IsNaN(x) || math.IsNaN(y) || math.IsInf(x, 0) || math.IsInf(y, 0) {
 		t.Fatalf("cursor position = (%v, %v), want finite coordinates", x, y)
 	}
-	if action := win32TestWindow.GetKey(keyboard.KeyEsc); action != keyboard.KeyReleased {
+	if action := win32TestWindow.KeyState(keyboard.KeyEsc); action != keyboard.KeyReleased {
 		t.Fatalf("initial escape action = %v, want KeyReleased", action)
 	}
 	win32TestWindow.SetShouldClose(true)

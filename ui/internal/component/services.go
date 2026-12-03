@@ -168,9 +168,9 @@ func (w *Window) FileAssociations() ui.FileAssociations {
 	return fileAssociations{}
 }
 
-// DefaultApplication returns the default application for extension, or an
-// empty string when no application is registered. The value names the
-// application the way the system does: a bundle path on macOS, a desktop
+// DefaultApplication returns the default application for extension. It returns
+// an empty string when no application is registered. The value names the
+// application as the system does. That is a bundle path on macOS, a desktop
 // file ID on Linux, and a name on Windows.
 func (fileAssociations) DefaultApplication(extension string) (string, error) {
 	if extension == "" || extension == "." {
@@ -208,8 +208,8 @@ func (w *Window) Print(ctx context.Context, options ui.PrintOptions) (ui.PrintRe
 }
 
 // PrintCallbacks returns the callbacks that lay out and draw the pages of
-// options, and a function that returns the error of the first page that
-// failed. The tests of the backends use them.
+// options. It also returns a function that returns the error of the first page
+// that failed. The tests of the backends use them.
 func PrintCallbacks(options ui.PrintOptions) (pageCount func() int,
 	page func(index int, width, height float64) bool, err func() error) {
 	job := &printJob{options: options}

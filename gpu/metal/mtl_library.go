@@ -2,12 +2,10 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 type mtlLibrary id
 
-func (l mtlLibrary) release() {
-	release(l)
-}
-
 func (l mtlLibrary) newFunctionWithName(name id) id {
-	return libraryNewFunctionWithName(l, name)
+	return id(objc.SendOO(objc.ID(l), selNewFunctionWithName, uintptr(name)))
 }

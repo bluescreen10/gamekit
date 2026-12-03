@@ -13,21 +13,21 @@ import (
 
 func TestZeroWindowPointerButton(t *testing.T) {
 	win := &window.Window{}
-	if action := win.GetPointerButton(pointer.ButtonLeft); action != pointer.Released {
+	if action := win.PointerButtonState(pointer.ButtonLeft); action != pointer.Released {
 		t.Fatalf("zero window left button = %v, want Released", action)
 	}
 }
 
 func TestZeroWindowScroll(t *testing.T) {
 	win := &window.Window{}
-	if x, y := win.GetScroll(); x != 0 || y != 0 {
+	if x, y := win.ScrollOffset(); x != 0 || y != 0 {
 		t.Fatalf("zero window scroll = (%v, %v), want (0, 0)", x, y)
 	}
 }
 
 func TestZeroWindowPointerMode(t *testing.T) {
 	win := &window.Window{}
-	if mode := win.GetPointerMode(); mode != pointer.Normal {
+	if mode := win.PointerMode(); mode != pointer.Normal {
 		t.Fatalf("zero window cursor mode = %v, want Normal", mode)
 	}
 	// Must not panic.

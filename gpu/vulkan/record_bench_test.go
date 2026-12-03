@@ -1,19 +1,20 @@
 //go:build cgo && (!darwin || gamekit_vulkan)
 
-package vulkan
+package vulkan_test
 
 import (
 	"os"
 	"testing"
 
 	"github.com/bluescreen10/gamekit/gpu"
+	"github.com/bluescreen10/gamekit/gpu/vulkan"
 )
 
 // BenchmarkRecord measures the CPU cost of recording a typical pass: one render pass
 // with 100 draws and 100 indexed draws, then a barrier. Submission and the GPU work are
 // left out of the timing.
 func BenchmarkRecord(b *testing.B) {
-	be := New()
+	be := vulkan.New()
 	if err := be.Init(); err != nil {
 		b.Skipf("vulkan device unavailable: %v", err)
 	}

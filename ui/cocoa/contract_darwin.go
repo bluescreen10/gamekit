@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/bluescreen10/gamekit/internal/objc"
 	"github.com/bluescreen10/gamekit/ui"
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 	"github.com/bluescreen10/gamekit/ui/internal/unsupported"
@@ -33,8 +34,8 @@ func optionalString(text string) uintptr {
 // technologies. A composite view answers gkAccessibleElement with its main
 // control.
 func accessibleElement(view id) id {
-	if (nsObject{view}).respondsToSelector(selector("gkAccessibleElement")) {
-		if element := id(sendO(view, selector("gkAccessibleElement"))); element != 0 {
+	if (nsObject{view}).respondsToSelector(selGkAccessibleElement) {
+		if element := id(objc.SendO(view, selGkAccessibleElement)); element != 0 {
 			return element
 		}
 	}
@@ -50,24 +51,24 @@ func (view *nativeView) SetAccessibility(identifier, name, description, value st
 	if isInvalid {
 		return unsupported.Error("ui/cocoa: Accessibility.IsInvalid")
 	}
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	object := view.object
 	element := accessibleElement(object)
-	sendVO(element, selector("setAccessibilityIdentifier:"), optionalString(identifier))
+	objc.SendVO(element, selSetAccessibilityIdentifier, optionalString(identifier))
 	if element != object {
-		sendVO(object, selector("setAccessibilityIdentifier:"), optionalString(identifier))
+		objc.SendVO(object, selSetAccessibilityIdentifier, optionalString(identifier))
 	}
-	sendVO(element, selector("setAccessibilityLabel:"), optionalString(name))
-	sendVO(element, selector("setAccessibilityHelp:"), optionalString(description))
-	sendVO(element, selector("setAccessibilityValueDescription:"), optionalString(value))
-	sendVO(element, selector("setAccessibilityRequired:"), boolArgument(isRequired))
+	objc.SendVO(element, selSetAccessibilityLabel, optionalString(name))
+	objc.SendVO(element, selSetAccessibilityHelp, optionalString(description))
+	objc.SendVO(element, selSetAccessibilityValueDescription, optionalString(value))
+	objc.SendVO(element, selSetAccessibilityRequired, boolArgument(isRequired))
 	var title uintptr
 	if len(labeledBy) > 0 {
 		if label, ok := labeledBy[0].(*nativeView); ok && label != nil {
 			title = uintptr(accessibleElement(label.object))
 		}
 	}
-	sendVO(element, selector("setAccessibilityTitleUIElement:"), title)
+	objc.SendVO(element, selSetAccessibilityTitleUIElement, title)
 	var linked []id
 	for _, other := range describedBy {
 		if native, ok := other.(*nativeView); ok && native != nil {
@@ -78,12 +79,12 @@ func (view *nativeView) SetAccessibility(identifier, name, description, value st
 	if len(linked) > 0 {
 		elements = uintptr(newArray(linked...).id)
 	}
-	sendVO(element, selector("setAccessibilityLinkedUIElements:"), elements)
+	objc.SendVO(element, selSetAccessibilityLinkedUIElements, elements)
 	switch {
 	case isHidden:
-		sendVO(element, selector("setAccessibilityElement:"), boolArgument(false))
-	case (nsObject{element}).isKindOfClass(classNamed("NSControl")) || element != object:
-		sendVO(element, selector("setAccessibilityElement:"), boolArgument(true))
+		objc.SendVO(element, selSetAccessibilityElement, boolArgument(false))
+	case (nsObject{element}).isKindOfClass(classNSControl) || element != object:
+		objc.SendVO(element, selSetAccessibilityElement, boolArgument(true))
 	}
 	return nil
 }
@@ -95,12 +96,12 @@ func accessibilityString(value id) string {
 	switch {
 	case value == 0:
 		return ""
-	case object.isKindOfClass(classNamed("NSString")):
+	case object.isKindOfClass(classNSString):
 		return nsString{object}.goString()
-	case object.isKindOfClass(classNamed("NSNumber")):
-		return nsString{nsObject{id(sendO(value, selector("stringValue")))}}.goString()
-	case object.isKindOfClass(classNamed("NSAttributedString")):
-		return nsString{nsObject{id(sendO(value, selector("string")))}}.goString()
+	case object.isKindOfClass(classNSNumber):
+		return nsString{nsObject{id(objc.SendO(value, selStringValue))}}.goString()
+	case object.isKindOfClass(classNSAttributedString):
+		return nsString{nsObject{id(objc.SendO(value, selString))}}.goString()
 	}
 	return ""
 }
@@ -108,10 +109,10 @@ func accessibilityString(value id) string {
 // accessibilityAttribute returns the text of an attribute of an element, or
 // an empty text when the element has no such attribute.
 func accessibilityAttribute(element id, name string) string {
-	if !(nsObject{element}).respondsToSelector(selector(name)) {
+	if !(nsObject{element}).respondsToSelector(objc.Selector(name)) {
 		return ""
 	}
-	return accessibilityString(id(sendO(element, selector(name))))
+	return accessibilityString(id(objc.SendO(element, objc.Selector(name))))
 }
 
 // appendAccessibilityNode writes the record of an element and of its
@@ -128,24 +129,24 @@ func appendAccessibilityNode(out *strings.Builder, element id, content nsRect, d
 	}
 	// Some elements raise an exception for their value.
 	var value string
-	if (nsObject{element}).respondsToSelector(selector("accessibilityValue")) {
-		value = accessibilityString(id(sendOCatching(element, selector("accessibilityValue"))))
+	if (nsObject{element}).respondsToSelector(selAccessibilityValue) {
+		value = accessibilityString(id(objc.SendOCatching(element, selAccessibilityValue)))
 	}
 	var frame nsRect
-	if (nsObject{element}).respondsToSelector(selector("accessibilityFrame")) {
-		frame = sendR(element, selector("accessibilityFrame"))
+	if (nsObject{element}).respondsToSelector(selAccessibilityFrame) {
+		frame = objc.SendR(element, selAccessibilityFrame)
 	}
-	x := frame.origin.x - content.origin.x
-	y := content.origin.y + content.size.height - (frame.origin.y + frame.size.height)
+	x := frame.Origin.X - content.Origin.X
+	y := content.Origin.Y + content.Size.Height - (frame.Origin.Y + frame.Size.Height)
 	fmt.Fprintf(out, "%d\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%.0f\x1f%.0f\x1f%.0f\x1f%.0f\x1e", depth,
 		clean.Replace(accessibilityAttribute(element, "accessibilityRole")),
 		clean.Replace(accessibilityAttribute(element, "accessibilitySubrole")),
 		clean.Replace(accessibilityAttribute(element, "accessibilityIdentifier")),
-		clean.Replace(label), clean.Replace(value), x, y, frame.size.width, frame.size.height)
-	if !(nsObject{element}).respondsToSelector(selector("accessibilityChildren")) {
+		clean.Replace(label), clean.Replace(value), x, y, frame.Size.Width, frame.Size.Height)
+	if !(nsObject{element}).respondsToSelector(selAccessibilityChildren) {
 		return
 	}
-	children := nsArray{nsObject{id(sendO(element, selector("accessibilityChildren")))}}
+	children := nsArray{nsObject{id(objc.SendO(element, selAccessibilityChildren))}}
 	for _, child := range children.objects() {
 		appendAccessibilityNode(out, child, content, depth+1, count)
 	}
@@ -158,8 +159,8 @@ func (win *nativeWindow) AccessibilityTree() string {
 	if window == 0 {
 		return ""
 	}
-	defer autoreleasePool()()
-	content := sendRR(window, selector("contentRectForFrameRect:"), sendR(window, selector("frame")))
+	defer objc.AutoreleasePool()()
+	content := objc.SendRR(window, selContentRectForFrameRect, objc.SendR(window, selFrame))
 	var out strings.Builder
 	count := 0
 	appendAccessibilityNode(&out, window, content, 0, &count)
@@ -172,12 +173,12 @@ func (win *nativeWindow) AccessibilityTree() string {
 // a text field stands for the field.
 func responderView(responder id) id {
 	object := nsObject{responder}
-	if object.isKindOfClass(classNamed("NSTextView")) && sendB(responder, selector("isFieldEditor")) {
-		if delegate := id(sendO(responder, selector("delegate"))); (nsObject{delegate}).isKindOfClass(classNamed("NSView")) {
+	if object.isKindOfClass(classNSTextView) && objc.SendB(responder, selIsFieldEditor) {
+		if delegate := id(objc.SendO(responder, selDelegate)); (nsObject{delegate}).isKindOfClass(classNSView) {
 			return delegate
 		}
 	}
-	if object.isKindOfClass(classNamed("NSView")) {
+	if object.isKindOfClass(classNSView) {
 		return responder
 	}
 	return 0
@@ -192,13 +193,13 @@ func (view *nativeView) Focus() bool {
 		return false
 	}
 	target := object
-	if element := accessibleElement(object.id); (nsObject{element}).isKindOfClass(classNamed("NSView")) {
+	if element := accessibleElement(object.id); (nsObject{element}).isKindOfClass(classNSView) {
 		target = asView(element)
 	}
 	field := nsTextField{nsControl{target}}
-	if !sendB(target.id, selector("acceptsFirstResponder")) &&
-		!(target.isKindOfClass(classNamed("NSTextField")) &&
-			(field.isEditable() || sendB(target.id, selector("isSelectable")))) {
+	if !objc.SendB(target.id, selAcceptsFirstResponder) &&
+		!(target.isKindOfClass(classNSTextField) &&
+			(field.isEditable() || objc.SendB(target.id, selIsSelectable))) {
 		return false
 	}
 	return window.makeFirstResponder(target.nsResponder)
@@ -211,16 +212,16 @@ func (view *nativeView) IsFocused() bool {
 		return false
 	}
 	focused := responderView(window.firstResponder().id)
-	return focused != 0 && (focused == object.id || sendBO(focused, selector("isDescendantOf:"), uintptr(object.id)))
+	return focused != 0 && (focused == object.id || objc.SendBO(focused, selIsDescendantOf, uintptr(object.id)))
 }
 
 // focusedViews holds the view that had the keyboard focus in each window, by
 // NSWindow, when the window tracked the focus last.
 var focusedViews = map[id]*nativeView{}
 
-// trackFocus reports the change of the focused view of a window since the
-// last call: a BlurEvent to the view that lost the focus, and a FocusEvent to
-// the view that has it. The content view of the window is no view of the
+// trackFocus reports the change of the focused view of a window since the last
+// call. It sends a BlurEvent to the view that lost the focus, and a FocusEvent
+// to the view that has it. The content view of the window is no view of the
 // package.
 func trackFocus(window nsWindow) {
 	var current *nativeView
@@ -247,7 +248,7 @@ func trackFocus(window nsWindow) {
 
 // trackAllFocus tracks the focus of every window of the application.
 func trackAllFocus() {
-	windows := nsArray{nsObject{id(sendO(sharedApplication().id, selector("windows")))}}
+	windows := nsArray{nsObject{id(objc.SendO(sharedApplication().id, selWindows))}}
 	for _, window := range windows.objects() {
 		trackFocus(nsWindow{nsResponder{nsObject{window}}})
 	}
@@ -277,16 +278,16 @@ func forgetFocusedView(view *nativeView) {
 // ---- Tooltips, cursors and menus ----
 
 func (view *nativeView) SetTooltip(text string) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	asView(view.object).setToolTip(text)
 }
 
 // cursorTrackerClass is GKCursorTracker, the owner of a tracking area that
 // sets a cursor while the pointer is over a view.
 var cursorTrackerClass = sync.OnceValue(func() id {
-	return defineClass("GKCursorTracker", "NSObject", nil,
-		method{"cursorUpdate:", "v:o", func(self id, _ uintptr) {
-			sendV(boundObject(self).(id), selector("set"))
+	return objc.DefineClass("GKCursorTracker", "NSObject", nil,
+		objc.Method{Selector: "cursorUpdate:", Shape: "v:o", Function: func(self id, _ uintptr) {
+			objc.SendV(objc.Bound(self).(id), selSet)
 		}},
 	)
 })
@@ -297,11 +298,11 @@ func hourglass(color nsColor) nsImage {
 	if symbol.isNil() {
 		return symbol
 	}
-	class := classNamed("NSImageSymbolConfiguration")
-	size := sendODD(class, selector("configurationWithPointSize:weight:"), 14, symbolFloat("NSFontWeightBold"))
-	palette := sendOO(class, selector("configurationWithPaletteColors:"), uintptr(newArray(color.id).id))
-	configuration := sendOO(id(size), selector("configurationByApplyingConfiguration:"), palette)
-	return nsImage{nsObject{id(sendOO(symbol.id, selector("imageWithSymbolConfiguration:"), configuration))}}
+	class := classNSImageSymbolConfiguration
+	size := objc.SendODD(class, selConfigurationWithPointSizeWeight, 14, objc.SymbolFloat("NSFontWeightBold"))
+	palette := objc.SendOO(class, selConfigurationWithPaletteColors, uintptr(newArray(color.id).id))
+	configuration := objc.SendOO(id(size), selConfigurationByApplyingConfiguration, palette)
+	return nsImage{nsObject{id(objc.SendOO(symbol.id, selImageWithSymbolConfiguration, configuration))}}
 }
 
 // waitCursor is an hourglass cursor. AppKit has no public wait cursor,
@@ -309,24 +310,24 @@ func hourglass(color nsColor) nsImage {
 // The black symbol has a white outline, so that it shows on dark and light
 // content.
 var waitCursor = sync.OnceValue(func() id {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	white, black := hourglass(namedColor("whiteColor")), hourglass(namedColor("blackColor"))
 	if black.isNil() {
-		return id(sendO(classNamed("NSCursor"), selector("arrowCursor")))
+		return id(objc.SendO(classNSCursor, selArrowCursor))
 	}
 	symbol := black.size()
-	size := nsSize{width: math.Ceil(symbol.width) + 4, height: math.Ceil(symbol.height) + 4}
+	size := nsSize{Width: math.Ceil(symbol.Width) + 4, Height: math.Ceil(symbol.Height) + 4}
 	image := drawImage(size, func() {
 		for dx := -1.0; dx <= 1; dx++ {
 			for dy := -1.0; dy <= 1; dy++ {
-				white.drawInRect(nsRect{origin: nsPoint{x: 2 + dx*1.5, y: 2 + dy*1.5}, size: symbol})
+				white.drawInRect(nsRect{Origin: nsPoint{X: 2 + dx*1.5, Y: 2 + dy*1.5}, Size: symbol})
 			}
 		}
-		black.drawInRect(nsRect{origin: nsPoint{x: 2, y: 2}, size: symbol})
+		black.drawInRect(nsRect{Origin: nsPoint{X: 2, Y: 2}, Size: symbol})
 	})
-	cursor := id(sendO(classNamed("NSCursor"), selector("alloc")))
-	return id(sendOOP(cursor, selector("initWithImage:hotSpot:"), uintptr(image.id),
-		nsPoint{x: size.width / 2, y: size.height / 2}))
+	cursor := id(objc.SendO(classNSCursor, selAlloc))
+	return id(objc.SendOOP(cursor, selInitWithImageHotSpot, uintptr(image.id),
+		nsPoint{X: size.Width / 2, Y: size.Height / 2}))
 })
 
 // cursorFor returns the NSCursor of a cursor of the component layer.
@@ -343,13 +344,13 @@ func cursorFor(cursor int) id {
 	if !ok {
 		name = "arrowCursor"
 	}
-	return id(sendO(classNamed("NSCursor"), selector(name)))
+	return id(objc.SendO(classNSCursor, objc.Selector(name)))
 }
 
 // SetCursor shows a cursor while the pointer is over the view. Cursor 0
 // gives the view the cursor of its parent.
 func (view *nativeView) SetCursor(cursor int) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	object := view.object
 	view.removeCursor()
 	if cursor == 0 {
@@ -361,11 +362,11 @@ func (view *nativeView) SetCursor(cursor int) {
 		nsTrackingInVisibleRect     = 0x200
 	)
 	tracker := newObject(cursorTrackerClass())
-	bindObject(tracker, cursorFor(cursor))
-	area := id(sendO(classNamed("NSTrackingArea"), selector("alloc")))
-	area = id(sendOROOO(area, selector("initWithRect:options:owner:userInfo:"), nsRect{},
+	objc.Bind(tracker, cursorFor(cursor))
+	area := id(objc.SendO(classNSTrackingArea, selAlloc))
+	area = id(objc.SendOROOO(area, selInitWithRectOptionsOwnerUserInfo, nsRect{},
 		nsTrackingCursorUpdate|nsTrackingActiveInKeyWindow|nsTrackingInVisibleRect, uintptr(tracker), 0))
-	sendVO(object, selector("addTrackingArea:"), uintptr(area))
+	objc.SendVO(object, selAddTrackingArea, uintptr(area))
 	view.cursorTracker, view.cursorArea = tracker, area
 }
 
@@ -375,7 +376,7 @@ func (view *nativeView) removeCursor() {
 	if view.cursorArea == 0 {
 		return
 	}
-	sendVO(view.object, selector("removeTrackingArea:"), uintptr(view.cursorArea))
+	objc.SendVO(view.object, selRemoveTrackingArea, uintptr(view.cursorArea))
 	(nsObject{view.cursorArea}).release()
 	(nsObject{view.cursorTracker}).release()
 	view.cursorTracker, view.cursorArea = 0, 0
@@ -388,38 +389,37 @@ func (view *nativeView) SetMenu(menuValue component.NativeMenu) {
 	if menu != nil {
 		object = uintptr(menu.menu)
 	}
-	sendVO(view.object, selector("setMenu:"), object)
+	objc.SendVO(view.object, selSetMenu, object)
 }
 
 // ---- Styles ----
 
 // pressFilled sends a mouse down to a button whose layer is filled with a
-// color. AppKit draws no pressed state for such a button, so the fill
-// lightens while the mouse is down; NSButton tracks the mouse until it goes
-// up.
+// color. AppKit draws no pressed state for such a button, so the fill lightens
+// while the mouse is down. NSButton tracks the mouse until it goes up.
 func pressFilled(button nsButton, super id, event uintptr) {
 	var fill uintptr
 	if layer := button.layer(); !layer.isNil() {
-		fill = sendO(layer.id, selector("backgroundColor"))
+		fill = objc.SendO(layer.id, selBackgroundColor)
 	}
 	if fill == 0 {
-		superSendVO(button.id, super, selector("mouseDown:"), event)
+		objc.SuperSendVO(button.id, super, selMouseDown, event)
 		return
 	}
-	color := nsColor{nsObject{id(sendOO(classNamed("NSColor"), selector("colorWithCGColor:"), fill))}}
+	color := nsColor{nsObject{id(objc.SendOO(classNSColor, selColorWithCGColor, fill))}}
 	color.retain()
 	defer color.release()
-	button.layer().setBackgroundColor(nsColor{nsObject{id(sendOD(color.id, selector("highlightWithLevel:"), 0.3))}})
-	superSendVO(button.id, super, selector("mouseDown:"), event)
+	button.layer().setBackgroundColor(nsColor{nsObject{id(objc.SendOD(color.id, selHighlightWithLevel, 0.3))}})
+	objc.SuperSendVO(button.id, super, selMouseDown, event)
 	button.layer().setBackgroundColor(color)
 }
 
 // filledButtonClass is GKFilledButton, the class of an NSButton that a style
 // fills with a background color.
 var filledButtonClass = sync.OnceValue(func() id {
-	return defineClass("GKFilledButton", "NSButton", nil,
-		method{"mouseDown:", "v:o", func(self id, event uintptr) {
-			pressFilled(nsButton{nsControl{asView(self)}}, classNamed("NSButton"), event)
+	return objc.DefineClass("GKFilledButton", "NSButton", nil,
+		objc.Method{Selector: "mouseDown:", Shape: "v:o", Function: func(self id, event uintptr) {
+			pressFilled(nsButton{nsControl{asView(self)}}, classNSButton, event)
 		}},
 	)
 })
@@ -433,9 +433,9 @@ func fillButton(button nsButton, background, foreground nsColor, font nsFont, co
 		button.setTitle(button.title())
 		return
 	}
-	if classOf(button.id) == classNamed("NSButton") {
+	if objc.ClassOf(button.id) == classNSButton {
 		// The subclass adds no instance variables, so the change is safe.
-		setClassOf(button.id, filledButtonClass())
+		objc.SetClassOf(button.id, filledButtonClass())
 	}
 	button.setBordered(false)
 	button.setWantsLayer(true)
@@ -443,9 +443,9 @@ func fillButton(button nsButton, background, foreground nsColor, font nsFont, co
 	// extend past the corner.
 	button.layer().setCornerRadius(cornerRadius)
 	button.layer().setMasksToBounds(false)
-	paragraph := newObject(classNamed("NSMutableParagraphStyle"))
+	paragraph := newObject(classNSMutableParagraphStyle)
 	(nsObject{paragraph}).autorelease()
-	sendVO(paragraph, selector("setAlignment:"), uintptr(nsTextAlignmentCenter))
+	objc.SendVO(paragraph, selSetAlignment, uintptr(nsTextAlignmentCenter))
 	if foreground.isNil() {
 		foreground = namedColor("labelColor")
 	}
@@ -453,7 +453,7 @@ func fillButton(button nsButton, background, foreground nsColor, font nsFont, co
 		[]id{constantString("NSForegroundColorAttributeName").id, constantString("NSFontAttributeName").id,
 			constantString("NSParagraphStyleAttributeName").id},
 		[]id{foreground.id, font.id, paragraph})
-	sendVO(button.id, selector("setAttributedTitle:"), uintptr(newAttributedString(button.title(), attributes).id))
+	objc.SendVO(button.id, selSetAttributedTitle, uintptr(newAttributedString(button.title(), attributes).id))
 }
 
 // styleColor returns the color of RGBA components, or else of a semantic
@@ -469,34 +469,34 @@ func styleColor(rgba *[4]float64, semantic int) nsColor {
 // when the font family is not installed.
 func (view *nativeView) SetStyle(family string, size float64, weight int, isItalic bool,
 	foreground, background int, foregroundRGBA, backgroundRGBA *[4]float64, cornerRadius float64) bool {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	font := fontFor(family, size, weight, isItalic)
 	if font.isNil() {
 		return false
 	}
 	object := asView(view.object)
 	element := asView(accessibleElement(object.id))
-	if element.respondsToSelector(selector("setFont:")) {
-		sendVO(element.id, selector("setFont:"), uintptr(font.id))
+	if element.respondsToSelector(selSetFont) {
+		objc.SendVO(element.id, selSetFont, uintptr(font.id))
 	}
 	foregroundColor := styleColor(foregroundRGBA, foreground)
-	isButton := element.isKindOfClass(classNamed("NSButton"))
-	isTextField := element.isKindOfClass(classNamed("NSTextField"))
+	isButton := element.isKindOfClass(classNSButton)
+	isTextField := element.isKindOfClass(classNSTextField)
 	switch {
 	case isTextField:
 		color := foregroundColor
 		if color.isNil() {
 			color = namedColor("labelColor")
 		}
-		sendVO(element.id, selector("setTextColor:"), uintptr(color.id))
-	case element.isKindOfClass(classNamed("NSTextView")):
+		objc.SendVO(element.id, selSetTextColor, uintptr(color.id))
+	case element.isKindOfClass(classNSTextView):
 		color := foregroundColor
 		if color.isNil() {
 			color = namedColor("textColor")
 		}
-		sendVO(element.id, selector("setTextColor:"), uintptr(color.id))
+		objc.SendVO(element.id, selSetTextColor, uintptr(color.id))
 	case isButton:
-		sendVO(element.id, selector("setContentTintColor:"), uintptr(foregroundColor.id))
+		objc.SendVO(element.id, selSetContentTintColor, uintptr(foregroundColor.id))
 	}
 	backgroundColor := styleColor(backgroundRGBA, background)
 	switch {
@@ -507,10 +507,10 @@ func (view *nativeView) SetStyle(family string, size float64, weight int, isItal
 		}
 	case isTextField:
 		if !backgroundColor.isNil() {
-			sendVO(element.id, selector("setBackgroundColor:"), uintptr(backgroundColor.id))
-			sendVO(element.id, selector("setDrawsBackground:"), boolArgument(true))
+			objc.SendVO(element.id, selSetBackgroundColor, uintptr(backgroundColor.id))
+			objc.SendVO(element.id, selSetDrawsBackground, boolArgument(true))
 		} else if !(nsTextField{nsControl{element}}).isEditable() {
-			sendVO(element.id, selector("setDrawsBackground:"), boolArgument(false))
+			objc.SendVO(element.id, selSetDrawsBackground, boolArgument(false))
 		}
 	default:
 		object.setWantsLayer(true)
@@ -571,9 +571,9 @@ type dragSource struct {
 // dragSourceClass is GKDragSource, the source of a dragging session, whose
 // state is its NSDragOperation mask.
 var dragSourceClass = sync.OnceValue(func() id {
-	return defineClass("GKDragSource", "NSObject", []string{"NSDraggingSource"},
-		method{"draggingSession:sourceOperationMaskForDraggingContext:", "o:oo", func(self id, _, _ uintptr) uintptr {
-			return uintptr(boundObject(self).(uint))
+	return objc.DefineClass("GKDragSource", "NSObject", []string{"NSDraggingSource"},
+		objc.Method{Selector: "draggingSession:sourceOperationMaskForDraggingContext:", Shape: "o:oo", Function: func(self id, _, _ uintptr) uintptr {
+			return uintptr(objc.Bound(self).(uint))
 		}},
 	)
 })
@@ -586,7 +586,7 @@ func (view *nativeView) SetDragSource(source ui.DragSource) {
 		return
 	}
 	object := newObject(dragSourceClass())
-	bindObject(object, dragOperations(source.Operations))
+	objc.Bind(object, dragOperations(source.Operations))
 	view.drag = &dragSource{content: source, object: object}
 }
 
@@ -624,15 +624,15 @@ func handleDragEvent(event nsEvent) bool {
 		nsEventTypeLeftMouseUp      = 2
 		nsEventTypeLeftMouseDragged = 6
 	)
-	window := nsWindow{nsResponder{nsObject{id(sendO(event.id, selector("window")))}}}
+	window := nsWindow{nsResponder{nsObject{id(objc.SendO(event.id, selWindow))}}}
 	if window.isNil() {
 		return false
 	}
-	switch sendO(event.id, selector("type")) {
+	switch objc.SendO(event.id, selType) {
 	case nsEventTypeLeftMouseDown:
 		content := window.contentView()
 		point := content.convertPointFromView(event.locationInWindow(), nsView{})
-		dragView = draggingView(id(sendOP(content.id, selector("hitTest:"), point)))
+		dragView = draggingView(id(objc.SendOP(content.id, selHitTest, point)))
 		dragStart = event.locationInWindow()
 		return false
 	case nsEventTypeLeftMouseUp:
@@ -647,11 +647,11 @@ func handleDragEvent(event nsEvent) bool {
 		return false
 	}
 	point := event.locationInWindow()
-	if math.Hypot(point.x-dragStart.x, point.y-dragStart.y) < 4 {
+	if math.Hypot(point.X-dragStart.X, point.Y-dragStart.Y) < 4 {
 		return true
 	}
 	dragView = nil
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	return beginDrag(view, event)
 }
 
@@ -660,15 +660,15 @@ func handleDragEvent(event nsEvent) bool {
 func beginDrag(view *nativeView, event nsEvent) bool {
 	content := view.drag.content
 	object := asView(view.object)
-	item := newObject(classNamed("NSPasteboardItem"))
+	item := newObject(classNSPasteboardItem)
 	(nsObject{item}).autorelease()
 	hasItem := false
 	setData := func(data nsData, pasteboardType nsString) {
-		sendBOO(item, selector("setData:forType:"), uintptr(data.id), uintptr(pasteboardType.id))
+		objc.SendBOO(item, selSetDataForType, uintptr(data.id), uintptr(pasteboardType.id))
 		hasItem = true
 	}
 	if content.Text != "" {
-		sendBOO(item, selector("setString:forType:"), uintptr(newString(content.Text).id),
+		objc.SendBOO(item, selSetStringForType, uintptr(newString(content.Text).id),
 			uintptr(nsPasteboardTypeString.id))
 		hasItem = true
 	}
@@ -679,10 +679,10 @@ func beginDrag(view *nativeView, event nsEvent) bool {
 		pixels, width, height := component.RGBAPixels(content.Image)
 		image := imageFromPixels(pixels, width, height)
 		// Destinations ask for PNG or TIFF, so the item has both.
-		tiff := sendO(image.id, selector("TIFFRepresentation"))
+		tiff := objc.SendO(image.id, selTIFFRepresentation)
 		const nsBitmapImageFileTypePNG = 4
-		bitmap := id(sendOO(classNamed("NSBitmapImageRep"), selector("imageRepWithData:"), tiff))
-		png := nsData{nsObject{id(sendOOO(bitmap, selector("representationUsingType:properties:"),
+		bitmap := id(objc.SendOO(classNSBitmapImageRep, selImageRepWithData, tiff))
+		png := nsData{nsObject{id(objc.SendOOO(bitmap, selRepresentationUsingTypeProperties,
 			nsBitmapImageFileTypePNG, uintptr(newDictionary(nil, nil).id)))}}
 		if !png.isNil() {
 			setData(png, nsPasteboardTypePNG)
@@ -690,18 +690,18 @@ func beginDrag(view *nativeView, event nsEvent) bool {
 		setData(nsData{nsObject{id(tiff)}}, nsPasteboardTypeTIFF)
 	}
 	bounds := object.bounds()
-	snapshot := sendOR(object.id, selector("bitmapImageRepForCachingDisplayInRect:"), bounds)
-	sendVRO(object.id, selector("cacheDisplayInRect:toBitmapImageRep:"), bounds, snapshot)
-	dragImage := nsImage{nsObject{id(sendOS(id(sendO(classNamed("NSImage"), selector("alloc"))),
-		selector("initWithSize:"), bounds.size))}}
+	snapshot := objc.SendOR(object.id, selBitmapImageRepForCachingDisplayInRect, bounds)
+	objc.SendVRO(object.id, selCacheDisplayInRectToBitmapImageRep, bounds, snapshot)
+	dragImage := nsImage{nsObject{id(objc.SendOS(id(objc.SendO(classNSImage, selAlloc)),
+		selInitWithSize, bounds.Size))}}
 	dragImage.autorelease()
 	dragImage.addRepresentation(nsBitmapImageRep{nsObject{id(snapshot)}})
 	var items []id
 	addItem := func(writer id) {
-		dragging := id(sendOO(id(sendO(classNamed("NSDraggingItem"), selector("alloc"))),
-			selector("initWithPasteboardWriter:"), uintptr(writer)))
+		dragging := id(objc.SendOO(id(objc.SendO(classNSDraggingItem, selAlloc)),
+			selInitWithPasteboardWriter, uintptr(writer)))
 		(nsObject{dragging}).autorelease()
-		sendVRO(dragging, selector("setDraggingFrame:contents:"), bounds, uintptr(dragImage.id))
+		objc.SendVRO(dragging, selSetDraggingFrameContents, bounds, uintptr(dragImage.id))
 		items = append(items, dragging)
 	}
 	if hasItem {
@@ -713,7 +713,7 @@ func beginDrag(view *nativeView, event nsEvent) bool {
 	if len(items) == 0 {
 		return false
 	}
-	sendOOOO(object.id, selector("beginDraggingSessionWithItems:event:source:"), uintptr(newArray(items...).id),
+	objc.SendOOOO(object.id, selBeginDraggingSessionWithItemsEventSource, uintptr(newArray(items...).id),
 		uintptr(event.id), uintptr(view.drag.object))
 	return true
 }
@@ -732,7 +732,7 @@ func dropOperation(self id, info uintptr) uint {
 	if view == nil || view.drop == nil {
 		return 0
 	}
-	allowed := uint(sendO(id(info), selector("draggingSourceOperationMask"))) & view.drop.operations
+	allowed := uint(objc.SendO(id(info), selDraggingSourceOperationMask)) & view.drop.operations
 	for _, operation := range []uint{nsDragOperationCopy, nsDragOperationMove, nsDragOperationLink} {
 		if allowed&operation != 0 {
 			return operation
@@ -748,26 +748,26 @@ func performDrop(self id, info uintptr) bool {
 	if operation == 0 || view == nil {
 		return false
 	}
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	object := asView(self)
-	pasteboard := nsPasteboard{nsObject{id(sendO(id(info), selector("draggingPasteboard")))}}
-	point := object.convertPointFromView(sendP(id(info), selector("draggingLocation")), nsView{})
+	pasteboard := nsPasteboard{nsObject{id(objc.SendO(id(info), selDraggingPasteboard))}}
+	point := object.convertPointFromView(objc.SendP(id(info), selDraggingLocation), nsView{})
 	if !object.isFlipped() {
-		point.y = object.bounds().size.height - point.y
+		point.Y = object.bounds().Size.Height - point.Y
 	}
 	event := ui.DropEvent{
 		Operation: dragOperation(operation),
-		Position:  ui.Point{X: int(point.x), Y: int(point.y)},
+		Position:  ui.Point{X: int(point.X), Y: int(point.Y)},
 	}
 	if text := pasteboard.stringForType(nsPasteboardTypeString); !text.isNil() {
 		event.Text = text.goString()
 	}
 	options := newDictionary([]id{constantString("NSPasteboardURLReadingFileURLsOnlyKey").id},
 		[]id{numberWithBool(true).id})
-	for _, url := range pasteboard.readObjectsForClasses(newArray(classNamed("NSURL")), options).objects() {
+	for _, url := range pasteboard.readObjectsForClasses(newArray(classNSURL), options).objects() {
 		event.Files = append(event.Files, nsURL{nsObject{url}}.path())
 	}
-	images := pasteboard.readObjectsForClasses(newArray(classNamed("NSImage")), nsDictionary{})
+	images := pasteboard.readObjectsForClasses(newArray(classNSImage), nsDictionary{})
 	if images.count() > 0 && len(event.Files) == 0 {
 		if pixels, width, height := (nsImage{nsObject{images.firstObject()}}).pixels(); pixels != nil {
 			picture := stdimage.NewNRGBA(stdimage.Rect(0, 0, width, height))
@@ -781,7 +781,7 @@ func performDrop(self id, info uintptr) bool {
 			pasteboardType.isEqualToString(nsPasteboardTypeFileURL) {
 			continue
 		}
-		data := nsData{nsObject{id(sendOO(pasteboard.id, selector("dataForType:"), uintptr(pasteboardType.id)))}}
+		data := nsData{nsObject{id(objc.SendOO(pasteboard.id, selDataForType, uintptr(pasteboardType.id)))}}
 		if data.isNil() {
 			continue
 		}
@@ -802,24 +802,24 @@ func performDrop(self id, info uintptr) bool {
 var dropClasses = map[id]id{}
 
 // dropClass returns a subclass of a class with the methods of a dragging
-// destination. Drop targets change the class of their view to it, as
-// Key-Value Observing does, because AppKit asks the view itself, and most
-// views are standard controls.
+// destination. A drop target changes the class of its view to this subclass, as
+// Key-Value Observing does. AppKit asks the view itself, and most views are
+// standard controls.
 func dropClass(base id) id {
 	if class, ok := dropClasses[base]; ok {
 		return class
 	}
-	name := nsString{nsObject{id(sendO(base, selector("description")))}}.goString()
+	name := nsString{nsObject{id(objc.SendO(base, selDescription))}}.goString()
 	entered := func(self id, info uintptr) uintptr {
 		return uintptr(dropOperation(self, info))
 	}
-	class := defineClass("GKDrop_"+name, name, nil,
-		method{"draggingEntered:", "o:o", entered},
-		method{"draggingUpdated:", "o:o", entered},
-		method{"prepareForDragOperation:", "b:o", func(self id, info uintptr) bool {
+	class := objc.DefineClass("GKDrop_"+name, name, nil,
+		objc.Method{Selector: "draggingEntered:", Shape: "o:o", Function: entered},
+		objc.Method{Selector: "draggingUpdated:", Shape: "o:o", Function: entered},
+		objc.Method{Selector: "prepareForDragOperation:", Shape: "b:o", Function: func(self id, info uintptr) bool {
 			return dropOperation(self, info) != 0
 		}},
-		method{"performDragOperation:", "b:o", performDrop},
+		objc.Method{Selector: "performDragOperation:", Shape: "b:o", Function: performDrop},
 	)
 	dropClasses[base] = class
 	dropClasses[class] = class
@@ -829,15 +829,15 @@ func dropClass(base id) id {
 // SetDropTarget lets the user drop data of the formats of target on the view.
 // No operations stop the drops.
 func (view *nativeView) SetDropTarget(target ui.DropTarget) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	object := asView(view.object)
 	if target.Operations == 0 {
-		sendV(object.id, selector("unregisterDraggedTypes"))
+		objc.SendV(object.id, selUnregisterDraggedTypes)
 		view.drop = nil
 		return
 	}
-	if class := classOf(object.id); dropClasses[class] != class {
-		setClassOf(object.id, dropClass(class))
+	if class := objc.ClassOf(object.id); dropClasses[class] != class {
+		objc.SetClassOf(object.id, dropClass(class))
 	}
 	var types []string
 	add := func(pasteboardType nsString) {
@@ -861,5 +861,5 @@ func (view *nativeView) SetDropTarget(target ui.DropTarget) {
 		types = []string{nsPasteboardTypeString.goString(), nsPasteboardTypeFileURL.goString()}
 	}
 	view.drop = &dropTarget{operations: dragOperations(target.Operations), types: types}
-	sendVO(object.id, selector("registerForDraggedTypes:"), uintptr(newStringArray(types).id))
+	objc.SendVO(object.id, selRegisterForDraggedTypes, uintptr(newStringArray(types).id))
 }

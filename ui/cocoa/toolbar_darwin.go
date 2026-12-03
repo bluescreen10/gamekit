@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/bluescreen10/gamekit/internal/objc"
 	"github.com/bluescreen10/gamekit/ui"
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
@@ -27,23 +28,23 @@ var menuBars struct {
 // NewMenuBar makes a menu bar. It returns nil when a menu already belongs to
 // another menu.
 func (win *nativeWindow) NewMenuBar(menus []component.BarMenu) component.NativeMenuBar {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	natives := make([]id, len(menus))
 	for i, entry := range menus {
 		menu, ok := entry.Menu.(*nativeMenu)
-		if !ok || id(sendO(menu.menu, selector("supermenu"))) != 0 {
+		if !ok || id(objc.SendO(menu.menu, selSupermenu)) != 0 {
 			return nil
 		}
 		natives[i] = menu.menu
 	}
 	bar := newMenu("Main Menu")
-	sendVO(bar, selector("addItem:"), uintptr(applicationMenuItem()))
+	objc.SendVO(bar, selAddItem, uintptr(applicationMenuItem()))
 	for i, menu := range natives {
 		title := newString(menus[i].Title)
-		sendVO(menu, selector("setTitle:"), uintptr(title.id))
+		objc.SendVO(menu, selSetTitle, uintptr(title.id))
 		item := newMenuItem(title, 0, "")
-		sendVO(item, selector("setSubmenu:"), uintptr(menu))
-		sendVO(bar, selector("addItem:"), uintptr(item))
+		objc.SendVO(item, selSetSubmenu, uintptr(menu))
+		objc.SendVO(bar, selAddItem, uintptr(item))
 	}
 	return componentMenuBar(&nativeMenuBar{bar: bar})
 }
@@ -51,8 +52,8 @@ func (win *nativeWindow) NewMenuBar(menus []component.BarMenu) component.NativeM
 // newMenuItem returns an autoreleased menu item with a title, an action and a
 // key equivalent.
 func newMenuItem(title nsString, action sel, key string) id {
-	item := id(sendO(classNamed("NSMenuItem"), selector("alloc")))
-	item = id(sendOOOO(item, selector("initWithTitle:action:keyEquivalent:"), uintptr(title.id), uintptr(action),
+	item := id(objc.SendO(classNSMenuItem, selAlloc))
+	item = id(objc.SendOOOO(item, selInitWithTitleActionKeyEquivalent, uintptr(title.id), uintptr(action),
 		uintptr(newString(key).id)))
 	(nsObject{item}).autorelease()
 	return item
@@ -61,62 +62,62 @@ func newMenuItem(title nsString, action sel, key string) id {
 // applicationMenuItem returns an autoreleased item with the application
 // menu: About, Hide, Hide Others, Show All and Quit.
 func applicationMenuItem() id {
-	application := id(sendO(classNamed("NSRunningApplication"), selector("currentApplication")))
-	name := nsString{nsObject{id(sendO(application, selector("localizedName")))}}.goString()
+	application := id(objc.SendO(classNSRunningApplication, selCurrentApplication))
+	name := nsString{nsObject{id(objc.SendO(application, selLocalizedName))}}.goString()
 	if name == "" {
-		processInfo := id(sendO(classNamed("NSProcessInfo"), selector("processInfo")))
-		name = nsString{nsObject{id(sendO(processInfo, selector("processName")))}}.goString()
+		processInfo := id(objc.SendO(classNSProcessInfo, selProcessInfo))
+		name = nsString{nsObject{id(objc.SendO(processInfo, selProcessName))}}.goString()
 	}
 	menu := newMenu(name)
 	(nsObject{menu}).autorelease()
-	sendVO(menu, selector("setAutoenablesItems:"), 1)
+	objc.SendVO(menu, selSetAutoenablesItems, 1)
 	add := func(title, action, key string) id {
-		item := newMenuItem(newString(title), selector(action), key)
-		sendVO(menu, selector("addItem:"), uintptr(item))
+		item := newMenuItem(newString(title), objc.Selector(action), key)
+		objc.SendVO(menu, selAddItem, uintptr(item))
 		return item
 	}
 	separator := func() {
-		sendVO(menu, selector("addItem:"), sendO(classNamed("NSMenuItem"), selector("separatorItem")))
+		objc.SendVO(menu, selAddItem, objc.SendO(classNSMenuItem, selSeparatorItem))
 	}
 	add("About "+name, "orderFrontStandardAboutPanel:", "")
 	separator()
 	add("Hide "+name, "hide:", "h")
 	others := add("Hide Others", "hideOtherApplications:", "h")
-	sendVO(others, selector("setKeyEquivalentModifierMask:"), modifierCommand|modifierOption)
+	objc.SendVO(others, selSetKeyEquivalentModifierMask, modifierCommand|modifierOption)
 	add("Show All", "unhideAllApplications:", "")
 	separator()
 	add("Quit "+name, "terminate:", "q")
 	item := newMenuItem(newString(name), 0, "")
-	sendVO(item, selector("setSubmenu:"), uintptr(menu))
+	objc.SendVO(item, selSetSubmenu, uintptr(menu))
 	return item
 }
 
 // Install makes the bar the main menu.
 func (bar *nativeMenuBar) Install() {
 	application := sharedApplication()
-	if id(sendO(application.id, selector("mainMenu"))) == bar.bar {
+	if id(objc.SendO(application.id, selMainMenu)) == bar.bar {
 		return
 	}
 	if menuBars.previous == 0 {
-		menuBars.previous = id(sendO(application.id, selector("mainMenu")))
+		menuBars.previous = id(objc.SendO(application.id, selMainMenu))
 		(nsObject{menuBars.previous}).retain()
 	}
-	sendVO(application.id, selector("setMainMenu:"), uintptr(bar.bar))
+	objc.SendVO(application.id, selSetMainMenu, uintptr(bar.bar))
 }
 
 // Destroy removes the bar. The main menu that it replaced comes back, and
 // the menus of the bar, which outlive it, leave it.
 func (bar *nativeMenuBar) Destroy() {
 	application := sharedApplication()
-	if id(sendO(application.id, selector("mainMenu"))) == bar.bar {
-		sendVO(application.id, selector("setMainMenu:"), uintptr(menuBars.previous))
+	if id(objc.SendO(application.id, selMainMenu)) == bar.bar {
+		objc.SendVO(application.id, selSetMainMenu, uintptr(menuBars.previous))
 		(nsObject{menuBars.previous}).release()
 		menuBars.previous = 0
 	}
-	items := (nsArray{nsObject{id(sendO(bar.bar, selector("itemArray")))}}).objects()
+	items := (nsArray{nsObject{id(objc.SendO(bar.bar, selItemArray))}}).objects()
 	for i, item := range items {
 		if i > 0 {
-			sendVO(item, selector("setSubmenu:"), 0)
+			objc.SendVO(item, selSetSubmenu, 0)
 		}
 	}
 	(nsObject{bar.bar}).release()
@@ -189,22 +190,21 @@ var toolbarCount int
 // toolbarDelegateClass is GKToolbarDelegate.
 var toolbarDelegateClass = sync.OnceValue(func() id {
 	identifiers := func(self id, _ uintptr) uintptr {
-		return uintptr(boundObject(self).(*nativeToolbar).identifiers)
+		return uintptr(objc.Bound(self).(*nativeToolbar).identifiers)
 	}
-	return defineClass("GKToolbarDelegate", "NSObject", []string{"NSToolbarDelegate"},
-		method{"toolbar:itemForItemIdentifier:willBeInsertedIntoToolbar:", "o:ooo",
-			func(self id, _, identifier, _ uintptr) uintptr {
-				bar := boundObject(self).(*nativeToolbar)
-				return uintptr(bar.items[nsString{nsObject{id(identifier)}}.goString()])
-			}},
-		method{"toolbarDefaultItemIdentifiers:", "o:o", identifiers},
-		method{"toolbarAllowedItemIdentifiers:", "o:o", identifiers},
-		method{"activate:", "v:o", func(self id, item uintptr) {
-			bar, ok := boundObject(self).(*nativeToolbar)
+	return objc.DefineClass("GKToolbarDelegate", "NSObject", []string{"NSToolbarDelegate"},
+		objc.Method{Selector: "toolbar:itemForItemIdentifier:willBeInsertedIntoToolbar:", Shape: "o:ooo", Function: func(self id, _, identifier, _ uintptr) uintptr {
+			bar := objc.Bound(self).(*nativeToolbar)
+			return uintptr(bar.items[nsString{nsObject{id(identifier)}}.goString()])
+		}},
+		objc.Method{Selector: "toolbarDefaultItemIdentifiers:", Shape: "o:o", Function: identifiers},
+		objc.Method{Selector: "toolbarAllowedItemIdentifiers:", Shape: "o:o", Function: identifiers},
+		objc.Method{Selector: "activate:", Shape: "v:o", Function: func(self id, item uintptr) {
+			bar, ok := objc.Bound(self).(*nativeToolbar)
 			if !ok || bar.receiver == nil {
 				return
 			}
-			identifier := nsString{nsObject{id(sendO(id(item), selector("itemIdentifier")))}}.goString()
+			identifier := nsString{nsObject{id(objc.SendO(id(item), selItemIdentifier))}}.goString()
 			component.Send(bar.receiver, component.ActionEvent{ID: identifier})
 		}},
 	)
@@ -214,7 +214,7 @@ var toolbarDelegateClass = sync.OnceValue(func() id {
 // the user clicks an item.
 func (platform) NewToolbar(receiver component.EventReceiver, winValue component.NativeWindow, items []ui.ToolbarItem,
 	actions []ui.Action, showsLabels bool) (component.NativeToolbar, error) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	win, _ := winValue.(*nativeWindow)
 	if win == nil {
 		return nil, ui.ErrClosed
@@ -225,7 +225,7 @@ func (platform) NewToolbar(receiver component.EventReceiver, winValue component.
 	}
 	bar := &nativeToolbar{window: win.window.id, delegate: newObject(toolbarDelegateClass()),
 		items: map[string]id{}, receiver: receiver}
-	bindObject(bar.delegate, bar)
+	objc.Bind(bar.delegate, bar)
 	var identifiers []id
 	for _, tool := range tools {
 		switch tool.kind {
@@ -243,9 +243,9 @@ func (platform) NewToolbar(receiver component.EventReceiver, winValue component.
 
 	toolbarCount++
 	name := newString(fmt.Sprintf("dev.gamekit.toolbar.%d", toolbarCount))
-	bar.toolbar = id(sendO(classNamed("NSToolbar"), selector("alloc")))
-	bar.toolbar = id(sendOO(bar.toolbar, selector("initWithIdentifier:"), uintptr(name.id)))
-	sendVO(bar.toolbar, selector("setDelegate:"), uintptr(bar.delegate))
+	bar.toolbar = id(objc.SendO(classNSToolbar, selAlloc))
+	bar.toolbar = id(objc.SendOO(bar.toolbar, selInitWithIdentifier, uintptr(name.id)))
+	objc.SendVO(bar.toolbar, selSetDelegate, uintptr(bar.delegate))
 	const (
 		nsToolbarDisplayModeIconAndLabel = 1
 		nsToolbarDisplayModeIconOnly     = 2
@@ -254,56 +254,56 @@ func (platform) NewToolbar(receiver component.EventReceiver, winValue component.
 	if showsLabels {
 		mode = nsToolbarDisplayModeIconAndLabel
 	}
-	sendVO(bar.toolbar, selector("setDisplayMode:"), uintptr(mode))
-	sendVO(bar.toolbar, selector("setAllowsUserCustomization:"), 0)
-	sendVO(bar.window, selector("setToolbar:"), uintptr(bar.toolbar))
+	objc.SendVO(bar.toolbar, selSetDisplayMode, uintptr(mode))
+	objc.SendVO(bar.toolbar, selSetAllowsUserCustomization, 0)
+	objc.SendVO(bar.window, selSetToolbar, uintptr(bar.toolbar))
 	return componentToolbar(bar), nil
 }
 
 // newToolbarItem makes the retained item of an action, with the target of
 // the toolbar.
 func newToolbarItem(tool toolItem, target id) id {
-	item := id(sendO(classNamed("NSToolbarItem"), selector("alloc")))
-	item = id(sendOO(item, selector("initWithItemIdentifier:"), uintptr(newString(tool.id).id)))
+	item := id(objc.SendO(classNSToolbarItem, selAlloc))
+	item = id(objc.SendOO(item, selInitWithItemIdentifier, uintptr(newString(tool.id).id)))
 	label := tool.label
 	if label == "" {
 		label = tool.id
 	}
 	text := uintptr(newString(label).id)
-	sendVO(item, selector("setLabel:"), text)
-	sendVO(item, selector("setPaletteLabel:"), text)
-	sendVO(item, selector("setToolTip:"), text)
+	objc.SendVO(item, selSetLabel, text)
+	objc.SendVO(item, selSetPaletteLabel, text)
+	objc.SendVO(item, selSetToolTip, text)
 	icon := iconImage(tool.icon, 0)
-	sendVO(item, selector("setImage:"), uintptr(icon.id))
+	objc.SendVO(item, selSetImage, uintptr(icon.id))
 	if !icon.isNil() {
 		icon.release()
 	}
-	sendVO(item, selector("setTarget:"), uintptr(target))
-	sendVO(item, selector("setAction:"), uintptr(selector("activate:")))
-	sendVO(item, selector("setAutovalidates:"), 0)
-	sendVO(item, selector("setEnabled:"), boolArgument(tool.enabled))
+	objc.SendVO(item, selSetTarget, uintptr(target))
+	objc.SendVO(item, selSetAction, uintptr(selActivate))
+	objc.SendVO(item, selSetAutovalidates, 0)
+	objc.SendVO(item, selSetEnabled, boolArgument(tool.enabled))
 	return item
 }
 
 // SetEnabled enables or disables the item of an action.
 func (bar *nativeToolbar) SetEnabled(actionID string, isEnabled bool) {
 	if item, ok := bar.items[actionID]; ok {
-		sendVO(item, selector("setEnabled:"), boolArgument(isEnabled))
+		objc.SendVO(item, selSetEnabled, boolArgument(isEnabled))
 	}
 }
 
 // Destroy removes the toolbar from its window.
 func (bar *nativeToolbar) Destroy() {
 	bar.receiver = nil
-	if id(sendO(bar.window, selector("toolbar"))) == bar.toolbar {
-		sendVO(bar.window, selector("setToolbar:"), 0)
+	if id(objc.SendO(bar.window, selToolbar)) == bar.toolbar {
+		objc.SendVO(bar.window, selSetToolbar, 0)
 	}
-	sendVO(bar.toolbar, selector("setDelegate:"), 0)
+	objc.SendVO(bar.toolbar, selSetDelegate, 0)
 	(nsObject{bar.toolbar}).release()
 	for _, item := range bar.items {
 		(nsObject{item}).release()
 	}
 	(nsObject{bar.identifiers}).release()
-	unbindObject(bar.delegate)
+	objc.Unbind(bar.delegate)
 	(nsObject{bar.delegate}).release()
 }

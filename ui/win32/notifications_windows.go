@@ -18,13 +18,13 @@ import (
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
-// Notifications are Windows toast notifications, which the backend reaches
+// Notifications are Windows toast notifications. The backend reaches them
 // through the ABI of the Windows Runtime. An application without a package
-// identity needs an application user model ID that Windows knows, so the
+// identity needs an application user model ID that Windows knows. So the
 // backend registers one for the executable under
 // HKEY_CURRENT_USER\Software\Classes\AppUserModelId and gives it to the
-// process. A notification with a delivery time waits in the process, like on
-// the other backends, so its activation reaches the application.
+// process. A notification with a delivery time waits in the process, as on the
+// other backends. So its activation reaches the application.
 
 const notificationGroup = "gamekit"
 

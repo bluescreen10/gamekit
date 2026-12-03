@@ -5,12 +5,14 @@ import (
 	"github.com/bluescreen10/gamekit/pointer"
 )
 
-// Event callbacks, in the GLFW shape: register one per window, and it is invoked from
-// PollEvents on the goroutine that called it. A nil callback removes the previous one.
+// Event callbacks, in the shape of GLFW. Register one for each window.
+// PollEvents calls it on the goroutine that called PollEvents. A nil callback
+// removes the previous one.
 //
-// Callbacks report things polling cannot: the characters a keystroke actually produced
-// (which depend on layout and dead keys), auto-repeat at the rate the OS is configured
-// for, scroll deltas, and events that begin and end inside a single frame.
+// Callbacks report things that polling cannot. These are the characters that a
+// keystroke produced, which depend on the layout and dead keys. They also
+// include auto-repeat at the rate that the OS sets, scroll deltas, and events
+// that begin and end inside a single frame.
 type (
 	// KeyCallback receives physical key transitions. scancode is the raw
 	// platform-specific code, for keys with no portable identity.

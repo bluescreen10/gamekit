@@ -62,8 +62,8 @@ func TestMemoryAndTextureCopies(t *testing.T) {
 	if !bytes.Equal(data[4:4+7*5*4], unsafe.Slice((*byte)(dst.Ptr()), 7*5*4)) {
 		t.Fatal("texture subresource copy mismatch")
 	}
-	// A view's base level is its first mip, so the view of mip 1 is 7x5, and reads back
-	// into a buffer of exactly that size.
+	// The base level of a view is its first mip. So the view of mip 1 is 7x5,
+	// and it reads back into a buffer of exactly that size.
 	exact := b.Alloc(7*5*4, gpu.MemoryHost, "view readback")
 	defer b.Free(exact)
 	c = b.Begin()
@@ -141,9 +141,10 @@ func TestTimestamps(t *testing.T) {
 	}
 }
 
-// TestTimestampsAroundEachDispatchMeasureIt: timestamps written around each of two
-// compute dispatches land around it, rather than where the encoder they share begins or
-// ends — or timing one piece of compute work among others measures all or nothing.
+// TestTimestampsAroundEachDispatchMeasureIt: the timestamps around each of two
+// compute dispatches surround that dispatch. They do not move to the start or
+// the end of the encoder that the dispatches share. If they move, the timing of
+// one piece of compute work among others measures all or nothing.
 func TestTimestampsAroundEachDispatchMeasureIt(t *testing.T) {
 	b := device(t)
 	pool := b.CreateTimestampPool(4)
@@ -166,8 +167,9 @@ func TestTimestampsAroundEachDispatchMeasureIt(t *testing.T) {
 	defer b.Free(out)
 	outAddr := out.Addr()
 
-	// Two pieces of work timed one after the other, as a profiler times consecutive
-	// steps: each between a start and an end of its own, with nothing in between.
+	// Two pieces of work, timed one after the other, as a profiler times
+	// consecutive steps. Each has its own start and end, with nothing between
+	// them.
 	c := b.Begin()
 	c.ResetTimestamps(pool, 4)
 	c.SetPipeline(pipeline)

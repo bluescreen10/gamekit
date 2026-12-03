@@ -8,9 +8,9 @@ import (
 	"github.com/bluescreen10/gamekit/gpu"
 )
 
-// TestCopyTextureToTexture uploads distinct texels into both mips of a 4x4 texture,
-// copies each mip into the same mip of a second texture, and reads it back: every texel
-// arrives, in its place.
+// TestCopyTextureToTexture uploads different texels into both mips of a 4x4
+// texture. It copies each mip into the same mip of a second texture, and reads
+// it back. Every texel must arrive, in its place.
 func TestCopyTextureToTexture(t *testing.T) {
 	b := testBackend(t)
 

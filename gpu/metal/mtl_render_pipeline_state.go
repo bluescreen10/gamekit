@@ -2,12 +2,10 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 type mtlRenderPipelineState id
 
-func (p mtlRenderPipelineState) release() {
-	release(p)
-}
-
 func (p mtlRenderPipelineState) reflection() id {
-	return renderPipelineStateReflection(p)
+	return id(objc.SendO(objc.ID(p), selReflection))
 }

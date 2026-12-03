@@ -28,9 +28,9 @@ const (
 	executionModeLocal   = 17 // LocalSize
 )
 
-// specConstants lists the specialization constants a SPIR-V module declares: each
-// OpSpecConstant* decorated with a SpecId, its type, and its name where the module kept
-// its debug names.
+// specConstants lists the specialization constants that a SPIR-V module
+// declares. For each OpSpecConstant* decorated with a SpecId, it gives the
+// type, and the name if the module kept its debug names.
 func specConstants(code []byte) ([]specialization.Declaration, error) {
 	words, err := moduleWords(code)
 	if err != nil {
@@ -65,8 +65,9 @@ func specConstants(code []byte) ([]specialization.Declaration, error) {
 		return nil, err
 	}
 
-	// A spec constant's SpecId and name are decorations of its result id, which the
-	// list above held in place of an ID until every decoration had been read.
+	// The SpecId and the name of a spec constant are decorations of its result
+	// id. The list above held the result id in place of an ID until it read
+	// every decoration.
 	var declared []specialization.Declaration
 	for _, c := range constants {
 		resultID := c.ID
@@ -79,10 +80,11 @@ func specConstants(code []byte) ([]specialization.Declaration, error) {
 	return declared, nil
 }
 
-// localSize returns the workgroup size the compute entry point named entry declares.
-// It reports false when the size is not fixed in the module: when a WorkgroupSize
-// built-in sets it, which a shader whose size is a specialization constant uses, or
-// when the entry declares none.
+// localSize returns the workgroup size that the compute entry point named entry
+// declares. It reports false when the module does not fix the size. This is
+// true when a WorkgroupSize built-in sets the size, as in a shader whose size
+// is a specialization constant. It is also true when the entry declares no
+// size.
 func localSize(code []byte, entry string) ([3]uint32, bool, error) {
 	words, err := moduleWords(code)
 	if err != nil {

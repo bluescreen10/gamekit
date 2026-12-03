@@ -1,10 +1,11 @@
 package win32
 
 import (
-	"github.com/bluescreen10/gamekit/ui/internal/component"
 	"math"
 	"slices"
 	"unsafe"
+
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 func (parent *nativeView) AddChild(viewValue component.NativeView) {
@@ -69,9 +70,9 @@ func (g *groupBoxExtension) layout(view *nativeView) {
 	}
 }
 
-// paintDark draws the frame in the dark theme, which the visual styles of
-// Windows do not have for group boxes: a line in the color of control borders,
-// and the title over it in the text color.
+// paintDark draws the frame in the dark theme. The visual styles of Windows do
+// not have this theme for group boxes. It draws a line in the color of control
+// borders, and the title over it in the text color.
 func (g *groupBoxExtension) paintDark(view *nativeView) {
 	var paint paintStruct
 	dc := win32BeginPaint(g.frame, &paint)
@@ -149,8 +150,8 @@ func (win *nativeWindow) NewGroupBox(title string, subtitle string) component.Na
 	view.text = title
 	box.frame = makeNative(wcButton, title, bsGroupBox|wsClipSiblings, 0, host)
 	view.body = newLayout(host)
-	// A child win that is created first is at the top of the z-order, and
-	// the body clips the siblings above it, so the frame goes below the body.
+	// A child window that is created first is at the top of the z-order. The
+	// body clips the siblings above it. So the frame goes below the body.
 	win32SetWindowPos(box.frame, hwndBottom, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
 	setViewOf(box.frame, view)
 	subclass(box.frame)
@@ -664,7 +665,7 @@ func (popover *nativePopover) Hide() {
 
 // ---- Title bar accessories ----
 //
-// A window of Windows has no room for controls in its title bar, so accessories
+// A window of Windows has no room for controls in its title bar. So accessories
 // share a bar at the top of the content, below the title bar.
 
 type accessoryItem struct {

@@ -10,9 +10,10 @@ import (
 	"github.com/bluescreen10/gamekit/gpu"
 )
 
-// Desired heap capacities (clamped to device update-after-bind limits at init).
-// Sampled and storage images share one index space — a texture that is both has one
-// index, written into both arrays — so the storage array is as large as the sampled.
+// The capacities that the heap asks for. Init clamps them to the
+// update-after-bind limits of the device. Sampled and storage images share one
+// index space. A texture that is both has one index, written into both arrays.
+// So the storage array is as large as the sampled array.
 const (
 	wantSampledImages = 16384
 	wantStorageImages = wantSampledImages
@@ -26,14 +27,17 @@ const (
 	bindSampler = 2 // sampler[]
 )
 
-// initBindless builds the one descriptor set layout (3 update-after-bind arrays), pool,
-// persistent set, and the pipeline layout every pipeline shares (that set + a
-// push-constant holding the 64-bit root pointer). Capacities are clamped to the
-// device's update-after-bind limits, and the clamped values bound the slot allocators.
-// TODO: make wantedSampledImages, wantStorageImages, and wantSamplers configurable
+// initBindless builds the one descriptor set layout (3 update-after-bind
+// arrays), the pool and the persistent set. It also builds the pipeline layout
+// that every pipeline shares: that set and a push constant that holds the
+// 64-bit root pointer. It clamps the capacities to the update-after-bind limits
+// of the device. The clamped values limit the slot allocators.
+//
+// TODO: make wantedSampledImages, wantStorageImages, and wantSamplers
+// configurable
 func (b *Backend) initBindless() error {
 	if r := b.createBindlessHeap(); r != vkSuccess {
-		return fmt.Errorf("vulkan: bindless heap creation failed (%d)", int(r))
+		return fmt.Errorf("gpu/vulkan: bindless heap creation failed (%d)", int(r))
 	}
 	return nil
 }
@@ -117,11 +121,11 @@ func (b *Backend) createBindlessHeap() vkResult {
 		return r
 	}
 
-	// Every pipeline shares this layout, with a push constant range sized to what the
-	// device actually permits rather than a fixed guess. It was 128 bytes, which is
-	// smaller than some roots callers legitimately want to pass — and the limit is a
-	// driver policy decision, not a hardware one (the same Apple GPU reports 4096
-	// through MoltenVK and 256 through KosmicKrisp), so it has to be queried.
+	// Every pipeline shares this layout. Its push constant range has the size
+	// that the device permits, not a fixed guess. It was 128 bytes, which is
+	// smaller than some roots that callers must pass. The limit is a policy of
+	// the driver, not of the hardware. The same Apple GPU reports 4096 through
+	// MoltenVK and 256 through KosmicKrisp. So the backend must query it.
 	plci := vkPipelineLayoutCreateInfo{
 		sType:                  vkStructureTypePipelineLayoutCreateInfo,
 		setLayoutCount:         1,
@@ -160,9 +164,10 @@ func (b *Backend) writeDescriptor(binding uint32, kind vkDescriptorType, index u
 	vkUpdateDescriptorSets(b.device, 1, &w, 0, nil)
 }
 
-// writeSampledImage registers a view into the bindless sampled-image array. The image
-// is in VK_IMAGE_LAYOUT_GENERAL whenever the descriptor is used, as every image is —
-// including a depth buffer bound as an attachment in the same pass.
+// writeSampledImage adds a view to the bindless sampled-image array. The image
+// is in VK_IMAGE_LAYOUT_GENERAL whenever a shader uses the descriptor, as every
+// image is. This includes a depth buffer that the same pass binds as an
+// attachment.
 func (b *Backend) writeSampledImage(index uint32, view vkImageView) {
 	b.writeDescriptor(bindSampled, vkDescriptorTypeSampledImage, index,
 		vkDescriptorImageInfo{imageView: view, imageLayout: vkImageLayoutGeneral})
@@ -234,7 +239,7 @@ func (b *Backend) CreateSampler(d gpu.SamplerDescriptor) gpu.Sampler {
 	}
 	var s vkSampler
 	if r := vkCreateSampler(b.device, &ci, nil, &s); r != vkSuccess {
-		panic(fmt.Sprintf("vulkan: CreateSampler failed (%d)", int(r)))
+		panic(fmt.Sprintf("gpu/vulkan: CreateSampler failed (%d)", int(r)))
 	}
 	index := b.samplerNext
 	b.samplerNext++

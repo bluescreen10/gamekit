@@ -8,12 +8,13 @@ package vulkan
 #cgo linux   LDFLAGS: -lvulkan
 #cgo windows LDFLAGS: -lvulkan-1
 
-// The per-frame entry points that take pointers are marked noescape and nocallback, so
-// the structs they are passed can stay on the Go stack: Vulkan keeps no pointer it is
-// given once the call returns, and with no allocation or debug callbacks installed it
-// never calls back into Go (which could move the stack). The directives must go if a Go
-// callback (a VK_EXT_debug_utils messenger, say) is ever installed. Entry points taking
-// no pointers, like the draws, are left alone: nocallback costs a check per call.
+// The entry points of each frame that take pointers are marked noescape and
+// nocallback. So the structs that they get can stay on the Go stack. Vulkan
+// keeps no pointer after the call returns. With no allocation or debug
+// callbacks installed, it never calls back into Go, which can move the stack.
+// Remove the directives if a Go callback is installed, such as a
+// VK_EXT_debug_utils messenger. Entry points that take no pointers, such as the
+// draws, have no directives, because nocallback costs a check for each call.
 #cgo noescape vkAllocateCommandBuffers
 #cgo nocallback vkAllocateCommandBuffers
 #cgo noescape vkBeginCommandBuffer
@@ -56,24 +57,24 @@ import "C"
 
 import "unsafe"
 
-// This file and its platform siblings (vk_darwin.go, vk_linux.go, vk_windows.go) are the
-// package's only contact with C: the rest of the package calls Vulkan through the
-// names declared here, and never imports "C". The wrappers were generated from the
-// Vulkan headers' prototypes; add new ones by hand in the same form. They follow one
-// naming convention, shared with gpu/metal's objc.go, so that a C name always
-// gives its Go name:
+// This file and its platform files (vk_darwin.go, vk_linux.go, vk_windows.go)
+// are the only contact of the package with C. The rest of the package calls
+// Vulkan through the names declared here, and never imports "C". The wrappers
+// come from the prototypes of the Vulkan headers. Add new ones by hand in the
+// same form. They follow one naming convention, so that a C name always gives
+// its Go name.
 //
-//   - A function keeps its C name, unexported as Vulkan's names already are, and takes
-//     the same parameters: vkCreateInstance.
+//   - A function keeps its C name, which Vulkan already starts in lower case,
+//     and takes the same parameters: vkCreateInstance.
 //   - A type is its C name with the first letter lowered: VkImageCreateInfo is
 //     vkImageCreateInfo. A struct keeps its C field names.
-//   - A C scalar or other non-Vulkan type is "c" and its name in Go style: uint32_t is
-//     cUint32, float cFloat, size_t cSize.
-//   - A constant or enumerator is its C name in Go camel case: each word capitalized,
-//     the KHR and EXT suffixes as initialisms, a word holding a digit kept as written,
-//     and an underscore kept between two numbers. VK_PRESENT_MODE_FIFO_KHR is
-//     vkPresentModeFifoKHR, VK_FORMAT_R8G8B8A8_UNORM vkFormatR8G8B8A8Unorm,
-//     VK_API_VERSION_1_3 vkApiVersion1_3.
+//   - A C scalar or other non-Vulkan type is "c" and its name in Go style:
+//     uint32_t is cUint32, float cFloat, size_t cSize.
+//   - A constant or enumerator is its C name in Go camel case. Each word starts
+//     with a capital. The KHR and EXT suffixes are initialisms. A word with a
+//     digit stays as written. An underscore stays between two numbers.
+//     VK_PRESENT_MODE_FIFO_KHR is vkPresentModeFifoKHR, VK_FORMAT_R8G8B8A8_UNORM
+//     vkFormatR8G8B8A8Unorm, and VK_API_VERSION_1_3 vkAPIVersion1_3.
 //
 // When cgo bindings replace cgo, these declarations are what changes.
 
@@ -222,7 +223,7 @@ type (
 )
 
 const (
-	vkApiVersion1_3                                             = C.VK_API_VERSION_1_3
+	vkAPIVersion1_3                                             = C.VK_API_VERSION_1_3
 	vkAttachmentLoadOpClear                                     = C.VK_ATTACHMENT_LOAD_OP_CLEAR
 	vkAttachmentLoadOpDontCare                                  = C.VK_ATTACHMENT_LOAD_OP_DONT_CARE
 	vkAttachmentLoadOpLoad                                      = C.VK_ATTACHMENT_LOAD_OP_LOAD

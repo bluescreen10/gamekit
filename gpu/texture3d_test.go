@@ -49,8 +49,8 @@ type sampled3DRoot struct {
 }
 
 // TestTexture3DSampledInShader samples each depth of a 2x2x2 volume across a
-// fullscreen quad, through the heap's texture3D declaration: the four quadrants must
-// read the four voxels of the depth asked for.
+// fullscreen quad, through the texture3D declaration of the heap. The four
+// quadrants must read the four voxels of the requested depth.
 func TestTexture3DSampledInShader(t *testing.T) {
 	b := testBackend(t)
 

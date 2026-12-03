@@ -2,7 +2,11 @@
 
 package cocoa
 
-import "math"
+import (
+	"math"
+
+	"github.com/bluescreen10/gamekit/internal/objc"
+)
 
 // The types below are the core AppKit classes: the application, events,
 // responders, views, windows, controls, fonts, colors, attributed strings and
@@ -16,27 +20,27 @@ type nsApplication struct {
 }
 
 func sharedApplication() nsApplication {
-	return nsApplication{nsResponder{nsObject{id(sendO(classNamed("NSApplication"), selector("sharedApplication")))}}}
+	return nsApplication{nsResponder{nsObject{id(objc.SendO(classNSApplication, selSharedApplication))}}}
 }
 
 // The layout directions of the user interface.
 const nsUserInterfaceLayoutDirectionRightToLeft = 1
 
 func (a nsApplication) userInterfaceLayoutDirection() int {
-	return int(sendO(a.id, selector("userInterfaceLayoutDirection")))
+	return int(objc.SendO(a.id, selUserInterfaceLayoutDirection))
 }
 
 // nextEvent returns the next event within a timeout in seconds, or nil.
 func (a nsApplication) nextEvent(timeout float64) nsEvent {
 	const nsEventMaskAny = math.MaxUint64
-	date := id(sendOD(classNamed("NSDate"), selector("dateWithTimeIntervalSinceNow:"), timeout))
+	date := id(objc.SendOD(classNSDate, selDateWithTimeIntervalSinceNow, timeout))
 	mode := constantString("NSDefaultRunLoopMode")
-	return nsEvent{nsObject{id(sendOOOOO(a.id, selector("nextEventMatchingMask:untilDate:inMode:dequeue:"),
+	return nsEvent{nsObject{id(objc.SendOOOOO(a.id, selNextEventMatchingMaskUntilDateInModeDequeue,
 		nsEventMaskAny, uintptr(date), uintptr(mode.id), 1))}}
 }
 
 func (a nsApplication) sendEvent(event nsEvent) {
-	sendVO(a.id, selector("sendEvent:"), uintptr(event.id))
+	objc.SendVO(a.id, selSendEvent, uintptr(event.id))
 }
 
 // processNextEvent sends the next event that comes within a timeout in
@@ -50,21 +54,21 @@ func (a nsApplication) processNextEvent(timeout float64) {
 // beginModalSession starts a modal session for a window. It returns the
 // session, which runModalSession steps.
 func (a nsApplication) beginModalSession(window nsWindow) uintptr {
-	return sendOO(a.id, selector("beginModalSessionForWindow:"), uintptr(window.id))
+	return objc.SendOO(a.id, selBeginModalSessionForWindow, uintptr(window.id))
 }
 
 // runModalSession processes the pending events of a modal session and returns
 // its response, or nsModalResponseContinue while it runs.
 func (a nsApplication) runModalSession(session uintptr) int {
-	return int(sendOO(a.id, selector("runModalSession:"), session))
+	return int(objc.SendOO(a.id, selRunModalSession, session))
 }
 
 func (a nsApplication) endModalSession(session uintptr) {
-	sendVO(a.id, selector("endModalSession:"), session)
+	objc.SendVO(a.id, selEndModalSession, session)
 }
 
 func (a nsApplication) orderFrontStandardAboutPanelWithOptions(options nsDictionary) {
-	sendVO(a.id, selector("orderFrontStandardAboutPanelWithOptions:"), uintptr(options.id))
+	objc.SendVO(a.id, selOrderFrontStandardAboutPanelWithOptions, uintptr(options.id))
 }
 
 // Modal responses.
@@ -82,7 +86,7 @@ type nsEvent struct {
 
 // keyCode returns the virtual key code of a key event.
 func (e nsEvent) keyCode() int {
-	return int(sendO(e.id, selector("keyCode")) & 0xffff)
+	return int(objc.SendO(e.id, selKeyCode) & 0xffff)
 }
 
 // The device-independent modifier flags of an event.
@@ -98,13 +102,13 @@ const (
 
 // modifierFlags returns the device-independent modifier flags of an event.
 func (e nsEvent) modifierFlags() uint {
-	return uint(sendO(e.id, selector("modifierFlags"))) & nsEventModifierFlagDeviceIndependentFlagsMask
+	return uint(objc.SendO(e.id, selModifierFlags)) & nsEventModifierFlagDeviceIndependentFlagsMask
 }
 
 // charactersIgnoringModifiers returns the characters of a key event without
 // the modifiers but Shift.
 func (e nsEvent) charactersIgnoringModifiers() nsString {
-	return nsString{nsObject{id(sendO(e.id, selector("charactersIgnoringModifiers")))}}
+	return nsString{nsObject{id(objc.SendO(e.id, selCharactersIgnoringModifiers))}}
 }
 
 // The types of events.
@@ -132,44 +136,44 @@ const (
 )
 
 func (e nsEvent) eventType() int {
-	return int(sendO(e.id, selector("type")))
+	return int(objc.SendO(e.id, selType))
 }
 
 func (e nsEvent) window() nsWindow {
-	return nsWindow{nsResponder{nsObject{id(sendO(e.id, selector("window")))}}}
+	return nsWindow{nsResponder{nsObject{id(objc.SendO(e.id, selWindow))}}}
 }
 
 // rawModifierFlags returns the modifier flags of an event, with the flag of
 // the numeric keypad.
 func (e nsEvent) rawModifierFlags() uint {
-	return uint(sendO(e.id, selector("modifierFlags")))
+	return uint(objc.SendO(e.id, selModifierFlags))
 }
 
 func (e nsEvent) characters() nsString {
-	return nsString{nsObject{id(sendO(e.id, selector("characters")))}}
+	return nsString{nsObject{id(objc.SendO(e.id, selCharacters))}}
 }
 
 func (e nsEvent) isARepeat() bool {
-	return sendB(e.id, selector("isARepeat"))
+	return objc.SendB(e.id, selIsARepeat)
 }
 
 func (e nsEvent) buttonNumber() int {
-	return int(sendO(e.id, selector("buttonNumber")))
+	return int(objc.SendO(e.id, selButtonNumber))
 }
 
 // scrollingDelta returns the scrolling of a scroll event, in pixels for a
 // trackpad and in lines for a wheel.
 func (e nsEvent) scrollingDelta() (x, y float64) {
-	return sendD(e.id, selector("scrollingDeltaX")), sendD(e.id, selector("scrollingDeltaY"))
+	return objc.SendD(e.id, selScrollingDeltaX), objc.SendD(e.id, selScrollingDeltaY)
 }
 
 func (e nsEvent) hasPreciseScrollingDeltas() bool {
-	return sendB(e.id, selector("hasPreciseScrollingDeltas"))
+	return objc.SendB(e.id, selHasPreciseScrollingDeltas)
 }
 
 // delta returns the motion of a mouse event.
 func (e nsEvent) delta() (x, y float64) {
-	return sendD(e.id, selector("deltaX")), sendD(e.id, selector("deltaY"))
+	return objc.SendD(e.id, selDeltaX), objc.SendD(e.id, selDeltaY)
 }
 
 // The phases of a gesture.
@@ -180,35 +184,35 @@ const (
 )
 
 func (e nsEvent) phase() int {
-	return int(sendO(e.id, selector("phase")))
+	return int(objc.SendO(e.id, selPhase))
 }
 
 func (e nsEvent) magnification() float64 {
-	return sendD(e.id, selector("magnification"))
+	return objc.SendD(e.id, selMagnification)
 }
 
 // rotation returns the rotation of a gesture or of a pen in degrees.
 func (e nsEvent) rotation() float64 {
-	return float64(sendF(e.id, selector("rotation")))
+	return float64(objc.SendF(e.id, selRotation))
 }
 
 func (e nsEvent) pressure() float64 {
-	return float64(sendF(e.id, selector("pressure")))
+	return float64(objc.SendF(e.id, selPressure))
 }
 
 // tilt returns the tilt of a pen from -1 to 1 on each axis.
 func (e nsEvent) tilt() nsPoint {
-	return sendP(e.id, selector("tilt"))
+	return objc.SendP(e.id, selTilt)
 }
 
 func (e nsEvent) deviceID() int {
-	return int(sendO(e.id, selector("deviceID")))
+	return int(objc.SendO(e.id, selDeviceID))
 }
 
 // locationInWindow returns the position of a mouse event in the base
 // coordinates of its window.
 func (e nsEvent) locationInWindow() nsPoint {
-	return sendP(e.id, selector("locationInWindow"))
+	return objc.SendP(e.id, selLocationInWindow)
 }
 
 // ---- Responders, views and windows ----
@@ -230,26 +234,26 @@ func asView(object id) nsView {
 
 // newView makes a view of a class with a frame. The caller owns it.
 func newView(class id, frame nsRect) nsView {
-	object := id(sendO(class, selector("alloc")))
-	return nsView{nsResponder{nsObject{id(sendOR(object, selector("initWithFrame:"), frame))}}}
+	object := id(objc.SendO(class, selAlloc))
+	return nsView{nsResponder{nsObject{id(objc.SendOR(object, selInitWithFrame, frame))}}}
 }
 
 func (v nsView) bounds() nsRect {
-	return sendR(v.id, selector("bounds"))
+	return objc.SendR(v.id, selBounds)
 }
 
 func (v nsView) setFrameSize(size nsSize) {
-	sendVS(v.id, selector("setFrameSize:"), size)
+	objc.SendVS(v.id, selSetFrameSize, size)
 }
 
 func (v nsView) window() nsWindow {
-	return nsWindow{nsResponder{nsObject{id(sendO(v.id, selector("window")))}}}
+	return nsWindow{nsResponder{nsObject{id(objc.SendO(v.id, selWindow))}}}
 }
 
 // convertPointFromView converts a point from the coordinates of another view,
 // or of the window for a nil view, to the coordinates of the view.
 func (v nsView) convertPointFromView(point nsPoint, view nsView) nsPoint {
-	return sendPPO(v.id, selector("convertPoint:fromView:"), point, uintptr(view.id))
+	return objc.SendPPO(v.id, selConvertPointFromView, point, uintptr(view.id))
 }
 
 // nsWindow is NSWindow.
@@ -258,37 +262,37 @@ type nsWindow struct {
 }
 
 func (w nsWindow) isVisible() bool {
-	return sendB(w.id, selector("isVisible"))
+	return objc.SendB(w.id, selIsVisible)
 }
 
 func (w nsWindow) attachedSheet() nsWindow {
-	return nsWindow{nsResponder{nsObject{id(sendO(w.id, selector("attachedSheet")))}}}
+	return nsWindow{nsResponder{nsObject{id(objc.SendO(w.id, selAttachedSheet))}}}
 }
 
 func (w nsWindow) endSheet(sheet nsWindow, returnCode int) {
-	sendVOO(w.id, selector("endSheet:returnCode:"), uintptr(sheet.id), uintptr(returnCode))
+	objc.SendVOO(w.id, selEndSheetReturnCode, uintptr(sheet.id), uintptr(returnCode))
 }
 
 func (w nsWindow) orderOut() {
-	sendVO(w.id, selector("orderOut:"), 0)
+	objc.SendVO(w.id, selOrderOut, 0)
 }
 
 // makeFirstResponder gives the keyboard focus to a responder, and reports
 // whether the responder took it.
 func (w nsWindow) makeFirstResponder(responder nsResponder) bool {
-	return sendBO(w.id, selector("makeFirstResponder:"), uintptr(responder.id))
+	return objc.SendBO(w.id, selMakeFirstResponder, uintptr(responder.id))
 }
 
 func (w nsWindow) firstResponder() nsResponder {
-	return nsResponder{nsObject{id(sendO(w.id, selector("firstResponder")))}}
+	return nsResponder{nsObject{id(objc.SendO(w.id, selFirstResponder))}}
 }
 
 func (w nsWindow) center() {
-	sendV(w.id, selector("center"))
+	objc.SendV(w.id, selCenter)
 }
 
 func (w nsWindow) setInitialFirstResponder(view nsView) {
-	sendVO(w.id, selector("setInitialFirstResponder:"), uintptr(view.id))
+	objc.SendVO(w.id, selSetInitialFirstResponder, uintptr(view.id))
 }
 
 // ---- Controls ----
@@ -299,11 +303,11 @@ type nsControl struct {
 }
 
 func (c nsControl) stringValue() string {
-	return nsString{nsObject{id(sendO(c.id, selector("stringValue")))}}.goString()
+	return nsString{nsObject{id(objc.SendO(c.id, selStringValue))}}.goString()
 }
 
 func (c nsControl) setStringValue(text string) {
-	sendVO(c.id, selector("setStringValue:"), uintptr(newString(text).id))
+	objc.SendVO(c.id, selSetStringValue, uintptr(newString(text).id))
 }
 
 // nsButton is NSButton.
@@ -312,11 +316,11 @@ type nsButton struct {
 }
 
 func (b nsButton) setKeyEquivalent(key string) {
-	sendVO(b.id, selector("setKeyEquivalent:"), uintptr(newString(key).id))
+	objc.SendVO(b.id, selSetKeyEquivalent, uintptr(newString(key).id))
 }
 
 func (b nsButton) setHasDestructiveAction(destructive bool) {
-	sendVO(b.id, selector("setHasDestructiveAction:"), boolArgument(destructive))
+	objc.SendVO(b.id, selSetHasDestructiveAction, boolArgument(destructive))
 }
 
 // nsTextField is NSTextField.
@@ -325,7 +329,7 @@ type nsTextField struct {
 }
 
 func (t nsTextField) setPlaceholderString(text string) {
-	sendVO(t.id, selector("setPlaceholderString:"), uintptr(newString(text).id))
+	objc.SendVO(t.id, selSetPlaceholderString, uintptr(newString(text).id))
 }
 
 // ---- Fonts and colors ----
@@ -336,11 +340,11 @@ type nsFont struct {
 }
 
 func systemFontOfSize(size float64) nsFont {
-	return nsFont{nsObject{id(sendOD(classNamed("NSFont"), selector("systemFontOfSize:"), size))}}
+	return nsFont{nsObject{id(objc.SendOD(classNSFont, selSystemFontOfSize, size))}}
 }
 
 func smallSystemFontSize() float64 {
-	return sendD(classNamed("NSFont"), selector("smallSystemFontSize"))
+	return objc.SendD(classNSFont, selSmallSystemFontSize)
 }
 
 // fontFor returns the font of a family, a size in points, a CSS weight and a
@@ -348,39 +352,39 @@ func smallSystemFontSize() float64 {
 // family are the system font, and "Monospace" is the monospaced system font.
 // A size of 0 is the system font size.
 func fontFor(family string, size float64, weight int, italic bool) nsFont {
-	class := classNamed("NSFont")
+	class := classNSFont
 	if size <= 0 {
-		size = sendD(class, selector("systemFontSize"))
+		size = objc.SendD(class, selSystemFontSize)
 	}
 	var font nsFont
 	switch family {
 	case "", "System":
-		font = nsFont{nsObject{id(sendODD(class, selector("systemFontOfSize:weight:"), size, fontWeight(weight)))}}
+		font = nsFont{nsObject{id(objc.SendODD(class, selSystemFontOfSizeWeight, size, fontWeight(weight)))}}
 	case "Monospace":
-		font = nsFont{nsObject{id(sendODD(class, selector("monospacedSystemFontOfSize:weight:"), size,
+		font = nsFont{nsObject{id(objc.SendODD(class, selMonospacedSystemFontOfSizeWeight, size,
 			fontWeight(weight)))}}
 	default:
-		font = nsFont{nsObject{id(sendOOD(class, selector("fontWithName:size:"), uintptr(newString(family).id),
+		font = nsFont{nsObject{id(objc.SendOOD(class, selFontWithNameSize, uintptr(newString(family).id),
 			size))}}
 		if font.isNil() {
 			managerWeight := 5
 			if weight > 0 {
 				managerWeight = weight/100 + 1
 			}
-			font = nsFont{nsObject{id(sendOOOOD(sharedFontManager(), selector("fontWithFamily:traits:weight:size:"),
+			font = nsFont{nsObject{id(objc.SendOOOOD(sharedFontManager(), selFontWithFamilyTraitsWeightSize,
 				uintptr(newString(family).id), 0, uintptr(managerWeight), size))}}
 		}
 	}
 	if !font.isNil() && italic {
 		const nsItalicFontMask = 1
-		font = nsFont{nsObject{id(sendOOO(sharedFontManager(), selector("convertFont:toHaveTrait:"),
+		font = nsFont{nsObject{id(objc.SendOOO(sharedFontManager(), selConvertFontToHaveTrait,
 			uintptr(font.id), nsItalicFontMask))}}
 	}
 	return font
 }
 
 func sharedFontManager() id {
-	return id(sendO(classNamed("NSFontManager"), selector("sharedFontManager")))
+	return id(objc.SendO(classNSFontManager, selSharedFontManager))
 }
 
 // fontWeight returns the NSFontWeight of a CSS weight. Zero is regular.
@@ -406,7 +410,7 @@ func fontWeight(weight int) float64 {
 	default:
 		name = "NSFontWeightBlack"
 	}
-	return symbolFloat(name)
+	return objc.SymbolFloat(name)
 }
 
 // nsColor is NSColor.
@@ -417,25 +421,25 @@ type nsColor struct {
 // namedColor returns a color of a class method of NSColor, such as
 // labelColor or systemBlueColor.
 func namedColor(name string) nsColor {
-	return nsColor{nsObject{id(sendO(classNamed("NSColor"), selector(name)))}}
+	return nsColor{nsObject{id(objc.SendO(classNSColor, objc.Selector(name)))}}
 }
 
 // colorWithSRGB returns a color of sRGB components from 0 to 1.
 func colorWithSRGB(red, green, blue, alpha float64) nsColor {
-	return nsColor{nsObject{id(sendODDDD(classNamed("NSColor"), selector("colorWithSRGBRed:green:blue:alpha:"), red,
+	return nsColor{nsObject{id(objc.SendODDDD(classNSColor, selColorWithSRGBRedGreenBlueAlpha, red,
 		green, blue, alpha))}}
 }
 
 // sRGBComponents returns the red, green, blue and alpha of a color in the
 // sRGB color space, from 0 to 1.
 func (c nsColor) sRGBComponents() [4]float64 {
-	space := sendO(classNamed("NSColorSpace"), selector("sRGBColorSpace"))
-	color := id(sendOO(c.id, selector("colorUsingColorSpace:"), space))
+	space := objc.SendO(classNSColorSpace, selSRGBColorSpace)
+	color := id(objc.SendOO(c.id, selColorUsingColorSpace, space))
 	if color == 0 {
 		return [4]float64{}
 	}
-	return [4]float64{sendD(color, selector("redComponent")), sendD(color, selector("greenComponent")),
-		sendD(color, selector("blueComponent")), sendD(color, selector("alphaComponent"))}
+	return [4]float64{objc.SendD(color, selRedComponent), objc.SendD(color, selGreenComponent),
+		objc.SendD(color, selBlueComponent), objc.SendD(color, selAlphaComponent)}
 }
 
 // semanticColor returns the color of a ui semantic color, or nil for the
@@ -457,16 +461,12 @@ type nsMutableDictionary struct {
 }
 
 func newMutableDictionary() nsMutableDictionary {
-	return nsMutableDictionary{nsDictionary{nsObject{id(sendO(classNamed("NSMutableDictionary"),
-		selector("dictionary")))}}}
+	return nsMutableDictionary{nsDictionary{nsObject{id(objc.SendO(classNSMutableDictionary,
+		selDictionary))}}}
 }
 
 func (d nsMutableDictionary) setObject(object, key id) {
-	sendVOO(d.id, selector("setObject:forKey:"), uintptr(object), uintptr(key))
-}
-
-func (d nsMutableDictionary) count() int {
-	return int(sendO(d.id, selector("count")))
+	objc.SendVOO(d.id, selSetObjectForKey, uintptr(object), uintptr(key))
 }
 
 // nsAttributedString is NSAttributedString.
@@ -476,15 +476,15 @@ type nsAttributedString struct {
 
 // newAttributedString returns an autoreleased attributed string.
 func newAttributedString(text string, attributes nsDictionary) nsAttributedString {
-	object := id(sendO(classNamed("NSAttributedString"), selector("alloc")))
-	object = id(sendOOO(object, selector("initWithString:attributes:"), uintptr(newString(text).id),
+	object := id(objc.SendO(classNSAttributedString, selAlloc))
+	object = id(objc.SendOOO(object, selInitWithStringAttributes, uintptr(newString(text).id),
 		uintptr(attributes.id)))
-	sendO(object, selector("autorelease"))
+	objc.SendO(object, selAutorelease)
 	return nsAttributedString{nsObject{object}}
 }
 
 func (s nsAttributedString) length() int {
-	return int(sendO(s.id, selector("length")))
+	return int(objc.SendO(s.id, selLength))
 }
 
 // nsMutableAttributedString is NSMutableAttributedString.
@@ -494,13 +494,13 @@ type nsMutableAttributedString struct {
 
 // newMutableAttributedString returns an autoreleased empty attributed string.
 func newMutableAttributedString() nsMutableAttributedString {
-	object := newObject(classNamed("NSMutableAttributedString"))
-	sendO(object, selector("autorelease"))
+	object := newObject(classNSMutableAttributedString)
+	objc.SendO(object, selAutorelease)
 	return nsMutableAttributedString{nsAttributedString{nsObject{object}}}
 }
 
 func (s nsMutableAttributedString) appendAttributedString(other nsAttributedString) {
-	sendVO(s.id, selector("appendAttributedString:"), uintptr(other.id))
+	objc.SendVO(s.id, selAppendAttributedString, uintptr(other.id))
 }
 
 // ---- Drawing ----
@@ -508,33 +508,33 @@ func (s nsMutableAttributedString) appendAttributedString(other nsAttributedStri
 // saveGraphicsState and restoreGraphicsState save and restore the state of
 // the current graphics context.
 func saveGraphicsState() {
-	sendV(classNamed("NSGraphicsContext"), selector("saveGraphicsState"))
+	objc.SendV(classNSGraphicsContext, selSaveGraphicsState)
 }
 
 func restoreGraphicsState() {
-	sendV(classNamed("NSGraphicsContext"), selector("restoreGraphicsState"))
+	objc.SendV(classNSGraphicsContext, selRestoreGraphicsState)
 }
 
 // translateCurrentContext moves the origin of the current graphics context.
 func translateCurrentContext(x, y float64) {
-	transform := id(sendO(classNamed("NSAffineTransform"), selector("transform")))
-	sendVDD(transform, selector("translateXBy:yBy:"), x, y)
-	sendV(transform, selector("concat"))
+	transform := id(objc.SendO(classNSAffineTransform, selTransform))
+	objc.SendVDD(transform, selTranslateXByYBy, x, y)
+	objc.SendV(transform, selConcat)
 }
 
 // drawImage draws an image in a rectangle of the current graphics context.
 func (i nsImage) drawInRect(rect nsRect) {
 	const nsCompositingOperationSourceOver = 2
-	sendVRRODOO(i.id, selector("drawInRect:fromRect:operation:fraction:respectFlipped:hints:"), rect, nsRect{},
+	objc.SendVRRODOO(i.id, selDrawInRectFromRectOperationFractionRespectFlippedHints, rect, nsRect{},
 		nsCompositingOperationSourceOver, 1, 1, 0)
 }
 
 // sizeWithAttributes returns the size of a string drawn with attributes.
 func (s nsString) sizeWithAttributes(attributes nsDictionary) nsSize {
-	return sendSO(s.id, selector("sizeWithAttributes:"), uintptr(attributes.id))
+	return objc.SendSO(s.id, selSizeWithAttributes, uintptr(attributes.id))
 }
 
 // drawAtPoint draws a string at a point of the current graphics context.
 func (s nsString) drawAtPoint(point nsPoint, attributes nsDictionary) {
-	sendVPO(s.id, selector("drawAtPoint:withAttributes:"), point, uintptr(attributes.id))
+	objc.SendVPO(s.id, selDrawAtPointWithAttributes, point, uintptr(attributes.id))
 }

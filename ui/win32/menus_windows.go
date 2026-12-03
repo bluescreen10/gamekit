@@ -9,10 +9,10 @@ import (
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
-// A menu is a model of items, separators, and submenus. The backend builds a
-// native menu from it for each place that shows it: a context menu, a pop-up,
-// or the menu bar of a window. The root menu keeps the state of each action,
-// which the items of every place share.
+// A menu is a model of items, separators and submenus. The backend builds a
+// native menu from it for each place that shows it. A place is a context menu,
+// a pop-up, or the menu bar of a window. The root menu keeps the state of each action.
+// The items of every place share this state.
 
 type menuEntryType int
 

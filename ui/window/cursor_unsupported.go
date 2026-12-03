@@ -2,7 +2,7 @@
 
 package window
 
-// GetPointerPos returns zeroes when native window support is unavailable.
-func (w *Window) GetPointerPos() (x, y float64) {
+// PointerPosition returns zeroes when native window support is unavailable.
+func (w *Window) PointerPosition() (x, y float64) {
 	return 0, 0
 }

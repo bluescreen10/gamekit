@@ -11,8 +11,9 @@ import (
 	"github.com/bluescreen10/gamekit/gpu/vulkan"
 )
 
-// Vulkan reads the workgroup size from the shader, so a pipeline that states another
-// would dispatch differently here than on Metal, which takes the stated one.
+// Vulkan reads the workgroup size from the shader. Metal takes the size that
+// the pipeline states. So a pipeline that states another size dispatches
+// differently on the two backends.
 func TestComputePipelineWorkgroupSizeMustMatchShader(t *testing.T) {
 	b := vulkan.New()
 	if err := b.Init(); err != nil {

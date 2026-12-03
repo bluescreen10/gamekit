@@ -11,13 +11,6 @@ import (
 	"github.com/bluescreen10/gamekit/strings"
 )
 
-func init() {
-	// Register a lazily-constructed instance; the renderer calls Init() to actually
-	// create the device. Default surface extensions are enabled so a window can be
-	// attached later (see defaultInstanceExtensions, which is platform-specific).
-	gpu.RegisterBackend(New(defaultInstanceExtensions()...), "vulkan", 2)
-}
-
 // Backend implements gpu.Backend (asserted here so signature drift is a compile
 // error, not a late failure at the first cross-package use).
 var _ gpu.Backend = (*Backend)(nil)
@@ -29,11 +22,11 @@ type Backend struct {
 	users int
 
 	instance vkInstance
-	// maxAnisotropy is the device's maxSamplerAnisotropy limit, cached at Init so
-	// CreateSampler can clamp to it — callers ask for the quality they want and
-	// get whatever the hardware can actually do.
+	// maxAnisotropy is the maxSamplerAnisotropy limit of the device, which Init
+	// caches. CreateSampler clamps to it. Callers ask for the quality that they
+	// want, and get what the hardware can do.
 	maxAnisotropy float32
-	// maxDataSize is the device's push-constant limit, reported by GetMaxDataSize
+	// maxDataSize is the device's push-constant limit, reported by MaxDataSize
 	// and used to size the shared pipeline layout's push range.
 	maxDataSize    int32
 	physicalDevice vkPhysicalDevice
@@ -61,10 +54,12 @@ type Backend struct {
 	// Transient command recording.
 	cmdPool vkCommandPool
 
-	// uninitialized holds the textures still in VK_IMAGE_LAYOUT_UNDEFINED: created, or
-	// a backbuffer just acquired. The next command buffer to record a pass, dispatch,
-	// copy or barrier moves them to GENERAL first — at the latest the next one begun,
-	// which is what covers a texture whose first use is a compute shader writing it.
+	// uninitialized holds the textures that are still in
+	// VK_IMAGE_LAYOUT_UNDEFINED: new textures, and a backbuffer just acquired.
+	// The next command buffer that records a pass, a dispatch, a copy or a
+	// barrier first moves them to GENERAL. At the latest, the next command
+	// buffer that begins moves them. This covers a texture whose first use is a
+	// compute shader that writes it.
 	uninitialized []*texture
 
 	instanceExts []string
@@ -94,14 +89,14 @@ func (b *Backend) Init() error {
 		return nil
 	}
 	if r := b.createInstance(); r != vkSuccess {
-		return fmt.Errorf("vulkan: create instance failed (%d)", int(r))
+		return fmt.Errorf("gpu/vulkan: create instance failed (%d)", int(r))
 	}
 	if r := b.pickPhysical(); r != vkSuccess {
 		vkDestroyInstance(b.instance, nil)
 		if r == vkErrorFeatureNotPresent {
-			return fmt.Errorf("vulkan: no device supports VK_KHR_unified_image_layouts")
+			return fmt.Errorf("gpu/vulkan: no device supports VK_KHR_unified_image_layouts")
 		}
-		return fmt.Errorf("vulkan: no physical device (%d)", int(r))
+		return fmt.Errorf("gpu/vulkan: no physical device (%d)", int(r))
 	}
 	var properties vkPhysicalDeviceProperties
 	vkGetPhysicalDeviceProperties(b.physicalDevice, &properties)
@@ -112,11 +107,11 @@ func (b *Backend) Init() error {
 	b.queueFamily = b.graphicsQueueFamily()
 	if b.queueFamily == noQueueFamily {
 		vkDestroyInstance(b.instance, nil)
-		return fmt.Errorf("vulkan: no graphics+compute queue family")
+		return fmt.Errorf("gpu/vulkan: no graphics+compute queue family")
 	}
 	if r := b.createDevice(); r != vkSuccess {
 		vkDestroyInstance(b.instance, nil)
-		return fmt.Errorf("vulkan: create device failed (%d)", int(r))
+		return fmt.Errorf("gpu/vulkan: create device failed (%d)", int(r))
 	}
 	b.maxAnisotropy = float32(b.properties.limits.maxSamplerAnisotropy)
 	b.maxDataSize = int32(b.properties.limits.maxPushConstantsSize)
@@ -137,12 +132,16 @@ func (b *Backend) Init() error {
 	return nil
 }
 
-// createInstance targets Vulkan 1.3. Optional instance extensions (e.g. surface
-// extensions from the windowing lib) are enabled when there are any.
+// createInstance targets Vulkan 1.3. It enables the optional instance
+// extensions, such as the surface extensions of the windowing library, when
+// there are any.
+//
 // TODO: make the application name configurable
+//
 // TODO: make allocator configurable
-// TODO: Add VK_LAYER_KHRONOS_validation &&  VK_EXT_debug_utils, only enabled if is run in debug
-// mode (configurable in the Renderer)
+//
+// TODO: Add VK_LAYER_KHRONOS_validation and VK_EXT_debug_utils, only enabled in
+// debug mode (configurable in the Renderer)
 func (b *Backend) createInstance() vkResult {
 	var pin runtime.Pinner
 	defer pin.Unpin()
@@ -153,7 +152,7 @@ func (b *Backend) createInstance() vkResult {
 			sType:            vkStructureTypeApplicationInfo,
 			pApplicationName: name,
 			pEngineName:      name,
-			apiVersion:       vkApiVersion1_3,
+			apiVersion:       vkAPIVersion1_3,
 		}),
 		enabledExtensionCount:   cUint32(len(b.instanceExts)),
 		ppEnabledExtensionNames: cStrings(&pin, b.instanceExts),
@@ -164,9 +163,10 @@ func (b *Backend) createInstance() vkResult {
 	return r
 }
 
-// supportsUnifiedImageLayouts reports whether pd offers VK_KHR_unified_image_layouts
-// with its unifiedImageLayouts feature: every image lives in VK_IMAGE_LAYOUT_GENERAL
-// for its whole life, which is what lets the gpu API have no layouts at all.
+// supportsUnifiedImageLayouts reports whether pd offers
+// VK_KHR_unified_image_layouts with its unifiedImageLayouts feature. Then every
+// image lives in VK_IMAGE_LAYOUT_GENERAL for its whole life. This lets the gpu
+// API have no layouts.
 func supportsUnifiedImageLayouts(pd vkPhysicalDevice) bool {
 	var n cUint32
 	vkEnumerateDeviceExtensionProperties(pd, nil, &n, nil)
@@ -257,9 +257,11 @@ func (b *Backend) graphicsQueueFamily() uint32 {
 	return noQueueFamily
 }
 
-// createDevice enables the 1.3 feature chain the gpu relies on: buffer device
-// address, descriptor indexing (bindless heaps), dynamic rendering, sync2 — and
-// unified image layouts, which pickPhysical has already checked for.
+// createDevice enables the 1.3 features that the gpu package uses. These are
+// buffer device address, descriptor indexing (bindless heaps), dynamic
+// rendering and sync2. It also enables unified image layouts, which
+// pickPhysical already checked.
+//
 // TODO: when we move to multi-threading use dedicated transfer queues
 func (b *Backend) createDevice() vkResult {
 	var pin runtime.Pinner
@@ -295,19 +297,21 @@ func (b *Backend) createDevice() vkResult {
 		sType: vkStructureTypePhysicalDeviceFeatures2,
 		pNext: unsafe.Pointer(f12),
 	})
-	// Base features: drawIndirectFirstInstance lets each indirect command set its
-	// own firstInstance, so one multi-draw-indirect call can cover many geometries
-	// (gl_InstanceIndex directly indexes the compacted visible buffer).
+	// Base features. drawIndirectFirstInstance lets each indirect command set
+	// its own firstInstance. So one multi-draw-indirect call can cover many
+	// geometries, and gl_InstanceIndex directly indexes the compacted visible
+	// buffer.
 	f2.features.drawIndirectFirstInstance = vkTrue
 	f2.features.multiDrawIndirect = vkTrue
 	// Anisotropic filtering is a base feature and must be requested explicitly,
 	// or creating a sampler with anisotropyEnable is invalid.
 	f2.features.samplerAnisotropy = vkTrue
-	// 64-bit integers in shaders. A device address held in a buffer is a
-	// PhysicalStorageBuffer pointer and needs nothing extra, but the same address
-	// held in PUSH CONSTANTS is loaded as a plain 64-bit scalar, which makes the
-	// compiler emit the Int64 capability. Without this, every shader with an address
-	// in its root fails to create — silently, as a blank frame rather than an error.
+	// 64-bit integers in shaders. A device address in a buffer is a
+	// PhysicalStorageBuffer pointer and needs nothing more. But the same
+	// address in PUSH CONSTANTS loads as a plain 64-bit scalar. So the compiler
+	// emits the Int64 capability. Without this feature, every shader with an
+	// address in its root fails to create. The failure is silent: a blank
+	// frame, not an error.
 	f2.features.shaderInt64 = vkTrue
 	// Storage images are declared without a format qualifier, so one array serves every
 	// format; writing through one needs this. Reads go through sampling instead.
@@ -376,7 +380,7 @@ func (b *Backend) APIVersion() (uint32, uint32, uint32) {
 	return (v >> 22) & 0x7F, (v >> 12) & 0x3FF, v & 0xFFF
 }
 
-// GetMaxDataSize is the largest draw/dispatch data this device accepts, in bytes.
-func (b *Backend) GetMaxDataSize() int32 {
+// MaxDataSize is the largest draw/dispatch data this device accepts, in bytes.
+func (b *Backend) MaxDataSize() int32 {
 	return b.maxDataSize
 }

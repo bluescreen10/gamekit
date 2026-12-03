@@ -232,11 +232,11 @@ type layout struct {
 // again in one arrangement.
 const maximumArrangementPasses = 4
 
-// arrangement tracks a running arrangement of a container's children. A child
-// whose preferred size changes when it gets its bounds, such as a group box
-// whose subtitle wraps at the new width, asks its parent to arrange again
-// while the parent arranges. The positions that the running pass computed are
-// then out of date, so the pass runs again when it ends, instead of nesting.
+// arrangement tracks a running arrangement of the children of a container. The
+// preferred size of a child can change when it gets its bounds, such as a group
+// box whose subtitle wraps at the new width. Such a child asks its parent to
+// arrange again while the parent arranges. Then the positions of the running
+// pass are out of date. So the pass runs again when it ends, and does not nest.
 type arrangement struct {
 	running bool
 	again   bool

@@ -63,9 +63,9 @@ func TestDispatchAcceptsMaxDataSize(t *testing.T) {
 	b := testBackend(t)
 	p := computePipeline(t, b, gpu.ComputePipelineDescriptor{Shader: payloadComp, WorkgroupSize: [3]uint32{1, 1, 1}})
 	out := allocation(t, b, 120, gpu.MemoryHost)
-	data := bytes.Repeat([]byte{0x3c}, int(b.GetMaxDataSize()))
+	data := bytes.Repeat([]byte{0x3c}, int(b.MaxDataSize()))
 	if len(data) < 128 {
-		t.Fatalf("GetMaxDataSize = %d, want at least 128", len(data))
+		t.Fatalf("MaxDataSize = %d, want at least 128", len(data))
 	}
 	binary.NativeEndian.PutUint64(data, out.Addr())
 

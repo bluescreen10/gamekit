@@ -66,17 +66,18 @@ type ScrollHandler func(event ScrollEvent)
 // Unsubscribe removes an event handler. It is safe to call more than once.
 type Unsubscribe func()
 
-// PointerInput provides polling and event callbacks for a pointing device over
-// one surface: a whole window, or a single canvas within it. PointerPosition is
-// in logical pixels from the surface's top-left corner. ScrollOffset is a
-// running total, so several consumers can read it without consuming one
-// another's input.
+// PointerInput gives polling and event callbacks for a pointing device over one
+// surface. The surface is a whole window, or a single canvas in it.
+// PointerPosition is in logical pixels from the top-left corner of the surface.
+// ScrollOffset is a running total, so several consumers can read it without
+// taking input from each other.
 //
-// A canvas sees only what the platform delivers to it: a press that begins over
-// it, until that button is released, and scrolling while the pointer is over it.
-// A press that begins on another control is not the canvas's, even if the
-// pointer is then dragged across it. The owning window also sees canvas events;
-// its handlers run before the canvas handlers.
+// A canvas sees only what the platform gives to it. That is a press that begins
+// over it, until the button is released, and scrolling while the pointer is
+// over it. A press that begins on another control does not belong to the
+// canvas, even if the pointer then moves across it. The window that owns the
+// canvas also sees its events. The handlers of the window run before the
+// handlers of the canvas.
 type PointerInput interface {
 	// PointerButtonState returns the last action of button over the
 	// surface.

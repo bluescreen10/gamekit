@@ -10,16 +10,15 @@ import (
 	"github.com/bluescreen10/gamekit/utils"
 )
 
-// TestIndexTypesAgree renders the same cube twice — once through a 32-bit index buffer
-// and once through a 16-bit one — and requires the two frames to be identical.
+// TestIndexTypesAgree renders the same cube twice, through a 32-bit index
+// buffer and through a 16-bit one. The two frames must be identical.
 //
-// Comparing against the other index width, rather than against a fixed expectation, is
-// what makes this test worth having. The index type reaches the GPU by two different
-// routes: Vulkan binds it to the index buffer and takes firstIndex in elements, while
-// Metal passes it per draw and wants a BYTE offset, which has to be scaled by the index
-// width. A wrong enum or an unscaled offset reorders or corrupts the triangles, and the
-// frames diverge; nothing else in the suite would notice, since every other test uses
-// 32-bit indices exclusively.
+// The test compares the two index widths, not a fixed expectation, because the
+// index type reaches the GPU by two different routes. Vulkan binds it to the
+// index buffer and takes firstIndex in elements. Metal passes it with each draw
+// and takes a BYTE offset, which the index width must scale. A wrong enum or an
+// unscaled offset reorders or corrupts the triangles, and the frames differ. No
+// other test finds this, because every other test uses only 32-bit indices.
 func TestIndexTypesAgree(t *testing.T) {
 	b := testBackend(t)
 
@@ -156,8 +155,9 @@ func TestIndexTypeSize(t *testing.T) {
 	if got := gpu.IndexUint32.Size(); got != 4 {
 		t.Errorf("IndexUint32.Size() = %d, want 4", got)
 	}
-	// The zero value must be the 32-bit type: it is what every existing index buffer
-	// uses, so a defaulted field reads them correctly rather than halving the stride.
+	// The zero value must be the 32-bit type, because every existing index
+	// buffer uses it. So a field left at its default reads them correctly, and
+	// does not halve the stride.
 	var zero gpu.IndexType
 	if zero != gpu.IndexUint32 {
 		t.Errorf("the zero IndexType is not IndexUint32")

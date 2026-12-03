@@ -7,17 +7,18 @@ import (
 	"time"
 
 	"github.com/bluescreen10/gamekit/gpu"
+	"github.com/bluescreen10/gamekit/internal/objc"
 	"github.com/bluescreen10/gamekit/keyboard"
 	"github.com/bluescreen10/gamekit/pointer"
 	"github.com/bluescreen10/gamekit/ui"
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
-// A canvas is a view that a GPU backend presents to. It reports the events
-// that AppKit gives it, which are exactly its own: a press goes to the view
-// under the pointer, the drags and the release to the view where the press
-// began, and the wheel to the view under the pointer, so that scrolling a
-// scroll view beside a canvas never reaches the canvas.
+// A canvas is a view that a GPU backend presents to. It reports the events that
+// AppKit gives it, which are exactly its own. A press goes to the view under
+// the pointer. The drags and the release go to the view where the press began.
+// The wheel goes to the view under the pointer, so scrolling beside a canvas
+// never reaches the canvas.
 
 // canvasView is the state of GKCanvasView.
 type canvasView struct {
@@ -51,7 +52,7 @@ func reportButton(self id, event nsEvent, action pointer.ButtonAction) {
 func reportMove(self id, event nsEvent) {
 	point := asView(self).convertPointFromView(event.locationInWindow(), nsView{})
 	deltaX, deltaY := event.delta()
-	reportCanvas(self, ui.PointerMoveEvent{X: point.x, Y: point.y, DeltaX: deltaX, DeltaY: deltaY,
+	reportCanvas(self, ui.PointerMoveEvent{X: point.X, Y: point.Y, DeltaX: deltaX, DeltaY: deltaY,
 		Modifiers: macModifiers(event.rawModifierFlags())})
 }
 
@@ -76,10 +77,10 @@ func reportKey(self id, event nsEvent, action keyboard.KeyAction) {
 // pixels, its scale and its color space.
 func reportSurface(self id, kind int) {
 	view := asView(self)
-	size := sendSS(self, selector("convertSizeToBacking:"), view.bounds().size)
+	size := objc.SendSS(self, selConvertSizeToBacking, view.bounds().Size)
 	reportCanvas(self, ui.SurfaceEvent{
 		Kind:            surfaceEventKinds[kind],
-		FramebufferSize: ui.Size{Width: int(size.width), Height: int(size.height)},
+		FramebufferSize: ui.Size{Width: int(size.Width), Height: int(size.Height)},
 		ScaleFactor:     viewScale(view),
 		ColorSpace:      ui.ColorSpace(viewColorSpace(view)),
 	})
@@ -88,7 +89,7 @@ func reportSurface(self id, kind int) {
 // viewScale returns the number of pixels in a point of the screen of a view.
 func viewScale(view nsView) float64 {
 	if window := view.window(); !window.isNil() {
-		return sendD(window.id, selector("backingScaleFactor"))
+		return objc.SendD(window.id, selBackingScaleFactor)
 	}
 	return mainScreen().backingScaleFactor()
 }
@@ -107,12 +108,12 @@ func (c *canvasView) startFrames(self id) bool {
 	if c.displayLink != 0 {
 		return true
 	}
-	if !(nsObject{self}).respondsToSelector(selector("displayLinkWithTarget:selector:")) {
+	if !(nsObject{self}).respondsToSelector(selDisplayLinkWithTargetSelector) {
 		return false
 	}
-	link := id(sendOOO(self, selector("displayLinkWithTarget:selector:"), uintptr(self), uintptr(selector("gkFrame:"))))
-	loop := sendO(classNamed("NSRunLoop"), selector("mainRunLoop"))
-	sendVOO(link, selector("addToRunLoop:forMode:"), loop, uintptr(constantString("NSRunLoopCommonModes").id))
+	link := id(objc.SendOOO(self, selDisplayLinkWithTargetSelector, uintptr(self), uintptr(selGkFrame)))
+	loop := objc.SendO(classNSRunLoop, selMainRunLoop)
+	objc.SendVOO(link, selAddToRunLoopForMode, loop, uintptr(constantString("NSRunLoopCommonModes").id))
 	(nsObject{link}).retain()
 	c.displayLink = link
 	return true
@@ -120,7 +121,7 @@ func (c *canvasView) startFrames(self id) bool {
 
 func (c *canvasView) stopFrames() {
 	if c.displayLink != 0 {
-		sendV(c.displayLink, selector("invalidate"))
+		objc.SendV(c.displayLink, selInvalidate)
 		(nsObject{c.displayLink}).release()
 		c.displayLink = 0
 	}
@@ -129,19 +130,19 @@ func (c *canvasView) stopFrames() {
 // stopObserving stops the notifications of the window of a canvas.
 func (c *canvasView) stopObserving(self id) {
 	if c.isObserving {
-		sendVO(defaultNotificationCenter(), selector("removeObserver:"), uintptr(self))
+		objc.SendVO(defaultNotificationCenter(), selRemoveObserver, uintptr(self))
 		c.isObserving = false
 	}
 }
 
 // defaultNotificationCenter returns the notification center of the process.
 func defaultNotificationCenter() id {
-	return id(sendO(classNamed("NSNotificationCenter"), selector("defaultCenter")))
+	return id(objc.SendO(classNSNotificationCenter, selDefaultCenter))
 }
 
 var canvasViewClass = sync.OnceValue(func() id {
 	state := func(self id) *canvasView {
-		return boundObject(self).(*canvasView)
+		return objc.Bound(self).(*canvasView)
 	}
 	button := func(action pointer.ButtonAction) func(id, uintptr) {
 		return func(self id, event uintptr) {
@@ -151,36 +152,36 @@ var canvasViewClass = sync.OnceValue(func() id {
 	move := func(self id, event uintptr) {
 		reportMove(self, nsEvent{nsObject{id(event)}})
 	}
-	return defineClass("GKCanvasView", "NSView", nil,
-		method{"dealloc", "v:", func(self id) {
-			if canvas, ok := boundObject(self).(*canvasView); ok {
+	return objc.DefineClass("GKCanvasView", "NSView", nil,
+		objc.Method{Selector: "dealloc", Shape: "v:", Function: func(self id) {
+			if canvas, ok := objc.Bound(self).(*canvasView); ok {
 				canvas.stopFrames()
 				canvas.stopObserving(self)
 				(nsObject{canvas.trackingArea}).release()
 			}
-			unbindObject(self)
-			superSendV(self, classNamed("NSView"), selector("dealloc"))
+			objc.Unbind(self)
+			objc.SuperSendV(self, classNSView, selDealloc)
 		}},
-		method{"isFlipped", "b:", func(id) bool { return true }},
-		method{"acceptsFirstResponder", "b:", func(id) bool { return true }},
-		// The click that activates the window is also the click of the
-		// canvas: without this, the first press into an inactive window
-		// would only bring the window forward.
-		method{"acceptsFirstMouse:", "b:o", func(id, uintptr) bool { return true }},
-		method{"mouseDown:", "v:o", button(pointer.Pressed)},
-		method{"mouseUp:", "v:o", button(pointer.Released)},
-		method{"rightMouseDown:", "v:o", button(pointer.Pressed)},
-		method{"rightMouseUp:", "v:o", button(pointer.Released)},
-		method{"otherMouseDown:", "v:o", button(pointer.Pressed)},
-		method{"otherMouseUp:", "v:o", button(pointer.Released)},
-		method{"mouseMoved:", "v:o", move},
-		method{"mouseDragged:", "v:o", move},
-		method{"rightMouseDragged:", "v:o", move},
-		method{"otherMouseDragged:", "v:o", move},
-		method{"scrollWheel:", "v:o", func(self id, event uintptr) {
+		objc.Method{Selector: "isFlipped", Shape: "b:", Function: func(id) bool { return true }},
+		objc.Method{Selector: "acceptsFirstResponder", Shape: "b:", Function: func(id) bool { return true }},
+		// The click that activates the window is also the click of the canvas.
+		// Without this, the first press into an inactive window only brings the
+		// window forward.
+		objc.Method{Selector: "acceptsFirstMouse:", Shape: "b:o", Function: func(id, uintptr) bool { return true }},
+		objc.Method{Selector: "mouseDown:", Shape: "v:o", Function: button(pointer.Pressed)},
+		objc.Method{Selector: "mouseUp:", Shape: "v:o", Function: button(pointer.Released)},
+		objc.Method{Selector: "rightMouseDown:", Shape: "v:o", Function: button(pointer.Pressed)},
+		objc.Method{Selector: "rightMouseUp:", Shape: "v:o", Function: button(pointer.Released)},
+		objc.Method{Selector: "otherMouseDown:", Shape: "v:o", Function: button(pointer.Pressed)},
+		objc.Method{Selector: "otherMouseUp:", Shape: "v:o", Function: button(pointer.Released)},
+		objc.Method{Selector: "mouseMoved:", Shape: "v:o", Function: move},
+		objc.Method{Selector: "mouseDragged:", Shape: "v:o", Function: move},
+		objc.Method{Selector: "rightMouseDragged:", Shape: "v:o", Function: move},
+		objc.Method{Selector: "otherMouseDragged:", Shape: "v:o", Function: move},
+		objc.Method{Selector: "scrollWheel:", Shape: "v:o", Function: func(self id, event uintptr) {
 			reportScroll(self, nsEvent{nsObject{id(event)}})
 		}},
-		method{"updateTrackingAreas", "v:", func(self id) {
+		objc.Method{Selector: "updateTrackingAreas", Shape: "v:", Function: func(self id) {
 			const (
 				nsTrackingMouseEnteredAndExited = 0x01
 				nsTrackingMouseMoved            = 0x02
@@ -189,95 +190,95 @@ var canvasViewClass = sync.OnceValue(func() id {
 			)
 			canvas := state(self)
 			if canvas.trackingArea != 0 {
-				sendVO(self, selector("removeTrackingArea:"), uintptr(canvas.trackingArea))
+				objc.SendVO(self, selRemoveTrackingArea, uintptr(canvas.trackingArea))
 				(nsObject{canvas.trackingArea}).release()
 			}
-			area := id(sendO(classNamed("NSTrackingArea"), selector("alloc")))
-			canvas.trackingArea = id(sendOROOO(area, selector("initWithRect:options:owner:userInfo:"), nsRect{},
+			area := id(objc.SendO(classNSTrackingArea, selAlloc))
+			canvas.trackingArea = id(objc.SendOROOO(area, selInitWithRectOptionsOwnerUserInfo, nsRect{},
 				nsTrackingMouseEnteredAndExited|nsTrackingMouseMoved|nsTrackingActiveAlways|nsTrackingInVisibleRect,
 				uintptr(self), 0))
-			sendVO(self, selector("addTrackingArea:"), uintptr(canvas.trackingArea))
-			superSendV(self, classNamed("NSView"), selector("updateTrackingAreas"))
+			objc.SendVO(self, selAddTrackingArea, uintptr(canvas.trackingArea))
+			objc.SuperSendV(self, classNSView, selUpdateTrackingAreas)
 		}},
-		method{"mouseEntered:", "v:o", func(self id, event uintptr) {
+		objc.Method{Selector: "mouseEntered:", Shape: "v:o", Function: func(self id, event uintptr) {
 			point := asView(self).convertPointFromView(nsEvent{nsObject{id(event)}}.locationInWindow(), nsView{})
-			reportCanvas(self, component.PointerEnterEvent{Crossing: ui.PointerCrossingEvent{X: point.x, Y: point.y}})
+			reportCanvas(self, component.PointerEnterEvent{Crossing: ui.PointerCrossingEvent{X: point.X, Y: point.Y}})
 		}},
-		method{"mouseExited:", "v:o", func(self id, event uintptr) {
+		objc.Method{Selector: "mouseExited:", Shape: "v:o", Function: func(self id, event uintptr) {
 			point := asView(self).convertPointFromView(nsEvent{nsObject{id(event)}}.locationInWindow(), nsView{})
-			reportCanvas(self, component.PointerLeaveEvent{Crossing: ui.PointerCrossingEvent{X: point.x, Y: point.y}})
+			reportCanvas(self, component.PointerLeaveEvent{Crossing: ui.PointerCrossingEvent{X: point.X, Y: point.Y}})
 		}},
-		method{"keyDown:", "v:o", func(self id, event uintptr) {
+		objc.Method{Selector: "keyDown:", Shape: "v:o", Function: func(self id, event uintptr) {
 			key := nsEvent{nsObject{id(event)}}
 			action := keyboard.KeyPressed
 			if key.isARepeat() {
 				action = keyboard.KeyRepeat
 			}
 			reportKey(self, key, action)
-			sendVO(self, selector("interpretKeyEvents:"), uintptr(newArray(id(event)).id))
+			objc.SendVO(self, selInterpretKeyEvents, uintptr(newArray(id(event)).id))
 		}},
-		method{"keyUp:", "v:o", func(self id, event uintptr) {
+		objc.Method{Selector: "keyUp:", Shape: "v:o", Function: func(self id, event uintptr) {
 			reportKey(self, nsEvent{nsObject{id(event)}}, keyboard.KeyReleased)
 		}},
 		// insertText: reports the first character of each composed
 		// character sequence of a text.
-		method{"insertText:", "v:o", func(self id, value uintptr) {
+		objc.Method{Selector: "insertText:", Shape: "v:o", Function: func(self id, value uintptr) {
 			text := id(value)
-			if (nsObject{text}).isKindOfClass(classNamed("NSAttributedString")) {
-				text = id(sendO(text, selector("string")))
+			if (nsObject{text}).isKindOfClass(classNSAttributedString) {
+				text = id(objc.SendO(text, selString))
 			}
 			length := nsString{nsObject{text}}.length()
 			for index := 0; index < length; {
-				sequence := sendNO(text, selector("rangeOfComposedCharacterSequenceAtIndex:"), uintptr(index))
-				character := nsString{nsObject{id(sendON(text, selector("substringWithRange:"), sequence))}}.goString()
+				sequence := objc.SendNO(text, selRangeOfComposedCharacterSequenceAtIndex, uintptr(index))
+				character := nsString{nsObject{id(objc.SendON(text, selSubstringWithRange, sequence))}}.goString()
 				for _, r := range character {
 					if isTextRune(r) {
 						reportCanvas(self, component.CharEvent{Char: r})
 					}
 					break
 				}
-				index = int(sequence.location + sequence.length)
+				index = int(sequence.Location + sequence.Length)
 			}
 		}},
-		method{"doCommandBySelector:", "v:o", func(id, uintptr) {}},
-		method{"gkFrame:", "v:o", func(self id, link uintptr) {
+		objc.Method{Selector: "doCommandBySelector:", Shape: "v:o", Function: func(id, uintptr) {}},
+		objc.Method{Selector: "gkFrame:", Shape: "v:o", Function: func(self id, link uintptr) {
 			display := nsObject{id(link)}
 			interval, target := 1.0/60, 0.0
-			if display.respondsToSelector(selector("duration")) {
-				interval = sendD(display.id, selector("duration"))
+			if display.respondsToSelector(selDuration) {
+				interval = objc.SendD(display.id, selDuration)
 			}
-			if display.respondsToSelector(selector("targetTimestamp")) {
-				target = sendD(display.id, selector("targetTimestamp"))
+			if display.respondsToSelector(selTargetTimestamp) {
+				target = objc.SendD(display.id, selTargetTimestamp)
 			}
 			// The uptime of the process is the clock of the timestamps of
 			// display links.
-			now := sendD(id(sendO(classNamed("NSProcessInfo"), selector("processInfo"))), selector("systemUptime"))
+			now := objc.SendD(id(objc.SendO(classNSProcessInfo, selProcessInfo)), selSystemUptime)
 			seconds := func(value float64) time.Duration {
 				return time.Duration(value * float64(time.Second))
 			}
 			reportCanvas(self, component.FrameEvent{Delay: seconds(max(0, target-now)), Interval: seconds(interval)})
 		}},
-		method{"setFrameSize:", "v:s", func(self id, size nsSize) {
-			previous := asView(self).frame().size
-			superSendVS(self, classNamed("NSView"), selector("setFrameSize:"), size)
+		objc.Method{Selector: "setFrameSize:", Shape: "v:s", Function: func(self id, size nsSize) {
+			previous := asView(self).frame().Size
+			objc.SuperSendVS(self, classNSView, selSetFrameSize, size)
 			if previous != size {
 				reportSurface(self, 0)
 			}
 		}},
-		method{"viewDidChangeBackingProperties", "v:", func(self id) {
-			superSendV(self, classNamed("NSView"), selector("viewDidChangeBackingProperties"))
+		objc.Method{Selector: "viewDidChangeBackingProperties", Shape: "v:", Function: func(self id) {
+			objc.SuperSendV(self, classNSView, selViewDidChangeBackingProperties)
 			reportSurface(self, 1)
 		}},
-		method{"gkOcclusion:", "v:o", func(self id, notification uintptr) {
+		objc.Method{Selector: "gkOcclusion:", Shape: "v:o", Function: func(self id, notification uintptr) {
 			const nsWindowOcclusionStateVisible = 1 << 1
-			window := id(sendO(id(notification), selector("object")))
-			isVisible := sendO(window, selector("occlusionState"))&nsWindowOcclusionStateVisible != 0
+			window := id(objc.SendO(id(notification), selObject))
+			isVisible := objc.SendO(window, selOcclusionState)&nsWindowOcclusionStateVisible != 0
 			reportCanvas(self, component.OcclusionEvent{Occluded: !isVisible})
 		}},
-		method{"gkScreen:", "v:o", func(self id, _ uintptr) {
+		objc.Method{Selector: "gkScreen:", Shape: "v:o", Function: func(self id, _ uintptr) {
 			reportSurface(self, 2)
 		}},
-		method{"viewWillMoveToWindow:", "v:o", func(self id, window uintptr) {
+		objc.Method{Selector: "viewWillMoveToWindow:", Shape: "v:o", Function: func(self id, window uintptr) {
 			canvas := state(self)
 			canvas.stopObserving(self)
 			if window != 0 {
@@ -286,12 +287,12 @@ var canvasViewClass = sync.OnceValue(func() id {
 					"NSWindowDidChangeOcclusionStateNotification": "gkOcclusion:",
 					"NSWindowDidChangeScreenNotification":         "gkScreen:",
 				} {
-					sendVOOOO(center, selector("addObserver:selector:name:object:"), uintptr(self),
-						uintptr(selector(handler)), uintptr(constantString(name).id), window)
+					objc.SendVOOOO(center, selAddObserverSelectorNameObject, uintptr(self),
+						uintptr(objc.Selector(handler)), uintptr(constantString(name).id), window)
 				}
 				canvas.isObserving = true
 			}
-			superSendVO(self, classNamed("NSView"), selector("viewWillMoveToWindow:"), window)
+			objc.SuperSendVO(self, classNSView, selViewWillMoveToWindow, window)
 		}},
 	)
 })
@@ -300,7 +301,7 @@ var canvasViewClass = sync.OnceValue(func() id {
 // the input of the view.
 func (win *nativeWindow) NewCanvas(owner component.EventReceiver) component.NativeView {
 	object := newView(canvasViewClass(), nsRect{})
-	bindObject(object.id, &canvasView{})
+	objc.Bind(object.id, &canvasView{})
 	object.setWantsLayer(true)
 	view := win.adoptNewView(object)
 	if view != nil {
@@ -311,7 +312,7 @@ func (win *nativeWindow) NewCanvas(owner component.EventReceiver) component.Nati
 
 // detachCanvas stops the frames and the capture of a canvas that goes away.
 func detachCanvas(view *nativeView) {
-	if canvas, ok := boundObject(view.object).(*canvasView); ok {
+	if canvas, ok := objc.Bound(view.object).(*canvasView); ok {
 		canvas.stopFrames()
 	}
 	if captureView == view {
@@ -336,12 +337,12 @@ func (view *nativeView) CanvasPointerPosition() (x, y float64) {
 		return 0, 0
 	}
 	point := object.convertPointFromView(window.mouseLocation(), nsView{})
-	return point.x, point.y
+	return point.X, point.Y
 }
 
 // SetCanvasFrames starts or stops the frame requests of a canvas.
 func (view *nativeView) SetCanvasFrames(wantsFrames bool) {
-	canvas, ok := boundObject(view.object).(*canvasView)
+	canvas, ok := objc.Bound(view.object).(*canvasView)
 	if !ok {
 		return
 	}

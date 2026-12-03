@@ -35,43 +35,56 @@ func (w *Window) connectInput() {
 
 // KeyState returns the current state of key.
 func (w *Window) KeyState(key keyboard.Key) keyboard.KeyAction {
-	if w == nil {
+	if w == nil || key < 0 || key >= keyboard.KeyMenu+1 {
 		return keyboard.KeyReleased
 	}
-	return w.GetKey(key)
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	if w.destroyed {
+		return keyboard.KeyReleased
+	}
+	return w.keys[key]
 }
 
 // PointerButtonState returns the current state of button.
 func (w *Window) PointerButtonState(button pointer.Button) pointer.ButtonAction {
-	if w == nil {
+	if w == nil || button < 0 || button >= pointer.ButtonCount {
 		return pointer.Released
 	}
-	return w.GetPointerButton(button)
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	if w.destroyed {
+		return pointer.Released
+	}
+	return w.buttons[button]
 }
 
 // PointerPosition returns the pointer in logical pixels from the top-left of
 // the window's content area.
 func (w *Window) PointerPosition() (x, y float64) {
-	if w == nil {
-		return 0, 0
+	if native := w.nativeWindow(); native != nil {
+		return native.CursorPosition()
 	}
-	return w.GetPointerPos()
+	return 0, 0
 }
 
-// ScrollOffset returns the scroll offsets accumulated since window creation.
+// ScrollOffset returns the sum of all scrolling since the window opened. It
+// is a total, as in GLFW, and not the scrolling of one frame. A caller that
+// wants the change keeps the previous total and subtracts it. Many callers can
+// read the same window, because none of them consumes the total.
 func (w *Window) ScrollOffset() (x, y float64) {
-	if w == nil {
-		return 0, 0
+	if native := w.nativeWindow(); native != nil {
+		return native.ScrollTotal()
 	}
-	return w.GetScroll()
+	return 0, 0
 }
 
 // PointerMode returns the window's current pointer mode.
 func (w *Window) PointerMode() pointer.Mode {
-	if w == nil {
-		return pointer.Normal
+	if native := w.nativeWindow(); native != nil {
+		return native.CursorMode()
 	}
-	return w.GetPointerMode()
+	return pointer.Normal
 }
 
 // OnKey registers a physical-key handler and returns a function that removes it.
@@ -227,36 +240,9 @@ func (w *Window) dispatchScrollHandlers(event ui.ScrollEvent) {
 	}
 }
 
-// GetKey reports whether key is currently held. Repeat is an event-stream detail;
-// polling continues to report KeyPressed until the release event arrives.
-func (w *Window) GetKey(key keyboard.Key) keyboard.KeyAction {
-	if w == nil || key < 0 || key >= keyboard.Key(keyboard.KeyMenu+1) {
-		return keyboard.KeyReleased
-	}
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	if w.destroyed {
-		return keyboard.KeyReleased
-	}
-	return w.keys[key]
-}
-
-// GetPointerButton reports whether button is currently held.
-func (w *Window) GetPointerButton(button pointer.Button) pointer.ButtonAction {
-	if w == nil || button < 0 || button >= pointer.ButtonCount {
-		return pointer.Released
-	}
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	if w.destroyed {
-		return pointer.Released
-	}
-	return w.buttons[button]
-}
-
 func (w *Window) dispatchKey(key keyboard.Key, scancode int, action keyboard.KeyAction, mods keyboard.ModifierKey) {
 	w.mu.Lock()
-	if key >= 0 && key < keyboard.Key(keyboard.KeyMenu+1) {
+	if key >= 0 && key < keyboard.KeyMenu+1 {
 		if action == keyboard.KeyReleased {
 			w.keys[key] = keyboard.KeyReleased
 		} else {
@@ -287,19 +273,6 @@ func (w *Window) dispatchPointerButton(button pointer.Button, action pointer.But
 	}
 }
 
-// GetScroll returns the scroll offsets accumulated since the window was created.
-//
-// This is a running total rather than a per-frame delta, matching GLFW: a caller that
-// wants the delta remembers the previous value and subtracts. Totals compose safely
-// when several consumers read the same window; a delta would be consumed by whichever
-// one read it first.
-func (w *Window) GetScroll() (x, y float64) {
-	if native := w.nativeWindow(); native != nil {
-		return native.ScrollTotal()
-	}
-	return 0, 0
-}
-
 // SetPointerMode selects how the cursor behaves over this window.
 func (w *Window) SetPointerMode(mode pointer.Mode) {
 	if native := w.nativeWindow(); native != nil {
@@ -307,19 +280,12 @@ func (w *Window) SetPointerMode(mode pointer.Mode) {
 	}
 }
 
-// GetPointerMode returns the window's current cursor mode.
-func (w *Window) GetPointerMode() pointer.Mode {
-	if native := w.nativeWindow(); native != nil {
-		return native.CursorMode()
-	}
-	return pointer.Normal
-}
-
-// DisablePointer hides the cursor and locks it to the window, so GetPointerPos reports
-// unbounded virtual motion instead of a position inside the window.
+// DisablePointer hides the cursor and locks it to the window. Then
+// PointerPosition reports unlimited virtual motion, not a position inside the
+// window.
 //
-// This is what a first-person camera needs: the pointer never reaches the edge of the
-// display, so there is no limit on how far the view can turn. Shorthand for
+// A first-person camera needs this. The pointer never reaches the edge of the
+// display, so the view can turn without limit. DisablePointer is short for
 // SetPointerMode(pointer.Disabled).
 func (w *Window) DisablePointer() {
 	w.SetPointerMode(pointer.Disabled)
@@ -329,13 +295,4 @@ func (w *Window) DisablePointer() {
 // SetPointerMode(pointer.Normal).
 func (w *Window) EnablePointer() {
 	w.SetPointerMode(pointer.Normal)
-}
-
-// GetPointerPos returns the cursor in logical pixels relative to the top-left
-// corner of the window's content area.
-func (w *Window) GetPointerPos() (x, y float64) {
-	if native := w.nativeWindow(); native != nil {
-		return native.CursorPosition()
-	}
-	return 0, 0
 }

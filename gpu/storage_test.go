@@ -14,11 +14,12 @@ type storageWriteData struct {
 	_           [2]uint32
 }
 
-// TestStorageImageWrittenThenSampled writes four coloured quadrants into a texture from
-// a compute shader, through the storage array, then samples it across a fullscreen
-// quad through the sampled array — with the texture's one index both times. It proves
-// that a storage write reaches the texture, that the two arrays agree on the index, and
-// that a barrier from compute to fragment is all the ordering it takes.
+// TestStorageImageWrittenThenSampled writes four coloured quadrants into a
+// texture from a compute shader, through the storage array. Then it samples the
+// texture across a fullscreen quad, through the sampled array. It uses the one
+// index of the texture both times. It proves three things. A storage write
+// reaches the texture. The two arrays agree on the index. A barrier from
+// compute to fragment is the only ordering necessary.
 func TestStorageImageWrittenThenSampled(t *testing.T) {
 	b := testBackend(t)
 

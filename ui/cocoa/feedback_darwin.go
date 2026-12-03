@@ -5,6 +5,7 @@ package cocoa
 import (
 	"sync"
 
+	"github.com/bluescreen10/gamekit/internal/objc"
 	"github.com/bluescreen10/gamekit/ui"
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
@@ -86,9 +87,9 @@ type infoBar struct {
 
 var infoBarClass = sync.OnceValue(func() id {
 	layoutViewClass()
-	return defineClass("GKInfoBar", "GKLayoutView", nil,
-		method{"drawRect:", "v:r", func(self id, _ nsRect) {
-			bar := boundObject(self).(*infoBar)
+	return objc.DefineClass("GKInfoBar", "GKLayoutView", nil,
+		objc.Method{Selector: "drawRect:", Shape: "v:r", Function: func(self id, _ nsRect) {
+			bar := objc.Bound(self).(*infoBar)
 			bounds := insetRect(nsView{nsResponder{nsObject{self}}}.bounds(), 0.5, 0.5)
 			path := bezierPathWithRoundedRect(bounds, 6)
 			color := severityColor(bar.severity)
@@ -97,54 +98,54 @@ var infoBarClass = sync.OnceValue(func() id {
 			color.colorWithAlphaComponent(0.45).setStroke()
 			path.stroke()
 		}},
-		method{"layout", "v:", func(self id) {
-			superSendV(self, layoutViewClass(), selector("layout"))
-			bar := boundObject(self).(*infoBar)
+		objc.Method{Selector: "layout", Shape: "v:", Function: func(self id) {
+			objc.SuperSendV(self, layoutViewClass(), selLayout)
+			bar := objc.Bound(self).(*infoBar)
 			bounds := nsView{nsResponder{nsObject{self}}}.bounds()
-			height := bounds.size.height
-			bar.icon.setFrame(makeRect(10, (height-18)/2, 18, 18))
-			right := bounds.size.width - 8
+			height := bounds.Size.Height
+			bar.icon.setFrame(objc.MakeRect(10, (height-18)/2, 18, 18))
+			right := bounds.Size.Width - 8
 			if !bar.close.isHidden() {
-				bar.close.setFrame(makeRect(right-18, (height-18)/2, 18, 18))
+				bar.close.setFrame(objc.MakeRect(right-18, (height-18)/2, 18, 18))
 				right -= 26
 			}
 			for i := len(bar.buttons) - 1; i >= 0; i-- {
 				size := bar.buttons[i].fittingSize()
-				bar.buttons[i].setFrame(makeRect(right-size.width, (height-size.height)/2, size.width, size.height))
-				right -= size.width + 6
+				bar.buttons[i].setFrame(objc.MakeRect(right-size.Width, (height-size.Height)/2, size.Width, size.Height))
+				right -= size.Width + 6
 			}
 			bar.message.setPreferredMaxLayoutWidth(max(0, right-36))
 			text := bar.message.fittingSize()
-			bar.message.setFrame(makeRect(36, (height-text.height)/2, max(0, right-36), text.height))
+			bar.message.setFrame(objc.MakeRect(36, (height-text.Height)/2, max(0, right-36), text.Height))
 		}},
-		method{"fittingSize", "s:", func(self id) nsSize {
-			bar := boundObject(self).(*infoBar)
+		objc.Method{Selector: "fittingSize", Shape: "s:", Function: func(self id) nsSize {
+			bar := objc.Bound(self).(*infoBar)
 			message := bar.message.fittingSize()
-			width := 36 + message.width + 8
+			width := 36 + message.Width + 8
 			for _, button := range bar.buttons {
-				width += button.fittingSize().width + 6
+				width += button.fittingSize().Width + 6
 			}
 			if !bar.close.isHidden() {
 				width += 26
 			}
-			return nsSize{width: width, height: max(36, message.height+16)}
+			return nsSize{Width: width, Height: max(36, message.Height+16)}
 		}},
-		method{"action:", "v:o", sendAction},
-		method{"dismiss:", "v:o", func(self id, _ uintptr) {
+		objc.Method{Selector: "action:", Shape: "v:o", Function: sendAction},
+		objc.Method{Selector: "dismiss:", Shape: "v:o", Function: func(self id, _ uintptr) {
 			sendFromView(self, component.CloseEvent{})
 		}},
 	)
 })
 
 func (win *nativeWindow) NewInfoBar(isClosable bool, actions []ui.Action) component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	view := newView(infoBarClass(), nsRect{})
 	bar := &infoBar{icon: newImageView(), message: wrappingLabelWithString("")}
-	bar.close = buttonWithImage(systemSymbol("xmark", "Close"), view.id, selector("dismiss:"))
+	bar.close = buttonWithImage(systemSymbol("xmark", "Close"), view.id, selDismiss)
 	bar.close.setBordered(false)
 	bar.close.setHidden(!isClosable)
-	bar.buttons = actionButtons(actions, view.id, selector("action:"))
-	bindObject(view.id, bar)
+	bar.buttons = actionButtons(actions, view.id, selAction)
+	objc.Bind(view.id, bar)
 	view.addSubview(bar.icon.nsView)
 	view.addSubview(bar.message.nsView)
 	view.addSubview(bar.close.nsView)
@@ -157,9 +158,9 @@ func (win *nativeWindow) NewInfoBar(isClosable bool, actions []ui.Action) compon
 
 // SetInfoBar sets the severity, the title and the detail of an info bar.
 func (view *nativeView) SetInfoBar(severity int, title, detail string) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	object := nsView{nsResponder{nsObject{view.object}}}
-	bar, ok := boundObject(object.id).(*infoBar)
+	bar, ok := objc.Bound(object.id).(*infoBar)
 	if !ok {
 		return
 	}
@@ -187,19 +188,19 @@ func (view *nativeView) SetInfoBar(severity int, title, detail string) {
 // ---- Badge ----
 
 var badgeClass = sync.OnceValue(func() id {
-	return defineClass("GKBadge", "NSTextField", nil,
-		method{"+cellClass", "o:", func(self id) uintptr {
+	return objc.DefineClass("GKBadge", "NSTextField", nil,
+		objc.Method{Selector: "+cellClass", Shape: "o:", Function: func(self id) uintptr {
 			return uintptr(centeredTextFieldCellClass())
 		}},
-		method{"fittingSize", "s:", func(self id) nsSize {
-			size := superSendS(self, classNamed("NSTextField"), selector("fittingSize"))
-			return nsSize{width: max(18, size.width+10), height: 18}
+		objc.Method{Selector: "fittingSize", Shape: "s:", Function: func(self id) nsSize {
+			size := objc.SuperSendS(self, classNSTextField, selFittingSize)
+			return nsSize{Width: max(18, size.Width+10), Height: 18}
 		}},
 	)
 })
 
 func (win *nativeWindow) NewBadge() component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	badge := nsTextField{nsControl{newView(badgeClass(), nsRect{})}}
 	badge.setEditable(false)
 	badge.setSelectable(false)
@@ -217,7 +218,7 @@ func (win *nativeWindow) NewBadge() component.NativeView {
 // SetBadgeValue sets the text, the severity and the accessible value of a
 // badge. An empty accessible value is the text.
 func (view *nativeView) SetBadgeValue(text string, severity int, accessibleValue string) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	badge := nsTextField{nsControl{nsView{nsResponder{nsObject{view.object}}}}}
 	badge.setStringValue(text)
 	badge.layer().setBackgroundColor(severityColor(severity))
@@ -238,32 +239,32 @@ type inlineValidation struct {
 
 var inlineValidationClass = sync.OnceValue(func() id {
 	layoutViewClass()
-	return defineClass("GKInlineValidation", "GKLayoutView", nil,
-		method{"gkAccessibleElement", "o:", func(self id) uintptr {
-			return uintptr(boundObject(self).(*inlineValidation).label.id)
+	return objc.DefineClass("GKInlineValidation", "GKLayoutView", nil,
+		objc.Method{Selector: "gkAccessibleElement", Shape: "o:", Function: func(self id) uintptr {
+			return uintptr(objc.Bound(self).(*inlineValidation).label.id)
 		}},
-		method{"layout", "v:", func(self id) {
-			superSendV(self, layoutViewClass(), selector("layout"))
-			validation := boundObject(self).(*inlineValidation)
-			width := nsView{nsResponder{nsObject{self}}}.bounds().size.width
-			validation.icon.setFrame(makeRect(0, 1, 14, 14))
+		objc.Method{Selector: "layout", Shape: "v:", Function: func(self id) {
+			objc.SuperSendV(self, layoutViewClass(), selLayout)
+			validation := objc.Bound(self).(*inlineValidation)
+			width := nsView{nsResponder{nsObject{self}}}.bounds().Size.Width
+			validation.icon.setFrame(objc.MakeRect(0, 1, 14, 14))
 			validation.label.setPreferredMaxLayoutWidth(max(0, width-18))
 			size := validation.label.fittingSize()
-			validation.label.setFrame(makeRect(18, 0, max(0, width-18), size.height))
+			validation.label.setFrame(objc.MakeRect(18, 0, max(0, width-18), size.Height))
 		}},
-		method{"fittingSize", "s:", func(self id) nsSize {
-			size := boundObject(self).(*inlineValidation).label.fittingSize()
-			return nsSize{width: size.width + 18, height: max(16, size.height)}
+		objc.Method{Selector: "fittingSize", Shape: "s:", Function: func(self id) nsSize {
+			size := objc.Bound(self).(*inlineValidation).label.fittingSize()
+			return nsSize{Width: size.Width + 18, Height: max(16, size.Height)}
 		}},
 	)
 })
 
 func (win *nativeWindow) NewInlineValidation() component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	view := newView(inlineValidationClass(), nsRect{})
 	validation := &inlineValidation{icon: newImageView(), label: wrappingLabelWithString("")}
 	validation.label.setFont(systemFontOfSize(smallSystemFontSize()))
-	bindObject(view.id, validation)
+	objc.Bind(view.id, validation)
 	view.addSubview(validation.icon.nsView)
 	view.addSubview(validation.label.nsView)
 	return componentView(win.adoptNewView(view))
@@ -271,9 +272,9 @@ func (win *nativeWindow) NewInlineValidation() component.NativeView {
 
 // SetValidation sets the severity and the message of an inline validation.
 func (view *nativeView) SetValidation(severity int, text string) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	object := nsView{nsResponder{nsObject{view.object}}}
-	validation, ok := boundObject(object.id).(*inlineValidation)
+	validation, ok := objc.Bound(object.id).(*inlineValidation)
 	if !ok {
 		return
 	}
@@ -307,9 +308,9 @@ func (state *emptyState) contentHeight(width float64) float64 {
 	}
 	state.title.setPreferredMaxLayoutWidth(width)
 	state.detail.setPreferredMaxLayoutWidth(width)
-	height += state.title.fittingSize().height + 6
+	height += state.title.fittingSize().Height + 6
 	if state.detail.stringValue() != "" {
-		height += state.detail.fittingSize().height + 12
+		height += state.detail.fittingSize().Height + 12
 	}
 	if len(state.buttons) > 0 {
 		height += 32
@@ -319,68 +320,68 @@ func (state *emptyState) contentHeight(width float64) float64 {
 
 var emptyStateClass = sync.OnceValue(func() id {
 	layoutViewClass()
-	return defineClass("GKEmptyState", "GKLayoutView", nil,
-		method{"layout", "v:", func(self id) {
-			superSendV(self, layoutViewClass(), selector("layout"))
-			state := boundObject(self).(*emptyState)
+	return objc.DefineClass("GKEmptyState", "GKLayoutView", nil,
+		objc.Method{Selector: "layout", Shape: "v:", Function: func(self id) {
+			objc.SuperSendV(self, layoutViewClass(), selLayout)
+			state := objc.Bound(self).(*emptyState)
 			bounds := nsView{nsResponder{nsObject{self}}}.bounds()
-			width := min(bounds.size.width-32, 360)
-			x := (bounds.size.width - width) / 2
-			y := max(0, (bounds.size.height-state.contentHeight(width))/2)
-			middle := bounds.size.width / 2
+			width := min(bounds.Size.Width-32, 360)
+			x := (bounds.Size.Width - width) / 2
+			y := max(0, (bounds.Size.Height-state.contentHeight(width))/2)
+			middle := bounds.Size.Width / 2
 			if !state.icon.image().isNil() {
-				state.icon.setFrame(makeRect(middle-24, y, 48, 48))
+				state.icon.setFrame(objc.MakeRect(middle-24, y, 48, 48))
 				y += 56
 			}
 			title := state.title.fittingSize()
-			state.title.setFrame(makeRect(x, y, width, title.height))
-			y += title.height + 6
+			state.title.setFrame(objc.MakeRect(x, y, width, title.Height))
+			y += title.Height + 6
 			if state.detail.stringValue() != "" {
 				detail := state.detail.fittingSize()
-				state.detail.setFrame(makeRect(x, y, width, detail.height))
-				y += detail.height + 12
+				state.detail.setFrame(objc.MakeRect(x, y, width, detail.Height))
+				y += detail.Height + 12
 			}
 			total := 0.0
 			for _, button := range state.buttons {
-				total += button.fittingSize().width + 8
+				total += button.fittingSize().Width + 8
 			}
 			buttonX := middle - (total-8)/2
 			for _, button := range state.buttons {
 				size := button.fittingSize()
-				button.setFrame(makeRect(buttonX, y, size.width, size.height))
-				buttonX += size.width + 8
+				button.setFrame(objc.MakeRect(buttonX, y, size.Width, size.Height))
+				buttonX += size.Width + 8
 			}
 		}},
-		method{"fittingSize", "s:", func(self id) nsSize {
-			return nsSize{width: 280, height: boundObject(self).(*emptyState).contentHeight(280)}
+		objc.Method{Selector: "fittingSize", Shape: "s:", Function: func(self id) nsSize {
+			return nsSize{Width: 280, Height: objc.Bound(self).(*emptyState).contentHeight(280)}
 		}},
-		method{"action:", "v:o", sendAction},
+		objc.Method{Selector: "action:", Shape: "v:o", Function: sendAction},
 	)
 })
 
 func (win *nativeWindow) NewEmptyState(source ui.IconSource, actions []ui.Action) component.NativeView {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	view := newView(emptyStateClass(), nsRect{})
 	state := &emptyState{icon: newImageView(), title: wrappingLabelWithString(""),
 		detail: wrappingLabelWithString("")}
 	if icon := iconImage(source, 0); !icon.isNil() {
 		icon.autorelease()
-		configuration := id(sendODD(classNamed("NSImageSymbolConfiguration"), selector("configurationWithPointSize:weight:"),
-			40, symbolFloat("NSFontWeightLight")))
-		if configured := id(sendOO(icon.id, selector("imageWithSymbolConfiguration:"), uintptr(configuration))); configured != 0 {
+		configuration := id(objc.SendODD(classNSImageSymbolConfiguration, selConfigurationWithPointSizeWeight,
+			40, objc.SymbolFloat("NSFontWeightLight")))
+		if configured := id(objc.SendOO(icon.id, selImageWithSymbolConfiguration, uintptr(configuration))); configured != 0 {
 			icon = nsImage{nsObject{configured}}
 		}
 		state.icon.setImage(icon)
 	}
 	state.icon.setContentTintColor(namedColor("tertiaryLabelColor"))
 	title3 := constantString("NSFontTextStyleTitle3")
-	state.title.setFont(nsFont{nsObject{id(sendOOO(classNamed("NSFont"), selector("preferredFontForTextStyle:options:"),
+	state.title.setFont(nsFont{nsObject{id(objc.SendOOO(classNSFont, selPreferredFontForTextStyleOptions,
 		uintptr(title3.id), uintptr(newDictionary(nil, nil).id)))}})
 	state.title.setAlignment(nsTextAlignmentCenter)
 	state.detail.setTextColor(namedColor("secondaryLabelColor"))
 	state.detail.setAlignment(nsTextAlignmentCenter)
-	state.buttons = actionButtons(actions, view.id, selector("action:"))
-	bindObject(view.id, state)
+	state.buttons = actionButtons(actions, view.id, selAction)
+	objc.Bind(view.id, state)
 	view.addSubview(state.icon.nsView)
 	view.addSubview(state.title.nsView)
 	view.addSubview(state.detail.nsView)
@@ -393,9 +394,9 @@ func (win *nativeWindow) NewEmptyState(source ui.IconSource, actions []ui.Action
 
 // SetEmptyState sets the title and the detail of an empty state.
 func (view *nativeView) SetEmptyState(title, detail string) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	object := nsView{nsResponder{nsObject{view.object}}}
-	state, ok := boundObject(object.id).(*emptyState)
+	state, ok := objc.Bound(object.id).(*emptyState)
 	if !ok {
 		return
 	}
@@ -416,37 +417,37 @@ type nativeTooltip struct {
 }
 
 func (platform) NewTooltip() component.NativeTooltip {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	tooltip := &nativeTooltip{
-		panel: newPanel(makeRect(0, 0, 100, 24), nsWindowStyleMaskBorderless|nsWindowStyleMaskNonactivatingPanel),
+		panel: newPanel(objc.MakeRect(0, 0, 100, 24), nsWindowStyleMaskBorderless|nsWindowStyleMaskNonactivatingPanel),
 		label: labelWithString(""),
 	}
 	tooltip.label.retain()
 	panel := tooltip.panel.id
-	sendVO(panel, selector("setHasShadow:"), 1)
-	sendVO(panel, selector("setOpaque:"), 0)
-	sendVO(panel, selector("setBackgroundColor:"), uintptr(namedColor("clearColor").id))
-	sendVO(panel, selector("setLevel:"), nsStatusWindowLevel)
-	sendVO(panel, selector("setIgnoresMouseEvents:"), 1)
+	objc.SendVO(panel, selSetHasShadow, 1)
+	objc.SendVO(panel, selSetOpaque, 0)
+	objc.SendVO(panel, selSetBackgroundColor, uintptr(namedColor("clearColor").id))
+	objc.SendVO(panel, selSetLevel, nsStatusWindowLevel)
+	objc.SendVO(panel, selSetIgnoresMouseEvents, 1)
 	const (
 		nsVisualEffectMaterialToolTip = 17
 		nsVisualEffectStateActive     = 1
 	)
-	background := newView(classNamed("NSVisualEffectView"), nsRect{})
+	background := newView(classNSVisualEffectView, nsRect{})
 	background.autorelease()
-	sendVO(background.id, selector("setMaterial:"), nsVisualEffectMaterialToolTip)
-	sendVO(background.id, selector("setState:"), nsVisualEffectStateActive)
+	objc.SendVO(background.id, selSetMaterial, nsVisualEffectMaterialToolTip)
+	objc.SendVO(background.id, selSetState, nsVisualEffectStateActive)
 	background.setWantsLayer(true)
 	background.layer().setCornerRadius(5)
 	tooltip.panel.setContentView(background)
-	tooltip.label.setFont(nsFont{nsObject{id(sendOD(classNamed("NSFont"), selector("toolTipsFontOfSize:"), 0))}})
+	tooltip.label.setFont(nsFont{nsObject{id(objc.SendOD(classNSFont, selToolTipsFontOfSize, 0))}})
 	background.addSubview(tooltip.label.nsView)
 	tooltip.panel.setAccessibilityRole("NSAccessibilityHelpTagRole")
 	return componentTooltip(tooltip)
 }
 
 func (tooltip *nativeTooltip) SetText(text string) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	tooltip.label.setStringValue(text)
 }
 
@@ -462,7 +463,7 @@ func (tooltip *nativeTooltip) stopTimer() {
 // Show opens the tooltip at an edge of the anchor after a delay in seconds.
 // It reports false when the anchor is not in a visible window.
 func (tooltip *nativeTooltip) Show(anchorValue component.NativeView, edge int, delaySeconds float64) bool {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	anchor, _ := anchorValue.(*nativeView)
 	if anchor == nil {
 		return false
@@ -473,23 +474,23 @@ func (tooltip *nativeTooltip) Show(anchorValue component.NativeView, edge int, d
 	}
 	tooltip.stopTimer()
 	text := tooltip.label.fittingSize()
-	size := nsSize{width: text.width + 12, height: text.height + 6}
-	tooltip.label.setFrame(makeRect(6, 3, text.width, text.height))
+	size := nsSize{Width: text.Width + 12, Height: text.Height + 6}
+	tooltip.label.setFrame(objc.MakeRect(6, 3, text.Width, text.Height))
 	area := view.convertRectToScreen(view.bounds())
-	middleX := area.origin.x + area.size.width/2
-	middleY := area.origin.y + area.size.height/2
+	middleX := area.Origin.X + area.Size.Width/2
+	middleY := area.Origin.Y + area.Size.Height/2
 	var origin nsPoint
 	switch edge {
 	case 0:
-		origin = nsPoint{x: middleX - size.width/2, y: area.origin.y + area.size.height + 4}
+		origin = nsPoint{X: middleX - size.Width/2, Y: area.Origin.Y + area.Size.Height + 4}
 	case 2:
-		origin = nsPoint{x: area.origin.x - size.width - 4, y: middleY - size.height/2}
+		origin = nsPoint{X: area.Origin.X - size.Width - 4, Y: middleY - size.Height/2}
 	case 3:
-		origin = nsPoint{x: area.origin.x + area.size.width + 4, y: middleY - size.height/2}
+		origin = nsPoint{X: area.Origin.X + area.Size.Width + 4, Y: middleY - size.Height/2}
 	default:
-		origin = nsPoint{x: middleX - size.width/2, y: area.origin.y - size.height - 4}
+		origin = nsPoint{X: middleX - size.Width/2, Y: area.Origin.Y - size.Height - 4}
 	}
-	tooltip.panel.setFrame(nsRect{origin: origin, size: size}, false)
+	tooltip.panel.setFrame(nsRect{Origin: origin, Size: size}, false)
 	if delaySeconds <= 0 {
 		tooltip.panel.orderFront()
 		return true
@@ -512,7 +513,7 @@ func (tooltip *nativeTooltip) IsShown() bool {
 
 func (tooltip *nativeTooltip) Destroy() {
 	tooltip.stopTimer()
-	sendV(tooltip.panel.id, selector("close"))
+	objc.SendV(tooltip.panel.id, selClose)
 	tooltip.panel.release()
 	tooltip.label.release()
 }
@@ -531,32 +532,32 @@ type nativeToast struct {
 }
 
 var toastClass = sync.OnceValue(func() id {
-	return defineClass("GKToast", "NSVisualEffectView", nil,
-		method{"isFlipped", "b:", func(self id) bool {
+	return objc.DefineClass("GKToast", "NSVisualEffectView", nil,
+		objc.Method{Selector: "isFlipped", Shape: "b:", Function: func(self id) bool {
 			return true
 		}},
-		method{"fittingSize", "s:", func(self id) nsSize {
-			toast := boundObject(self).(*nativeToast)
-			width := toast.message.fittingSize().width + 32
+		objc.Method{Selector: "fittingSize", Shape: "s:", Function: func(self id) nsSize {
+			toast := objc.Bound(self).(*nativeToast)
+			width := toast.message.fittingSize().Width + 32
 			for _, button := range toast.buttons {
-				width += button.fittingSize().width + 8
+				width += button.fittingSize().Width + 8
 			}
-			return nsSize{width: min(width, 480), height: 40}
+			return nsSize{Width: min(width, 480), Height: 40}
 		}},
-		method{"layout", "v:", func(self id) {
-			superSendV(self, classNamed("NSVisualEffectView"), selector("layout"))
-			toast := boundObject(self).(*nativeToast)
-			right := toast.view.bounds().size.width - 12
+		objc.Method{Selector: "layout", Shape: "v:", Function: func(self id) {
+			objc.SuperSendV(self, classNSVisualEffectView, selLayout)
+			toast := objc.Bound(self).(*nativeToast)
+			right := toast.view.bounds().Size.Width - 12
 			for i := len(toast.buttons) - 1; i >= 0; i-- {
 				size := toast.buttons[i].fittingSize()
-				toast.buttons[i].setFrame(makeRect(right-size.width, (40-size.height)/2, size.width, size.height))
-				right -= size.width + 8
+				toast.buttons[i].setFrame(objc.MakeRect(right-size.Width, (40-size.Height)/2, size.Width, size.Height))
+				right -= size.Width + 8
 			}
 			text := toast.message.fittingSize()
-			toast.message.setFrame(makeRect(16, (40-text.height)/2, max(0, right-16), text.height))
+			toast.message.setFrame(objc.MakeRect(16, (40-text.Height)/2, max(0, right-16), text.Height))
 		}},
-		method{"action:", "v:o", func(self id, sender uintptr) {
-			toast := boundObject(self).(*nativeToast)
+		objc.Method{Selector: "action:", Shape: "v:o", Function: func(self id, sender uintptr) {
+			toast := objc.Bound(self).(*nativeToast)
 			identifier := nsButton{nsControl{nsView{nsResponder{nsObject{id(sender)}}}}}.identifier()
 			if toast.receiver != nil {
 				component.Send(toast.receiver, component.ActionEvent{ID: identifier})
@@ -570,20 +571,20 @@ var toastClass = sync.OnceValue(func() id {
 // chooses, and that goes away after a timeout in seconds.
 func (platform) NewToast(receiver component.EventReceiver, message string, actions []ui.Action,
 	timeoutSeconds float64) component.NativeToast {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	const (
 		nsVisualEffectMaterialHUDWindow = 13
 		nsVisualEffectStateActive       = 1
 	)
-	toast := &nativeToast{view: newView(toastClass(), makeRect(0, 0, 200, 40)), message: labelWithString(message),
+	toast := &nativeToast{view: newView(toastClass(), objc.MakeRect(0, 0, 200, 40)), message: labelWithString(message),
 		timeout: timeoutSeconds, receiver: receiver}
-	bindObject(toast.view.id, toast)
-	sendVO(toast.view.id, selector("setMaterial:"), nsVisualEffectMaterialHUDWindow)
-	sendVO(toast.view.id, selector("setState:"), nsVisualEffectStateActive)
+	objc.Bind(toast.view.id, toast)
+	objc.SendVO(toast.view.id, selSetMaterial, nsVisualEffectMaterialHUDWindow)
+	objc.SendVO(toast.view.id, selSetState, nsVisualEffectStateActive)
 	toast.view.setWantsLayer(true)
 	toast.view.layer().setCornerRadius(10)
 	toast.message.setLineBreakMode(nsLineBreakByTruncatingTail)
-	toast.buttons = actionButtons(actions, toast.view.id, selector("action:"))
+	toast.buttons = actionButtons(actions, toast.view.id, selAction)
 	toast.view.addSubview(toast.message.nsView)
 	for _, button := range toast.buttons {
 		button.setBezelStyle(nsBezelStyleAccessoryBarAction)
@@ -597,7 +598,7 @@ func (platform) NewToast(receiver component.EventReceiver, message string, actio
 // Show puts the toast over the content of a window. It reports false when the
 // window cannot show it.
 func (toast *nativeToast) Show(winValue component.NativeWindow) bool {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	win, _ := winValue.(*nativeWindow)
 	if win == nil {
 		return false
@@ -611,10 +612,10 @@ func (toast *nativeToast) Show(winValue component.NativeWindow) bool {
 	y := 20.0
 	vertical := nsViewMaxYMargin
 	if content.isFlipped() {
-		y = bounds.origin.y + bounds.size.height - size.height - 20
+		y = bounds.Origin.Y + bounds.Size.Height - size.Height - 20
 		vertical = nsViewMinYMargin
 	}
-	toast.view.setFrame(makeRect(bounds.origin.x+bounds.size.width/2-size.width/2, y, size.width, size.height))
+	toast.view.setFrame(objc.MakeRect(bounds.Origin.X+bounds.Size.Width/2-size.Width/2, y, size.Width, size.Height))
 	toast.view.setAutoresizingMask(nsViewMinXMargin | nsViewMaxXMargin | vertical)
 	content.addSubviewRelative(toast.view, nsWindowAbove, nsView{})
 	toast.stopTimer()
@@ -665,9 +666,9 @@ type nativeProgressDialog struct {
 
 // progressTargetClass is GKProgressTarget, the target of the Cancel button.
 var progressTargetClass = sync.OnceValue(func() id {
-	return defineClass("GKProgressTarget", "NSObject", nil,
-		method{"cancel:", "v:o", func(self id, _ uintptr) {
-			if dialog, ok := boundObject(self).(*nativeProgressDialog); ok && dialog.receiver != nil {
+	return objc.DefineClass("GKProgressTarget", "NSObject", nil,
+		objc.Method{Selector: "cancel:", Shape: "v:o", Function: func(self id, _ uintptr) {
+			if dialog, ok := objc.Bound(self).(*nativeProgressDialog); ok && dialog.receiver != nil {
 				component.Send(dialog.receiver, component.CloseEvent{})
 			}
 		}},
@@ -678,19 +679,19 @@ var progressTargetClass = sync.OnceValue(func() id {
 // button that sends a CloseEvent to receiver.
 func (platform) NewProgressDialog(receiver component.EventReceiver, title string,
 	isCancellable bool) component.NativeProgressDialog {
-	defer autoreleasePool()()
-	dialog := &nativeProgressDialog{panel: newPanel(makeRect(0, 0, 360, 120), nsWindowStyleMaskTitled),
+	defer objc.AutoreleasePool()()
+	dialog := &nativeProgressDialog{panel: newPanel(objc.MakeRect(0, 0, 360, 120), nsWindowStyleMaskTitled),
 		target: newObject(progressTargetClass()), receiver: receiver}
-	bindObject(dialog.target, dialog)
+	objc.Bind(dialog.target, dialog)
 	dialog.panel.setTitle(title)
 	content := dialog.panel.contentView()
 	heading := labelWithString(title)
 	heading.setFont(boldSystemFontOfSize(systemFontSize()))
-	heading.setFrame(makeRect(20, 86, 320, 18))
+	heading.setFrame(objc.MakeRect(20, 86, 320, 18))
 	dialog.message = labelWithString("")
-	dialog.message.setFrame(makeRect(20, 64, 320, 18))
+	dialog.message.setFrame(objc.MakeRect(20, 64, 320, 18))
 	dialog.message.setLineBreakMode(nsLineBreakByTruncatingTail)
-	dialog.progress = nsProgressIndicator{newView(classNamed("NSProgressIndicator"), makeRect(20, 40, 320, 16))}
+	dialog.progress = nsProgressIndicator{newView(classNSProgressIndicator, objc.MakeRect(20, 40, 320, 16))}
 	dialog.progress.autorelease()
 	dialog.progress.setMinValue(0)
 	dialog.progress.setMaxValue(1)
@@ -698,10 +699,10 @@ func (platform) NewProgressDialog(receiver component.EventReceiver, title string
 	content.addSubview(dialog.message.nsView)
 	content.addSubview(dialog.progress.nsView)
 	if isCancellable {
-		cancel := buttonWithTitle("Cancel", dialog.target, selector("cancel:"))
+		cancel := buttonWithTitle("Cancel", dialog.target, selCancel)
 		cancel.setKeyEquivalent("\x1b")
 		size := cancel.fittingSize()
-		cancel.setFrame(makeRect(340-size.width, 8, size.width, size.height))
+		cancel.setFrame(objc.MakeRect(340-size.Width, 8, size.Width, size.Height))
 		content.addSubview(cancel.nsView)
 	}
 	return componentProgressDialog(dialog)
@@ -710,7 +711,7 @@ func (platform) NewProgressDialog(receiver component.EventReceiver, title string
 // Set shows a message and a fraction from 0 to 1. A negative value makes the
 // bar indeterminate.
 func (dialog *nativeProgressDialog) Set(message string, value float64) {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	dialog.message.setStringValue(message)
 	if value < 0 {
 		if !dialog.progress.isIndeterminate() {
@@ -762,7 +763,7 @@ func (view *nativeView) Announce(text string, priority int) {
 	if text == "" || priority <= 0 {
 		return
 	}
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	level := nsAccessibilityPriorityMedium
 	if priority == 2 {
 		level = nsAccessibilityPriorityHigh

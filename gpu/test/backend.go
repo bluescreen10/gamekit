@@ -1,19 +1,18 @@
-// Package test is an in-process gpu.Backend backed by plain Go memory, for testing
-// code that sits on top of the gpu package without a real GPU device or driver.
+// Package test is a gpu.Backend in the process, with plain Go memory. It tests
+// code that uses the gpu package without a real GPU device or driver.
 //
-// It is deliberately not a software renderer: draws and dispatches are no-ops, and
-// nothing ever gets rasterized or computed. What it does provide, faithfully, is the
-// memory model — Alloc/Free hand back real backing storage (MemoryHost buffers get a
-// live Ptr, exactly like a real device's persistently-mapped memory), and
-// CopyBuffer/CopyBufferToTexture/CopyTextureToBuffer move real bytes between them. That
-// covers everything a test needs to exercise buffer/texture lifecycle, resource
-// bookkeeping and upload paths — anything that also needs actual rendered pixels needs
-// a real backend instead.
+// It is not a software renderer. Draws and dispatches do nothing, and nothing
+// is rasterized or computed. It gives the memory model correctly. Alloc and
+// Free give real storage, and a MemoryHost buffer has a live Ptr, as the mapped
+// memory of a real device has. CopyBuffer, CopyBufferToTexture and
+// CopyTextureToBuffer move real bytes between them. That covers the tests of
+// the life of buffers and textures, of the records of resources, and of
+// uploads. A test that needs rendered pixels needs a real backend.
 //
-// It registers itself at the lowest priority (0), so importing this package for its
-// side effect never silently replaces a real backend picked by gpu.Instance(nil); a
-// caller that wants it explicitly asks by name: gpu.Lookup("test") or
-// PIX_GPU_BACKEND=test.
+// It registers itself as "test" and does not make itself the default. So an
+// import of this package does not replace the backend that gpu/default selects.
+// A caller that wants it asks for it by name: gpu.New(&gpu.Config{Backend:
+// test.BackendName}).
 package test
 
 import (
@@ -25,28 +24,24 @@ import (
 	"github.com/bluescreen10/gamekit/gpu"
 )
 
-func init() {
-	gpu.RegisterBackend(New(), "test", 0)
-}
-
 // Backend implements gpu.Backend (asserted here so signature drift is a compile
 // error, not a late failure at the first cross-package use).
 var _ gpu.Backend = (*Backend)(nil)
 
-// buffer is one Alloc'd allocation's backing storage. Kept regardless of MemoryType so
-// CopyBuffer/CopyBufferToTexture/CopyTextureToBuffer can move real bytes even into or
-// out of a MemoryDevice buffer, which has no Ptr of its own to expose.
+// buffer is the storage of one buffer that Alloc made. The backend keeps it for
+// every MemoryType. So CopyBuffer, CopyBufferToTexture and CopyTextureToBuffer
+// can move real bytes into or out of a MemoryDevice buffer, which has no Ptr.
 type buffer struct {
 	reference
 	data   []byte
 	mapped bool
 }
 
-// texture is one CreateTexture's backing storage: every mip level's bytes,
-// concatenated, with offset[m] the byte offset mip m starts at (offset[mips] is the
-// total size, for computing the last level's length). Array layers and cube faces are
-// folded into each mip's byte range rather than addressed individually — this backend
-// only needs to move bytes, not know which layer they belong to.
+// texture is the storage of one texture that CreateTexture made: the bytes of
+// every mip level, one after the other. offset[m] is the byte offset where mip
+// m starts, and offset[mips] is the total size. Array layers and cube faces are
+// part of the byte range of each mip, and have no separate address. This
+// backend only moves bytes and does not need to know their layer.
 type texture struct {
 	reference
 	index  uint32
@@ -70,6 +65,7 @@ func New() *Backend {
 	return &Backend{}
 }
 
+// Init does nothing: the backend has no device.
 func (b *Backend) Init() error {
 	return nil
 }
@@ -78,6 +74,8 @@ func (b *Backend) Init() error {
 // Memory
 // ----------------------------------------------------------------------------
 
+// Alloc creates a buffer of size bytes in Go memory. A MemoryHost buffer has
+// a pointer in Buffer.Ptr, as mapped device memory has.
 func (b *Backend) Alloc(size uint64, mem gpu.MemoryType, label string) gpu.Buffer {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -87,6 +85,7 @@ func (b *Backend) Alloc(size uint64, mem gpu.MemoryType, label string) gpu.Buffe
 	return buf
 }
 
+// Free destroys the buffer.
 func (b *Backend) Free(buf gpu.Buffer) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -97,6 +96,8 @@ func (b *Backend) Free(buf gpu.Buffer) {
 // Bindless resources
 // ----------------------------------------------------------------------------
 
+// CreateTexture creates a texture with its texels in Go memory, so that the
+// copy commands move real bytes.
 func (b *Backend) CreateTexture(desc gpu.TextureDescriptor) gpu.Texture {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -135,15 +136,16 @@ func (b *Backend) CreateTexture(desc gpu.TextureDescriptor) gpu.Texture {
 	return tex
 }
 
+// DestroyTexture destroys the texture.
 func (b *Backend) DestroyTexture(t gpu.Texture) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	destroyResource[*texture](b, t)
 }
 
-// TextureView hands back another bindless index for the same underlying storage: this
-// backend has no real subresource views, only bytes, so a view is indistinguishable
-// from the texture it's a view of.
+// TextureView gives another bindless index for the same storage. This backend
+// has no real views of parts of a texture, only bytes. So a view is the same as
+// its texture.
 func (b *Backend) TextureView(t gpu.Texture, kind gpu.TextureKind, baseMip, mipCount, baseLayer, layerCount uint32) gpu.Texture {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -155,6 +157,7 @@ func (b *Backend) TextureView(t gpu.Texture, kind gpu.TextureKind, baseMip, mipC
 	return &view
 }
 
+// CreateSampler creates a sampler with the next bindless index.
 func (b *Backend) CreateSampler(desc gpu.SamplerDescriptor) gpu.Sampler {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -164,6 +167,7 @@ func (b *Backend) CreateSampler(desc gpu.SamplerDescriptor) gpu.Sampler {
 	return s
 }
 
+// DestroySampler destroys the sampler.
 func (b *Backend) DestroySampler(s gpu.Sampler) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -174,9 +178,11 @@ func (b *Backend) DestroySampler(s gpu.Sampler) {
 // Pipelines
 // ----------------------------------------------------------------------------
 
+// CreateComputePipeline creates a pipeline that runs nothing. It panics for a
+// workgroup size with a zero dimension, as a real backend does.
 func (b *Backend) CreateComputePipeline(d gpu.ComputePipelineDescriptor) gpu.Pipeline {
 	if size := d.WorkgroupSize; size[0] == 0 || size[1] == 0 || size[2] == 0 {
-		panic(fmt.Sprintf("test: CreateComputePipeline(%q): every WorkgroupSize dimension must be at least 1, not %v", d.Label, size))
+		panic(fmt.Sprintf("gpu/test: CreateComputePipeline(%q): every WorkgroupSize dimension must be at least 1, not %v", d.Label, size))
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -185,6 +191,7 @@ func (b *Backend) CreateComputePipeline(d gpu.ComputePipelineDescriptor) gpu.Pip
 	return p
 }
 
+// CreateGraphicsPipeline creates a pipeline that draws nothing.
 func (b *Backend) CreateGraphicsPipeline(gpu.PipelineDescriptor) gpu.Pipeline {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -193,6 +200,7 @@ func (b *Backend) CreateGraphicsPipeline(gpu.PipelineDescriptor) gpu.Pipeline {
 	return p
 }
 
+// DestroyPipeline destroys the pipeline.
 func (b *Backend) DestroyPipeline(p gpu.Pipeline) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -228,6 +236,7 @@ func (b *Backend) createBackbufferLocked(width, height uint32, format gpu.Format
 // surfaceFormats is what this backend's pretend surfaces present.
 var surfaceFormats = []gpu.Format{gpu.FormatBGRA8Unorm, gpu.FormatBGRA8Srgb}
 
+// CreateSurface returns a surface for any target that is not nil.
 func (b *Backend) CreateSurface(target gpu.SurfaceTarget) (gpu.Surface, error) {
 	if target == nil {
 		return 0, errors.New("gpu/test: nil surface target")
@@ -235,10 +244,13 @@ func (b *Backend) CreateSurface(target gpu.SurfaceTarget) (gpu.Surface, error) {
 	return 1, nil
 }
 
+// SwapchainFormats returns the formats that a swapchain of the backend can
+// have.
 func (b *Backend) SwapchainFormats(surface gpu.Surface) []gpu.Format {
 	return slices.Clone(surfaceFormats)
 }
 
+// CreateSwapchain creates a swapchain with one backbuffer in Go memory.
 func (b *Backend) CreateSwapchain(surface gpu.Surface, desc gpu.SwapchainDescriptor) (gpu.Swapchain, error) {
 	format := desc.Format
 	if format == gpu.FormatUndefined {
@@ -261,6 +273,7 @@ func (b *Backend) CreateSwapchain(surface gpu.Surface, desc gpu.SwapchainDescrip
 	return s, nil
 }
 
+// ResizeSwapchain replaces the backbuffer with one of a new size.
 func (b *Backend) ResizeSwapchain(sc gpu.Swapchain, width, height uint32) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -273,6 +286,7 @@ func (b *Backend) ResizeSwapchain(sc gpu.Swapchain, width, height uint32) {
 	st.backbuffer = b.createBackbufferLocked(width, height, st.format)
 }
 
+// DestroySwapchain destroys the swapchain and its backbuffer.
 func (b *Backend) DestroySwapchain(sc gpu.Swapchain) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -302,6 +316,8 @@ func (b *Backend) PresentMode(sc gpu.Swapchain) gpu.PresentMode {
 	return resourceOf[*swapchainState](b, sc).presentMode
 }
 
+// AcquireNext returns the backbuffer and a fence that signals at once. It
+// panics for an unknown swapchain.
 func (b *Backend) AcquireNext(sc gpu.Swapchain) (gpu.Texture, gpu.Fence) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -312,8 +328,12 @@ func (b *Backend) AcquireNext(sc gpu.Swapchain) (gpu.Texture, gpu.Fence) {
 	return st.backbuffer, &fence{reference{backend: b}}
 }
 
-func (b *Backend) Present(sc gpu.Swapchain, cmd gpu.CommandBuffer) {}
+// Present does nothing: the backend shows no picture.
+func (b *Backend) Present(sc gpu.Swapchain, cmd gpu.CommandBuffer) {
+}
 
+// SwapchainFormat returns the format of the swapchain. It panics for an
+// unknown swapchain.
 func (b *Backend) SwapchainFormat(sc gpu.Swapchain) gpu.Format {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -328,13 +348,14 @@ func (b *Backend) SwapchainFormat(sc gpu.Swapchain) gpu.Format {
 // Command recording
 // ----------------------------------------------------------------------------
 
-// Begin returns a command buffer that applies its copies immediately as they are
-// recorded: there is no real queue to defer work onto, so Submit/Wait have nothing
-// left to do.
+// Begin returns a command buffer that applies its copies as it records them.
+// There is no real queue to defer work onto, so Submit and Wait have nothing to
+// do.
 func (b *Backend) Begin() gpu.CommandBuffer {
 	return &commandBuffer{backend: b}
 }
 
+// Submit returns a fence that signals at once: the backend runs no commands.
 func (b *Backend) Submit(cl gpu.CommandBuffer) gpu.Fence {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -353,6 +374,8 @@ func (b *Backend) Wait(f gpu.Fence) {
 // GPU timing
 // ----------------------------------------------------------------------------
 
+// CreateTimestampPool creates a pool of count timestamps, which stay 0, or
+// returns nil for a count of 0.
 func (b *Backend) CreateTimestampPool(count uint32) gpu.QueryPool {
 	if count == 0 {
 		return nil
@@ -365,12 +388,14 @@ func (b *Backend) CreateTimestampPool(count uint32) gpu.QueryPool {
 	return p
 }
 
+// DestroyTimestampPool destroys the timestamp pool.
 func (b *Backend) DestroyTimestampPool(p gpu.QueryPool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	destroyResource[*queryPool](b, p)
 }
 
+// ReadTimestamps returns count timestamps of the pool, which are 0.
 func (b *Backend) ReadTimestamps(pool gpu.QueryPool, count uint32) []uint64 {
 	if pool == nil || count == 0 {
 		return nil
@@ -393,11 +418,12 @@ func (b *Backend) TimestampPeriod() float64 {
 	return 1
 }
 
-// GetMaxDataSize returns a generous limit: nothing in this backend actually reads
+// MaxDataSize returns a generous limit: nothing in this backend actually reads
 // draw/dispatch data, so there is no real ceiling to report.
-func (b *Backend) GetMaxDataSize() int32 {
+func (b *Backend) MaxDataSize() int32 {
 	return 1 << 16
 }
 
+// Destroy does nothing: the backend has no device.
 func (b *Backend) Destroy() {
 }

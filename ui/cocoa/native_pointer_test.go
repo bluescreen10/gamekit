@@ -15,21 +15,21 @@ import (
 
 func TestZeroWindowPointerButton(t *testing.T) {
 	window := &cocoa.Window{}
-	if action := window.GetPointerButton(pointer.ButtonLeft); action != pointer.Released {
+	if action := window.PointerButtonState(pointer.ButtonLeft); action != pointer.Released {
 		t.Fatalf("zero window left button = %v, want Released", action)
 	}
 }
 
 func TestZeroWindowScroll(t *testing.T) {
 	window := &cocoa.Window{}
-	if x, y := window.GetScroll(); x != 0 || y != 0 {
+	if x, y := window.ScrollOffset(); x != 0 || y != 0 {
 		t.Fatalf("zero window scroll = (%v, %v), want (0, 0)", x, y)
 	}
 }
 
 func TestZeroWindowPointerMode(t *testing.T) {
 	window := &cocoa.Window{}
-	if mode := window.GetPointerMode(); mode != pointer.Normal {
+	if mode := window.PointerMode(); mode != pointer.Normal {
 		t.Fatalf("zero window cursor mode = %v, want Normal", mode)
 	}
 	// Must not panic.

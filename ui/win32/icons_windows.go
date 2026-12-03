@@ -283,15 +283,6 @@ func newIcon(source ui.IconSource, pointSize float64) *iconImage {
 	return icon
 }
 
-// newIcons returns the icons of sources; see newIcon.
-func newIcons(sources []ui.IconSource, pointSize float64) []*iconImage {
-	icons := make([]*iconImage, len(sources))
-	for i, source := range sources {
-		icons[i] = newIcon(source, pointSize)
-	}
-	return icons
-}
-
 // Modifier bits of a keyboard accelerator. They match the
 // Windows.System.VirtualKeyModifiers values.
 const (

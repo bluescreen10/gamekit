@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/bluescreen10/gamekit/internal/objc"
 	"github.com/bluescreen10/gamekit/ui"
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
@@ -17,42 +18,42 @@ func CanBecomeKey(window ui.Window) bool {
 	return ok && component.CanBecomeKey(native)
 }
 
-// Snapshot renders a widget as the screen would show it, at one pixel per
-// point, with a margin of points around it, so that decorations that extend
-// past the widget, such as the badge of a button, are in the picture. The
-// picture has what the window shows there, so the margin can hold other
-// widgets. It returns nil for a widget of another backend or a widget that is
-// not in a window.
+// Snapshot renders a widget as the screen shows it, at one pixel per point. A
+// margin of points surrounds the widget, so that decorations past the widget,
+// such as the badge of a button, are in the picture. The margin shows what the
+// window shows there, which can include other widgets. Snapshot returns nil for
+// a widget of another backend or a widget that is not in a window.
 //
 // The content view of the window becomes layer-backed and draws into its
-// layers, so the snapshot has what AppKit draws in drawRect and what layers
-// hold alone, such as the background color and the corner radius of a badge.
+// layers. So the snapshot has what AppKit draws in drawRect. It also has what
+// layers hold alone, such as the background color and the corner radius of a
+// badge.
 func Snapshot(widget ui.Widget, margin int) *image.NRGBA {
 	view, _ := component.NativeViewOf(widget).(*nativeView)
 	if view == nil {
 		return nil
 	}
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	object := asView(view.object)
 	content := object.window().contentView()
 	if content.isNil() {
 		return nil
 	}
 	content.setWantsLayer(true)
-	sendV(content.id, selector("layoutSubtreeIfNeeded"))
-	sendVO(content.id, selector("setNeedsDisplay:"), boolArgument(true))
-	sendV(content.id, selector("displayIfNeeded"))
-	sendV(classNamed("CATransaction"), selector("flush"))
+	objc.SendV(content.id, selLayoutSubtreeIfNeeded)
+	objc.SendVO(content.id, selSetNeedsDisplay, boolArgument(true))
+	objc.SendV(content.id, selDisplayIfNeeded)
+	objc.SendV(classCATransaction, selFlush)
 
 	// The region is in the coordinates of the content view, which is not
 	// flipped, like the coordinates of CoreGraphics.
-	region := sendRRO(object.id, selector("convertRect:toView:"), object.bounds(), uintptr(content.id))
+	region := objc.SendRRO(object.id, selConvertRectToView, object.bounds(), uintptr(content.id))
 	region = insetRect(region, -float64(margin), -float64(margin))
-	width, height := int(math.Ceil(region.size.width)), int(math.Ceil(region.size.height))
+	width, height := int(math.Ceil(region.Size.Width)), int(math.Ceil(region.Size.Height))
 	if width <= 0 || height <= 0 {
 		return nil
 	}
-	space := cgColorSpaceCreateWithName(symbolObject("kCGColorSpaceSRGB"))
+	space := cgColorSpaceCreateWithName(objc.SymbolObject("kCGColorSpaceSRGB"))
 	const imageAlphaPremultipliedLast = 1
 	context := cgBitmapContextCreate(width, height, 8, width*4, space, imageAlphaPremultipliedLast)
 	cgColorSpaceRelease(space)
@@ -60,14 +61,14 @@ func Snapshot(widget ui.Widget, margin int) *image.NRGBA {
 		return nil
 	}
 	defer cgContextRelease(context)
-	cgContextTranslateCTM(context, -region.origin.x, -region.origin.y)
-	sendVO(content.layer().id, selector("renderInContext:"), uintptr(context))
+	cgContextTranslateCTM(context, -region.Origin.X, -region.Origin.Y)
+	objc.SendVO(content.layer().id, selRenderInContext, uintptr(context))
 
 	// The window draws its background behind the content view, so the
 	// snapshot lays the premultiplied pixels of the layers over it. The
 	// first row of the context is the top of the picture.
 	backdrop := windowBackground(object.window())
-	pixels := goBytesOf(cgBitmapContextGetData(context), width*height*4)
+	pixels := objc.GoBytes(cgBitmapContextGetData(context), width*height*4)
 	picture := image.NewNRGBA(image.Rect(0, 0, width, height))
 	for i := 0; i+3 < len(pixels); i += 4 {
 		cover := 255 - int(pixels[i+3])
@@ -83,13 +84,13 @@ func Snapshot(widget ui.Widget, margin int) *image.NRGBA {
 // appearance, in sRGB from 0 to 255.
 func windowBackground(window nsWindow) [3]uint8 {
 	var rgba [4]float64
-	appearance := id(sendO(window.id, selector("effectiveAppearance")))
-	block := newBlock(true, func(_, _, _ uintptr) {
-		color := nsColor{nsObject{id(sendO(window.id, selector("backgroundColor")))}}
+	appearance := id(objc.SendO(window.id, selEffectiveAppearance))
+	block := objc.NewBlock(true, func(_, _, _ uintptr) {
+		color := nsColor{nsObject{id(objc.SendO(window.id, selBackgroundColor))}}
 		rgba = color.sRGBComponents()
 	})
-	sendVO(appearance, selector("performAsCurrentDrawingAppearance:"), uintptr(block))
-	releaseBlock(block)
+	objc.SendVO(appearance, selPerformAsCurrentDrawingAppearance, uintptr(block))
+	objc.ReleaseBlock(block)
 	var result [3]uint8
 	for c := range 3 {
 		result[c] = uint8(math.Round(max(0, min(1, rgba[c])) * 255))
@@ -108,14 +109,14 @@ func ResolvedColor(window ui.Window, name string) color.NRGBA {
 	if win == nil {
 		return color.NRGBA{}
 	}
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	var rgba [4]float64
-	appearance := id(sendO(win.window.id, selector("effectiveAppearance")))
-	block := newBlock(true, func(_, _, _ uintptr) {
+	appearance := id(objc.SendO(win.window.id, selEffectiveAppearance))
+	block := objc.NewBlock(true, func(_, _, _ uintptr) {
 		rgba = namedColor(name).sRGBComponents()
 	})
-	sendVO(appearance, selector("performAsCurrentDrawingAppearance:"), uintptr(block))
-	releaseBlock(block)
+	objc.SendVO(appearance, selPerformAsCurrentDrawingAppearance, uintptr(block))
+	objc.ReleaseBlock(block)
 	channel := func(value float64) uint8 {
 		return uint8(math.Round(max(0, min(1, value)) * 255))
 	}

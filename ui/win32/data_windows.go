@@ -495,7 +495,7 @@ func (o *outlineExtension) customDraw(view *nativeView, draw *nmTVCustomDraw, re
 	node := o.nodeOf(tree, draw.nmcd.dwItemSpec)
 	if draw.nmcd.dwDrawStage == cddsItemPrePaint {
 		if node != nil && node.group && o.navigation {
-			// The heading of a group sits at the bottom of its row, so the room
+			// The heading of a group is at the bottom of its row. So the room
 			// of the row above it separates the group from the previous one.
 			dc := draw.nmcd.hdc
 			row := draw.nmcd.rc

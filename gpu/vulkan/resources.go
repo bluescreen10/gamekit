@@ -44,7 +44,7 @@ func resourceOf[T owned](b *Backend, value any) T {
 
 	r, ok := value.(T)
 	if !ok || r.vulkanReference().backend != b {
-		panic("vulkan: resource belongs to another backend or has the wrong type")
+		panic("gpu/vulkan: resource belongs to another backend or has the wrong type")
 	}
 
 	return r

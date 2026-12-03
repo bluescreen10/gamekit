@@ -49,9 +49,10 @@ func (c *commandBuffer) ResetTimestamps(pool gpu.QueryPool, count uint32) {
 	}
 }
 
-// WriteTimestamp advances a fake, backend-wide tick counter so consecutive writes
-// (e.g. one at the start and one at the end of a frame) always read back increasing —
-// enough for any real code's "did time pass between these two writes" check.
+// WriteTimestamp increases a fake tick counter of the backend. So consecutive
+// writes, such as one at the start and one at the end of a frame, read back in
+// increasing order. Real code that checks that time passed between two writes
+// accepts this.
 func (c *commandBuffer) WriteTimestamp(pool gpu.QueryPool, index uint32, at gpu.Stage) {
 	c.backend.mu.Lock()
 	defer c.backend.mu.Unlock()
@@ -124,9 +125,9 @@ func (c *commandBuffer) CopyTextureToTexture(dst, src gpu.Texture, mip, layer ui
 	copy(d.data[dstStart:dstEnd], s.data[start:end])
 }
 
-// mipRange is the byte range mip m occupies within t.data. Array layers and cube
-// faces are folded into it rather than addressed individually — see texture's doc
-// comment — so layer is not part of the range.
+// mipRange is the byte range of mip m in t.data. Array layers and cube faces
+// are part of it and have no separate address (see the doc comment of texture).
+// So layer is not part of the range.
 func (t *texture) mipRange(mip uint32) (start, end uint64) {
 	return t.offset[mip], t.offset[mip+1]
 }

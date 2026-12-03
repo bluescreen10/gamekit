@@ -34,8 +34,8 @@ type BarMenu struct {
 	Menu  NativeMenu
 }
 
-// TableRow is a row of a table or an item of a list: the text of each column,
-// or the text, detail, and icon of an item.
+// TableRow is a row of a table or an item of a list. A row has the text of each
+// column. An item has its text, detail and icon.
 type TableRow struct {
 	ID     string
 	Cells  []string

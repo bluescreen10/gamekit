@@ -2,10 +2,11 @@ package test
 
 import "github.com/bluescreen10/gamekit/gpu"
 
-// texelSizes is every format this backend can back with plain CPU memory: one texel's
-// byte size for each of the uncompressed formats. Block-compressed formats (BC / ETC2
-// / ASTC) are absent on purpose — this backend only stores raw texel bytes, with no
-// compression math, so it cannot represent them at all.
+// texelSizes holds every format that this backend can store in plain CPU
+// memory: the byte size of one texel of each uncompressed format.
+// Block-compressed formats (BC, ETC2 and ASTC) are not in it on purpose. This
+// backend stores only raw texel bytes and does no compression, so it cannot
+// represent them.
 var texelSizes = map[gpu.Format]uint32{
 	gpu.FormatR8Unorm:  1,
 	gpu.FormatR8Snorm:  1,

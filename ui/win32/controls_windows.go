@@ -71,8 +71,8 @@ func (win *nativeWindow) NewToggleButton(text string, source ui.IconSource, chec
 
 // ---- Switch ----
 //
-// Windows has no switch control in its classic controls, so a switch is a check
-// box, which assistive technology reports as a switch.
+// The classic controls of Windows have no switch. So a switch is a check box,
+// which assistive technology reports as a switch.
 
 type switchExtension struct {
 	baseExtension
@@ -140,9 +140,9 @@ func (s *switchExtension) command(view *nativeView, from hwnd, code int) bool {
 	return true
 }
 
-// notify draws the switch over the check box, which keeps the keyboard
-// behavior, the focus, and the accessibility of a check box: Windows has no
-// switch among its common controls.
+// notify draws the switch over the check box. The check box keeps its keyboard
+// behavior, its focus and its accessibility. Windows has no switch among its
+// common controls.
 func (s *switchExtension) notify(view *nativeView, header *nmhdr, result *uintptr) bool {
 	if header.code != nmCustomDraw || header.hwndFrom != view.outer {
 		return false
@@ -1355,8 +1355,8 @@ func (view *nativeView) SetRange(lower float64, upper float64) {
 
 // ---- Dates and times ----
 //
-// Dates are exchanged as seconds since 1970 in UTC, and pickers show them as
-// the same calendar date, so a date never shifts with the time zone.
+// Dates go between the layers as seconds since 1970 in UTC. Pickers show them
+// as the same calendar date. So a date never changes with the time zone.
 
 const (
 	elementsSeconds = 0x0002

@@ -3,13 +3,14 @@
 package cocoa
 
 import (
+	"github.com/bluescreen10/gamekit/internal/objc"
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // OpenURL opens a URL with its default application. A background open leaves
 // the application in front.
 func (platform) OpenURL(target string, background bool) bool {
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	url := urlWithString(target)
 	if url.isNil() {
 		return false

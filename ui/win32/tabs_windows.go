@@ -1,18 +1,19 @@
 package win32
 
 import (
-	"github.com/bluescreen10/gamekit/ui/internal/component"
 	"math"
 	"unsafe"
+
+	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
 // ---- Tabs ----
 //
-// Tabs at the top or the bottom are the tab control of Windows. The tab control
-// shows its tabs only at the top or the bottom with the visual styles of
-// Windows, so tabs at the left or the right are a list beside the pages. A page
-// is the content view of a tab in the content area, which shows the page of the
-// selected tab.
+// Tabs at the top or the bottom are the tab control of Windows. With the visual
+// styles of Windows, the tab control shows its tabs only at the top or the
+// bottom. So tabs at the left or the right are a list beside the pages. A page
+// is the content view of a tab. The content area shows the page of the selected
+// tab.
 
 type tabsExtension struct {
 	baseExtension

@@ -10,8 +10,9 @@ import (
 	"github.com/bluescreen10/gamekit/gpu"
 )
 
-// bufferUsage is every usage the bindless model needs, so a single Alloc serves as
-// storage / index / indirect / transfer / uniform and exposes a device address.
+// bufferUsage is every usage that the bindless model needs. So a single Alloc
+// serves as storage, index, indirect, transfer and uniform buffer, and has a
+// device address.
 const bufferUsage = vkBufferUsageStorageBufferBit | vkBufferUsageUniformBufferBit |
 	vkBufferUsageIndexBufferBit | vkBufferUsageIndirectBufferBit |
 	vkBufferUsageTransferSrcBit | vkBufferUsageTransferDstBit |
@@ -24,7 +25,7 @@ const bufferUsage = vkBufferUsageStorageBufferBit | vkBufferUsageUniformBufferBi
 func (b *Backend) Alloc(size uint64, mem gpu.MemoryType, label string) gpu.Buffer {
 	e, r := b.allocBuffer(size, mem == gpu.MemoryHost)
 	if r != vkSuccess {
-		panic(fmt.Sprintf("vulkan: Alloc(%d bytes, %q) failed (%d)", size, label, int(r)))
+		panic(fmt.Sprintf("gpu/vulkan: Alloc(%d bytes, %q) failed (%d)", size, label, int(r)))
 	}
 
 	e.reference = reference{backend: b}

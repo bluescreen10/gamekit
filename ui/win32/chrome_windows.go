@@ -263,9 +263,8 @@ func (t *toolbarExtension) fit(view *nativeView) {
 	}
 	if flexible > 0 {
 		spread(extra)
-		// A separator can take more room than its width; the spaces take the
-		// difference between where the last button ends and the end of the
-		// bar.
+		// A separator can take more room than its width. The spaces take the
+		// difference between the end of the last button and the end of the bar.
 		for range 2 {
 			difference := client.right - reserve - t.itemRect(len(t.items)-1).right
 			if difference == 0 {

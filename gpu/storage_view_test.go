@@ -8,9 +8,10 @@ import (
 	"github.com/bluescreen10/gamekit/utils"
 )
 
-// TestStorageViewWritesOneMip writes the second mip of a writable texture through a view
-// of that mip alone, the way a compute shader fills one level of a mip chain, and reads
-// that mip back: four quadrants, red, green, blue and white.
+// TestStorageViewWritesOneMip writes the second mip of a writable texture
+// through a view of only that mip. A compute shader fills one level of a mip
+// chain in this way. The test reads that mip back: four quadrants, red, green,
+// blue and white.
 func TestStorageViewWritesOneMip(t *testing.T) {
 	b := testBackend(t)
 

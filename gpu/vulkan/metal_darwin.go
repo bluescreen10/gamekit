@@ -19,7 +19,7 @@ var MetalSurfaceExtensions = []string{"VK_KHR_surface", "VK_EXT_metal_surface"}
 // The Vulkan instance must have been created with MetalSurfaceExtensions.
 func (b *Backend) CreateSurface(target gpu.SurfaceTarget) (gpu.Surface, error) {
 	if target == nil {
-		return 0, errors.New("vulkan: nil surface target")
+		return 0, errors.New("gpu/vulkan: nil surface target")
 	}
 	native := target.NativeSurface()
 	var layer uintptr
@@ -29,10 +29,10 @@ func (b *Backend) CreateSurface(target gpu.SurfaceTarget) (gpu.Surface, error) {
 	case gpu.NativeSurfaceCocoaView:
 		layer = metal.CocoaViewMetalLayer(native.Handle)
 	default:
-		return 0, fmt.Errorf("vulkan: unsupported native surface kind %d", native.Kind)
+		return 0, fmt.Errorf("gpu/vulkan: unsupported native surface kind %d", native.Kind)
 	}
 	if layer == 0 {
-		return 0, errors.New("vulkan: surface target is closed or invalid")
+		return 0, errors.New("gpu/vulkan: surface target is closed or invalid")
 	}
 	ci := vkMetalSurfaceCreateInfoEXT{sType: vkStructureTypeMetalSurfaceCreateInfoEXT}
 	// The layer is a CAMetalLayer pointer, never Go memory; storing its bits keeps vet
@@ -40,7 +40,7 @@ func (b *Backend) CreateSurface(target gpu.SurfaceTarget) (gpu.Surface, error) {
 	*(*uintptr)(unsafe.Pointer(&ci.pLayer)) = layer
 	var surface vkSurfaceKHR
 	if r := vkCreateMetalSurfaceEXT(b.instance, &ci, nil, &surface); r != vkSuccess {
-		return 0, fmt.Errorf("vulkan: vkCreateMetalSurfaceEXT failed (%d)", int(r))
+		return 0, fmt.Errorf("gpu/vulkan: vkCreateMetalSurfaceEXT failed (%d)", int(r))
 	}
 	return surfaceHandle(surface), nil
 }

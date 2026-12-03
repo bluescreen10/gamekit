@@ -15,15 +15,16 @@ import (
 	"github.com/bluescreen10/gamekit/ui/cocoa"
 )
 
-// The visual tests render widgets and look for what each one must draw: the
-// disc of a badge, the fill of a range, the line of a separator. They check
-// shapes and colors rather than whole pictures, so they hold across versions
-// of macOS and with any accent color, and they take the colors that they
-// expect from AppKit in the appearance of the window.
+// The visual tests render widgets and look for what each one must draw. Some
+// examples are the disc of a badge, the fill of a range and the line of a
+// separator. They check
+// shapes and colors, not whole pictures. So they hold across versions of macOS
+// and with any accent color. They take the colors that they expect from AppKit,
+// in the appearance of the window.
 //
-// A snapshot renders the layers of the window, which leaves out the Core
-// Image filters of layers, such as the tint of a progress bar in a warning or
-// an error state; the tests do not look at those.
+// A snapshot renders the layers of the window, which leaves out the Core Image
+// filters of layers. An example is the tint of a progress bar in a warning or
+// an error state. The tests do not look at those filters.
 
 // snapshotMargin is the margin of points around a widget in a snapshot. The
 // widget is at the margin, so its decorations that extend past it, such as
@@ -136,8 +137,8 @@ var visual struct {
 	// snapshots are the snapshots by the name of their theme and case, such
 	// as dark-badge_error.
 	snapshots map[string]*image.NRGBA
-	// colors are the colors of AppKit that the tests expect, by the name of
-	// their theme and of their class method of NSColor, such as
+	// colors are the colors of AppKit that the tests expect. The key is the
+	// name of the theme and the name of the class method of NSColor, such as
 	// dark-systemRedColor.
 	colors map[string]color.NRGBA
 }
@@ -456,8 +457,8 @@ func TestVisualKeyRecorder(t *testing.T) {
 	})
 }
 
-// An image fits its view and takes the position of its alignment: a wide
-// image in a square view is a band across the middle, or across the top.
+// An image fits its view and takes the position of its alignment. In a square
+// view, a wide image is a band across the middle, or across the top.
 func TestVisualImageAlignment(t *testing.T) {
 	inThemes(t, func(l look) {
 		red := near(color.NRGBA{R: 255, A: 255})

@@ -13,32 +13,32 @@ import (
 	"unsafe"
 )
 
-// The package calls Windows without cgo. This file is the package's only
-// contact with Windows: it loads the libraries of Windows, calls their
-// functions and the methods of their COM objects, and implements the COM
+// The package calls Windows without cgo. This file is the only contact of the
+// package with Windows. It loads the libraries of Windows, and calls their
+// functions and the methods of their COM objects. It also implements the COM
 // objects that Windows calls back. The rest of the package calls the functions
-// declared here, which follow one naming convention, so that a Windows name
-// always gives its Go name:
+// declared here. They follow one naming convention, so that a Windows name
+// always gives its Go name.
 //
 //   - A function is win32 and its Windows name, without the W suffix of the
-//     wide-character functions: CreateWindowExW is win32CreateWindowEx, and
+//     wide-character functions. CreateWindowExW is win32CreateWindowEx, and
 //     ImageList_Create is win32ImageListCreate.
-//   - A COM method is win32, its interface without the I, and the method:
-//     ID2D1RenderTarget's FillRectangle is win32D2D1RenderTargetFillRectangle,
-//     IDWriteTextLayout's GetMetrics is win32DWriteTextLayoutGetMetrics, and
-//     IUnknown's Release is win32UnknownRelease. A method is declared for the
+//   - A COM method is win32, its interface without the I, and the method.
+//     FillRectangle of ID2D1RenderTarget is win32D2D1RenderTargetFillRectangle,
+//     GetMetrics of IDWriteTextLayout is win32DWriteTextLayoutGetMetrics, and
+//     Release of IUnknown is win32UnknownRelease. A method is declared for the
 //     interface that introduces it, and called on the interfaces that inherit
 //     it.
 //   - A constant or a struct is its Windows name in camel case at its word
-//     boundaries, with the first word lowered and the W suffix dropped:
+//     boundaries. The first word is lowered and the W suffix is dropped.
 //     WM_LBUTTONDOWN is wmLButtonDown, and PAINTSTRUCT is paintStruct. A
 //     struct whose name would be the name of a function or a constant takes
 //     the suffix Info: TRACKMOUSEEVENT is trackMouseEventInfo.
-//   - Parameters and results are Go types: a handle is a named uintptr, a
+//   - Parameters and results are Go types. A handle is a named uintptr, a
 //     BOOL a bool, a string a Go string, and a COM interface a comObject.
 //
-// Go structs that Windows reads hold Go pointers only in pointer-typed fields,
-// so the garbage collector keeps what they point at alive during a call.
+// Go structs that Windows reads hold Go pointers only in pointer-typed fields.
+// So the garbage collector keeps what they point at alive during a call.
 
 // library is a DLL of Windows, loaded when a function of it is first called.
 type library struct {
@@ -127,22 +127,14 @@ func (p *proc) addr() uintptr {
 }
 
 // call calls the function with integer and pointer arguments and returns its
-// result. A pointer must be converted to uintptr in the argument list of the
-// call, which makes what it points at escape to the heap: a callback during the
-// call can grow the stack, which would move it.
+// result. A pointer must become a uintptr in the argument list of the call.
+// Then what it points at escapes to the heap. This is necessary because a
+// callback during the call can grow the stack, which moves the stack.
 //
 //go:uintptrescapes
 func (p *proc) call(args ...uintptr) uintptr {
 	result, _, _ := syscall.SyscallN(p.addr(), args...)
 	return result
-}
-
-// callError is like call and also returns the last error of the thread.
-//
-//go:uintptrescapes
-func (p *proc) callError(args ...uintptr) (uintptr, error) {
-	result, _, err := syscall.SyscallN(p.addr(), args...)
-	return result, err
 }
 
 // call64 calls a function that returns a 64-bit integer, which 32-bit Windows
@@ -173,7 +165,7 @@ func memoryAt(address uintptr) unsafe.Pointer {
 }
 
 // pairArgs returns the argument slots of an 8-byte struct of two 32-bit values
-// passed by value, such as a POINT or a D2D1_SIZE_U: one slot on 64-bit
+// passed by value, such as a POINT or a D2D1_SIZE_U. It is one slot on 64-bit
 // Windows, and two on 32-bit Windows.
 func pairArgs(low, high uint32) []uintptr {
 	if unsafe.Sizeof(uintptr(0)) == 8 {
@@ -182,15 +174,9 @@ func pairArgs(low, high uint32) []uintptr {
 	return []uintptr{uintptr(low), uintptr(high)}
 }
 
-// pairOf returns the struct that a callback received by value in one slot on
-// 64-bit Windows; see pairArgs.
-func pairOf(value uintptr) (low, high uint32) {
-	return uint32(value), uint32(uint64(value) >> 32)
-}
-
-// guidArgs returns the argument slots of a GUID passed by value: a pointer to
-// it on amd64, its 16 bytes in two registers on arm64, and four slots on
-// 386. g must not move or be freed, so it is a package variable.
+// guidArgs returns the argument slots of a GUID passed by value. On amd64 it is
+// a pointer to the GUID. On arm64 it is its 16 bytes in two registers. On 386
+// it is four slots. g must not move or be freed, so it is a package variable.
 func guidArgs(g *guid) []uintptr {
 	bytes := unsafe.Slice((*byte)(unsafe.Pointer(g)), unsafe.Sizeof(*g))
 	word := func(i int) uint32 {
@@ -334,14 +320,13 @@ func newGUID(a uint32, b, c, d uint16, e uint64) *guid {
 }
 
 // ---- COM objects implemented in Go ----
-// COM objects that the backend implements in Go.
 //
 // Windows holds a COM object by the address of its first word, which points at
-// the table of its methods. comServer is that object: its first field is the
-// table, an array of callbacks that the interface's methods share by name. The
-// object lives in Go memory, which the garbage collector does not move; the
-// servers map keeps it alive while Windows holds a reference, and resolves the
-// address that a method receives back to the object.
+// the table of its methods. comServer is that object. Its first field is the
+// table: an array of callbacks that the methods of the interface share by name.
+// The object lives in Go memory, which the garbage collector does not move. The
+// servers map keeps it alive while Windows holds a reference. The map also
+// gives the object for the address that a method receives.
 
 type comServer struct {
 	vtable *uintptr
@@ -469,17 +454,17 @@ func hresultValue(result hresult) uintptr {
 
 // ---- Floating-point arguments ----
 
-// arm64ABI reports the calling convention of Windows on arm64, which passes
-// floating-point arguments in their own registers, which syscall cannot fill,
-// and small structs in registers.
+// arm64ABI reports the calling convention of Windows on arm64. It passes
+// floating-point arguments in their own registers, which syscall cannot fill.
+// It passes small structs in registers.
 const arm64ABI = runtime.GOARCH == "arm64"
 
-// floatCall collects the arguments of a call that passes floating-point
-// values or small structs of them, which the ABIs of Windows place
-// differently. On amd64 and 386 a float takes the next argument slot as an
-// integer would (amd64 copies the first four slots to the XMM registers too),
-// while on arm64 floats go in their own registers. syscall cannot place them
-// on arm64, so there the call goes through a thunk; see floatThunk.
+// floatCall collects the arguments of a call that passes floating-point values
+// or small structs of them. The ABIs of Windows place these differently. On
+// amd64 and 386, a float takes the next argument slot, as an integer does.
+// amd64 also copies the first four slots to the XMM registers. On arm64, floats
+// go in their own registers. syscall cannot place them on arm64, so the call
+// goes through a thunk there (see floatThunk).
 type floatCall struct {
 	ints       [16]uintptr
 	intCount   int
@@ -1742,18 +1727,18 @@ var (
 )
 
 // loadComctl32 loads the common controls in the activation context of version
-// 6, because a program that links them loads version 5, which draws them in
-// the classic style.
+// 6. A program that links them loads version 5, which draws them in the classic
+// style.
 func loadComctl32() uintptr {
 	defer win32DeactivateActCtx(0, activateCommonControls())
 	return loadLibraryDefault("comctl32.dll")
 }
 
 // activateCommonControls activates the activation context of the common
-// controls version 6, made from the manifest that shell32.dll carries as
-// resource 124, so the backend gets the controls with visual styles without a
-// manifest in the program. It returns the cookie that DeactivateActCtx
-// takes.
+// controls version 6. The context comes from the manifest that shell32.dll
+// carries as resource 124. So the backend gets the controls with visual styles
+// without a manifest in the program. It returns the cookie that
+// DeactivateActCtx takes.
 func activateCommonControls() uintptr {
 	commonControlsOnce.Do(func() {
 		var system [maxPath]uint16
@@ -4128,9 +4113,9 @@ var (
 	iidProgressDialog   = newGUID(0xebbc7c04, 0x315e, 0x11d2, 0xb62f, 0x006097df5bd4)
 )
 
-// variantArgs returns the argument slots of a VARIANT passed by value: a
-// pointer to it on 64-bit Windows, where it is larger than a register pair,
-// and its 16 bytes on 386. v must stay alive during the call.
+// variantArgs returns the argument slots of a VARIANT passed by value. On
+// 64-bit Windows, where it is larger than a register pair, it is a pointer to
+// it. On 386 it is its 16 bytes. v must stay alive during the call.
 func variantArgs(v *variant) []uintptr {
 	if unsafe.Sizeof(uintptr(0)) == 8 {
 		return []uintptr{heapAddress(uintptr(unsafe.Pointer(v)))}
@@ -4294,8 +4279,9 @@ func packedPointer(value uintptr) (words [pointerWords]uint32) {
 	return words
 }
 
-// enLinkInfo is an ENLINK, which Windows writes; nmhdr is its header as words,
-// as its size on 64-bit Windows is not a multiple of the alignment of nmhdr.
+// enLinkInfo is an ENLINK, which Windows writes. nmhdr is its header as words,
+// because its size on 64-bit Windows is not a multiple of the alignment of
+// nmhdr.
 type enLinkInfo struct {
 	nmhdr  [unsafe.Sizeof(nmhdr{}) / 4]uint32
 	msg    uint32
@@ -4361,9 +4347,9 @@ func (v *propVariant) setInt64(value int64) {
 	*(*int64)(unsafe.Pointer(&v.data)) = value
 }
 
-// rectArgs returns the argument slots of a RECT passed by value: a pointer to
-// it on amd64, its 16 bytes in two registers on arm64, and four slots on 386.
-// r must stay alive during the call.
+// rectArgs returns the argument slots of a RECT passed by value. On amd64 it is
+// a pointer to the RECT. On arm64 it is its 16 bytes in two registers. On 386
+// it is four slots. r must stay alive during the call.
 func rectArgs(r *rect) []uintptr {
 	switch {
 	case arm64ABI:
@@ -4810,9 +4796,9 @@ func win32RegisterWindowMessage(name string) uint32 {
 
 // ---- Windows Runtime ----
 //
-// The backend reaches the Windows Runtime through its ABI: an interface of the
+// The backend reaches the Windows Runtime through its ABI. An interface of the
 // Windows Runtime is a COM interface that starts with the methods of
-// IInspectable, so its own methods start at index 6.
+// IInspectable. So its own methods start at index 6.
 
 // hstring is an HSTRING.
 type hstring uintptr

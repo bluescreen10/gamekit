@@ -1,12 +1,13 @@
-// Package pointer defines portable pointing-device buttons, actions and modifiers.
+// Package pointer defines portable buttons, actions and modifiers of pointing
+// devices.
 //
-// "Pointer" rather than "mouse" because the device underneath may be a trackpad,
-// trackball, stylus or touch surface — the same choice X11 (core pointer), Wayland
-// (wl_pointer) and the W3C Pointer Events specification make. What GameKit reports is
-// the abstract pointing device, whatever hardware is driving it.
+// The name is "pointer" and not "mouse", because the device can be a trackpad,
+// a trackball, a stylus or a touch surface. X11 (core pointer), Wayland
+// (wl_pointer) and the W3C Pointer Events specification make the same choice.
+// GameKit reports the abstract pointing device, whatever hardware drives it.
 //
-// Values match the GLFW numbering so that code ported from GLFW, or layered over both,
-// needs no translation table.
+// The values match the numbering of GLFW. So code ported from GLFW, or code
+// over both, needs no translation table.
 package pointer
 
 // Button identifies a pointing-device button. Buttons beyond the named three are
@@ -35,9 +36,9 @@ const (
 	Pressed  ButtonAction = 1
 )
 
-// Modifiers held during a pointer event are reported as keyboard.ModifierKey — they
-// are keyboard state, and duplicating the type here would mean two spellings of the
-// same bitmask.
+// A pointer event reports the held modifiers as keyboard.ModifierKey. They are
+// keyboard state, and a second type here would give two names for the same
+// bitmask.
 
 // Mode selects how the pointer behaves over a window.
 type Mode int
@@ -50,10 +51,10 @@ const (
 	// it alone — it still moves, and can still leave.
 	Hidden
 
-	// Disabled hides the pointer and locks it to the window, reporting unbounded
-	// virtual motion instead of a screen position. This is what a first-person camera
-	// wants: the pointer never hits the edge of the display, so there is no limit to
-	// how far the view can turn. Window.GetPointerPos then returns an accumulated
-	// virtual position rather than a coordinate inside the window.
+	// Disabled hides the pointer and locks it to the window. It reports
+	// unlimited virtual motion instead of a screen position. A first-person
+	// camera needs this. The pointer never reaches the edge of the display, so
+	// the view can turn without limit. Window.PointerPosition then returns the
+	// sum of the motion, not a position inside the window.
 	Disabled
 )

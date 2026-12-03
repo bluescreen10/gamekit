@@ -54,27 +54,27 @@ func (b *Backend) CreateComputePipeline(desc gpu.ComputePipelineDescriptor) gpu.
 		desc.Entry = "main"
 	}
 	if size := desc.WorkgroupSize; size[0] == 0 || size[1] == 0 || size[2] == 0 {
-		panic(fmt.Sprintf("vulkan: CreateComputePipeline(%q): every WorkgroupSize dimension must be at least 1, not %v", desc.Label, size))
+		panic(fmt.Sprintf("gpu/vulkan: CreateComputePipeline(%q): every WorkgroupSize dimension must be at least 1, not %v", desc.Label, size))
 	}
 	// Vulkan dispatches with the size in the shader; Metal with the stated one. They
 	// must agree, or the pipeline would behave differently on each.
 	declared, fixed, err := localSize(desc.Shader, desc.Entry)
 	if err != nil {
-		panic(fmt.Sprintf("vulkan: CreateComputePipeline(%q): %v", desc.Label, err))
+		panic(fmt.Sprintf("gpu/vulkan: CreateComputePipeline(%q): %v", desc.Label, err))
 	}
 	if fixed && declared != desc.WorkgroupSize {
-		panic(fmt.Sprintf("vulkan: CreateComputePipeline(%q): WorkgroupSize %v is not the shader's local size %v",
+		panic(fmt.Sprintf("gpu/vulkan: CreateComputePipeline(%q): WorkgroupSize %v is not the shader's local size %v",
 			desc.Label, desc.WorkgroupSize, declared))
 	}
 	constants, err := resolveConstants(desc.Constants, desc.Shader)
 	if err != nil {
-		panic(fmt.Sprintf("vulkan: CreateComputePipeline(%q): %v", desc.Label, err))
+		panic(fmt.Sprintf("gpu/vulkan: CreateComputePipeline(%q): %v", desc.Label, err))
 	}
 	var pin runtime.Pinner
 	defer pin.Unpin()
 	module, r := b.shaderModule(&pin, desc.Shader)
 	if r != vkSuccess {
-		panic(fmt.Sprintf("vulkan: CreateComputePipeline(%q) failed (%d)", desc.Label, int(r)))
+		panic(fmt.Sprintf("gpu/vulkan: CreateComputePipeline(%q) failed (%d)", desc.Label, int(r)))
 	}
 	defer vkDestroyShaderModule(b.device, module, nil)
 
@@ -91,21 +91,21 @@ func (b *Backend) CreateComputePipeline(desc gpu.ComputePipelineDescriptor) gpu.
 	}
 	var p vkPipeline
 	if r := vkCreateComputePipelines(b.device, nil, 1, &ci, nil, &p); r != vkSuccess {
-		panic(fmt.Sprintf("vulkan: CreateComputePipeline(%q) failed (%d)", desc.Label, int(r)))
+		panic(fmt.Sprintf("gpu/vulkan: CreateComputePipeline(%q) failed (%d)", desc.Label, int(r)))
 	}
 	return b.registerPipeline(p, vkPipelineBindPointCompute)
 }
 
-// GraphicsPipeline compiles a graphics pipeline (dynamic rendering), sharing the
-// global bindless pipeline layout. It is a minimal one: empty vertex input (geometry is
-// pulled via BDA), dynamic viewport/scissor/depth bias, dynamic rendering (formats via
-// VkPipelineRenderingCreateInfo, no render pass). Depth is enabled iff the depth
-// format is defined.
+// GraphicsPipeline compiles a graphics pipeline for dynamic rendering, with the
+// global bindless pipeline layout. It is minimal. The vertex input is empty,
+// because shaders pull geometry through BDA. Viewport, scissor and depth bias
+// are dynamic. There is no render pass: VkPipelineRenderingCreateInfo gives the
+// formats. Depth is enabled if and only if the depth format is defined.
 //
-// The fragment shader may be absent, for a pipeline that writes depth and nothing else.
-// That is a real configuration rather than a shortcut: a fragment stage bound to a pass
-// with no colour attachment still runs, and one bound to a pass that HAS an attachment
-// while writing nothing to it produces undefined colour rather than no colour.
+// The fragment shader can be absent, for a pipeline that writes only depth.
+// That is a real configuration, not a shortcut. A fragment stage still runs
+// when the pass has no colour attachment. When the pass HAS an attachment and
+// the stage writes nothing to it, the colour is undefined, not unchanged.
 func (b *Backend) CreateGraphicsPipeline(d gpu.PipelineDescriptor) gpu.Pipeline {
 	entry := d.VertexEntry
 	if entry == "" {
@@ -113,13 +113,13 @@ func (b *Backend) CreateGraphicsPipeline(d gpu.PipelineDescriptor) gpu.Pipeline 
 	}
 	constants, err := resolveConstants(d.Constants, d.VertexShader, d.FragmentShader)
 	if err != nil {
-		panic(fmt.Sprintf("vulkan: CreateGraphicsPipeline(%q): %v", d.Label, err))
+		panic(fmt.Sprintf("gpu/vulkan: CreateGraphicsPipeline(%q): %v", d.Label, err))
 	}
 
 	var pin runtime.Pinner
 	defer pin.Unpin()
 	fail := func(r vkResult) {
-		panic(fmt.Sprintf("vulkan: CreateGraphicsPipeline(%q) failed (%d)", d.Label, int(r)))
+		panic(fmt.Sprintf("gpu/vulkan: CreateGraphicsPipeline(%q) failed (%d)", d.Label, int(r)))
 	}
 	vertex, r := b.shaderModule(&pin, d.VertexShader)
 	if r != vkSuccess {
@@ -209,9 +209,9 @@ func (b *Backend) CreateGraphicsPipeline(d gpu.PipelineDescriptor) gpu.Pipeline 
 			cullMode:    cullMode(d.CullMode),
 			frontFace:   frontFace,
 			lineWidth:   1,
-			// Depth bias is always enabled and its factors are dynamic (SetDepthBias);
-			// a pipeline that never calls it just runs with the all-zero default,
-			// equivalent to bias disabled.
+			// Depth bias is always enabled, and its factors are dynamic
+			// (SetDepthBias). A pipeline that never sets them runs with the
+			// default of all zeros, which is the same as no bias.
 			depthBiasEnable: vkTrue,
 		}),
 		pMultisampleState: pinned(&pin, &vkPipelineMultisampleStateCreateInfo{

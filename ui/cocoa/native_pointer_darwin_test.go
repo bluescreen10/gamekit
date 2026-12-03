@@ -17,14 +17,14 @@ func TestCocoaPointerInitialState(t *testing.T) {
 		t.Fatal(cocoaTestWindowError)
 	}
 	for _, button := range []pointer.Button{pointer.ButtonLeft, pointer.ButtonRight, pointer.ButtonMiddle} {
-		if action := cocoaTestWindow.GetPointerButton(button); action != pointer.Released {
+		if action := cocoaTestWindow.PointerButtonState(button); action != pointer.Released {
 			t.Errorf("button %v = %v on a new window, want Released", button, action)
 		}
 	}
-	if x, y := cocoaTestWindow.GetScroll(); x != 0 || y != 0 {
+	if x, y := cocoaTestWindow.ScrollOffset(); x != 0 || y != 0 {
 		t.Errorf("scroll = (%v, %v) on a new window, want (0, 0)", x, y)
 	}
-	if mode := cocoaTestWindow.GetPointerMode(); mode != pointer.Normal {
+	if mode := cocoaTestWindow.PointerMode(); mode != pointer.Normal {
 		t.Errorf("cursor mode = %v on a new window, want Normal", mode)
 	}
 }
@@ -36,19 +36,20 @@ func TestCocoaPointerButtonOutOfRange(t *testing.T) {
 		t.Fatal(cocoaTestWindowError)
 	}
 	for _, button := range []pointer.Button{-1, pointer.ButtonCount, pointer.ButtonCount + 100} {
-		if action := cocoaTestWindow.GetPointerButton(button); action != pointer.Released {
+		if action := cocoaTestWindow.PointerButtonState(button); action != pointer.Released {
 			t.Errorf("out-of-range button %v = %v, want Released", button, action)
 		}
 	}
 }
 
-// TestCocoaPointerModeRoundTrips checks the mode actually reaches the native layer and
-// comes back.
+// TestCocoaPointerModeRoundTrips checks that the mode reaches the native layer
+// and comes back.
 //
-// Disabled is deliberately not exercised: it calls
-// CGAssociateMouseAndMouseCursorPosition(false), which detaches the pointer for the
-// whole system, and a test that failed midway would leave the developer's mouse frozen.
-// Hidden takes the same path through gkWindowSetCursorMode without that risk.
+// The test does not set Disabled. Disabled calls
+// CGAssociateMouseAndMouseCursorPosition(false), which detaches the pointer for
+// the whole system. A test that failed midway would leave the mouse of the
+// developer frozen. Hidden takes the same path through the native layer without
+// that risk.
 func TestCocoaPointerModeRoundTrips(t *testing.T) {
 	if cocoaTestWindowError != nil {
 		t.Fatal(cocoaTestWindowError)
@@ -56,23 +57,23 @@ func TestCocoaPointerModeRoundTrips(t *testing.T) {
 	defer cocoaTestWindow.EnablePointer()
 
 	cocoaTestWindow.SetPointerMode(pointer.Hidden)
-	if mode := cocoaTestWindow.GetPointerMode(); mode != pointer.Hidden {
+	if mode := cocoaTestWindow.PointerMode(); mode != pointer.Hidden {
 		t.Fatalf("cursor mode = %v after SetPointerMode(Hidden)", mode)
 	}
 	cocoaTestWindow.EnablePointer()
-	if mode := cocoaTestWindow.GetPointerMode(); mode != pointer.Normal {
+	if mode := cocoaTestWindow.PointerMode(); mode != pointer.Normal {
 		t.Fatalf("cursor mode = %v after EnablePointer", mode)
 	}
 }
 
-// TestCocoaCallbacksRegisterOnANativeWindow: callbacks must attach to and detach from a
-// real native window, not just the zero value the portable tests use.
+// TestCocoaCallbacksRegisterOnANativeWindow: callbacks must attach to and
+// detach from a real native window, not only the zero value that the portable
+// tests use.
 //
-// It stops short of calling PollEvents, which would be the interesting half: on macOS
-// that must run on the main thread (see Window's doc comment), and Go runs every test
-// function on another goroutine, so polling here aborts the process inside AppKit
-// rather than testing anything. Exercising a real event round trip needs a harness that
-// drives the loop from TestMain.
+// The test does not call PollEvents. On macOS, PollEvents must run on the main
+// thread, as the doc comment of Window says. Go runs every test function on
+// another goroutine, so polling here aborts the process inside AppKit. A real
+// event round trip needs a harness that runs the loop from TestMain.
 func TestCocoaCallbacksRegisterOnANativeWindow(t *testing.T) {
 	if cocoaTestWindowError != nil {
 		t.Fatal(cocoaTestWindowError)

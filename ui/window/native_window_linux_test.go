@@ -23,22 +23,22 @@ func TestNativeWindowAndVulkanSurface(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer win.Destroy()
-	if win.GetNativeDisplay() == nil || win.GetNativeHandle() == 0 {
+	if win.NativeDisplay() == nil || win.NativeHandle() == 0 {
 		t.Fatal("native X11 handles are missing")
 	}
-	if width, height := win.GetSize(); width != 320 || height != 200 {
-		t.Fatalf("window size = %dx%d, want 320x200", width, height)
+	if size := win.Size(); size.Width != 320 || size.Height != 200 {
+		t.Fatalf("Size() = %dx%d, want 320x200", size.Width, size.Height)
 	}
-	x, y := win.GetPointerPos()
+	x, y := win.PointerPosition()
 	if math.IsNaN(x) || math.IsNaN(y) || math.IsInf(x, 0) || math.IsInf(y, 0) {
 		t.Fatalf("cursor position = (%v, %v), want finite coordinates", x, y)
 	}
-	if action := win.GetKey(keyboard.KeyEsc); action != keyboard.KeyReleased {
+	if action := win.KeyState(keyboard.KeyEsc); action != keyboard.KeyReleased {
 		t.Fatalf("initial escape action = %v, want KeyReleased", action)
 	}
 	win.SetTitle("renamed")
-	if win.GetTitle() != "renamed" {
-		t.Fatalf("title = %q, want renamed", win.GetTitle())
+	if win.Title() != "renamed" {
+		t.Fatalf("title = %q, want renamed", win.Title())
 	}
 	win.SetShouldClose(true)
 	if !win.ShouldClose() {

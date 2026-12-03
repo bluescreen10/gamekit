@@ -7,15 +7,16 @@ import (
 	"sync"
 	"unicode/utf16"
 
+	"github.com/bluescreen10/gamekit/internal/objc"
 	"github.com/bluescreen10/gamekit/keyboard"
 	"github.com/bluescreen10/gamekit/pointer"
 	"github.com/bluescreen10/gamekit/ui"
 	"github.com/bluescreen10/gamekit/ui/internal/component"
 )
 
-// This file has the input of windows: the content view, which takes the text
-// of input methods, touches and dropped files, and the keys, the pointer and
-// the pen of the events that the window handles before AppKit sends them.
+// This file has the input of windows. The content view takes the text of input
+// methods, touches and dropped files. The window handles the keys, the pointer
+// and the pen of its events before AppKit sends them.
 
 // ---- Text ----
 
@@ -42,8 +43,8 @@ func utf16Length(text string) int {
 
 // stringOfText returns the text of a string or of an attributed string.
 func stringOfText(object id) string {
-	if (nsObject{object}).isKindOfClass(classNamed("NSAttributedString")) {
-		object = id(sendO(object, selector("string")))
+	if (nsObject{object}).isKindOfClass(classNSAttributedString) {
+		object = id(objc.SendO(object, selString))
 	}
 	return nsString{nsObject{object}}.goString()
 }
@@ -53,18 +54,18 @@ func stringOfText(object id) string {
 // reportIME reports a change of the composition of an input method, with
 // the selection in UTF-16 code units.
 func (win *nativeWindow) reportIME(kind ui.IMEEventKind, text string, selection nsRange) {
-	location := int(selection.location)
-	if selection.location == nsNotFound {
+	location := int(selection.Location)
+	if selection.Location == nsNotFound {
 		location = 0
 	}
 	win.notify(ui.IMEEvent{Kind: kind, Text: text,
-		Selection: component.UTF16Range(text, location, int(selection.length))})
+		Selection: component.UTF16Range(text, location, int(selection.Length))})
 }
 
-// contentViewClass is GKContentView, the content view of a window. It takes
-// the keyboard focus, so that a key that the window already handled does not
-// reach NSApplication and play the alert sound, and it takes text through
-// the input system of AppKit, so that input methods can compose text.
+// contentViewClass is GKContentView, the content view of a window. It takes the
+// keyboard focus, so that a key that the window handled does not reach
+// NSApplication and play the alert sound. It takes text through the input
+// system of AppKit, so that input methods can compose text.
 var contentViewClass = sync.OnceValue(func() id {
 	// window returns the window of the content view.
 	window := func(self id) *nativeWindow {
@@ -83,7 +84,7 @@ var contentViewClass = sync.OnceValue(func() id {
 		return handle(func(win *nativeWindow, self id, event uintptr) {
 			view := asView(self)
 			point := view.convertPointFromView(nsEvent{nsObject{id(event)}}.locationInWindow(), nsView{})
-			position := ui.PointerCrossingEvent{X: point.x, Y: view.bounds().size.height - point.y}
+			position := ui.PointerCrossingEvent{X: point.X, Y: view.bounds().Size.Height - point.Y}
 			if enters {
 				win.notify(component.PointerEnterEvent{Crossing: position})
 			} else {
@@ -93,23 +94,23 @@ var contentViewClass = sync.OnceValue(func() id {
 	}
 	touches := func(touchPhase int, phase ui.InputPhase) func(id, uintptr) {
 		return handle(func(win *nativeWindow, self id, event uintptr) {
-			set := sendOOO(id(event), selector("touchesMatchingPhase:inView:"), uintptr(touchPhase), uintptr(self))
+			set := objc.SendOOO(id(event), selTouchesMatchingPhaseInView, uintptr(touchPhase), uintptr(self))
 			bounds := asView(self).bounds()
-			for _, touch := range (nsArray{nsObject{id(sendO(id(set), selector("allObjects")))}}).objects() {
-				position := sendP(touch, selector("normalizedPosition"))
-				identity := sendO(id(sendO(touch, selector("identity"))), selector("hash"))
+			for _, touch := range (nsArray{nsObject{id(objc.SendO(id(set), selAllObjects))}}).objects() {
+				position := objc.SendP(touch, selNormalizedPosition)
+				identity := objc.SendO(id(objc.SendO(touch, selIdentity)), selHash)
 				win.notify(ui.TouchEvent{ID: int(identity & 0x7fffffff), Phase: phase,
-					X: position.x * bounds.size.width, Y: (1 - position.y) * bounds.size.height, Pressure: 1})
+					X: position.X * bounds.Size.Width, Y: (1 - position.Y) * bounds.Size.Height, Pressure: 1})
 			}
 		})
 	}
 	// droppedFiles returns the files of a drop.
 	droppedFiles := func(info uintptr) []string {
-		pasteboard := nsPasteboard{nsObject{id(sendO(id(info), selector("draggingPasteboard")))}}
+		pasteboard := nsPasteboard{nsObject{id(objc.SendO(id(info), selDraggingPasteboard))}}
 		options := newDictionary([]id{constantString("NSPasteboardURLReadingFileURLsOnlyKey").id},
 			[]id{numberWithBool(true).id})
 		var paths []string
-		for _, url := range pasteboard.readObjectsForClasses(newArray(classNamed("NSURL")), options).objects() {
+		for _, url := range pasteboard.readObjectsForClasses(newArray(classNSURL), options).objects() {
 			paths = append(paths, nsURL{nsObject{url}}.path())
 		}
 		return paths
@@ -126,9 +127,9 @@ var contentViewClass = sync.OnceValue(func() id {
 		nsTouchPhaseEnded     = 1 << 3
 		nsTouchPhaseCancelled = 1 << 4
 	)
-	return defineClass("GKContentView", "NSView", []string{"NSTextInputClient"},
-		method{"acceptsFirstResponder", "b:", func(id) bool { return true }},
-		method{"updateTrackingAreas", "v:", func(self id) {
+	return objc.DefineClass("GKContentView", "NSView", []string{"NSTextInputClient"},
+		objc.Method{Selector: "acceptsFirstResponder", Shape: "b:", Function: func(id) bool { return true }},
+		objc.Method{Selector: "updateTrackingAreas", Shape: "v:", Function: func(self id) {
 			if win := window(self); win != nil {
 				const (
 					nsTrackingMouseEnteredAndExited = 0x01
@@ -136,31 +137,31 @@ var contentViewClass = sync.OnceValue(func() id {
 					nsTrackingInVisibleRect         = 0x200
 				)
 				if win.trackingArea != 0 {
-					sendVO(self, selector("removeTrackingArea:"), uintptr(win.trackingArea))
+					objc.SendVO(self, selRemoveTrackingArea, uintptr(win.trackingArea))
 					(nsObject{win.trackingArea}).release()
 				}
-				area := id(sendO(classNamed("NSTrackingArea"), selector("alloc")))
-				win.trackingArea = id(sendOROOO(area, selector("initWithRect:options:owner:userInfo:"), nsRect{},
+				area := id(objc.SendO(classNSTrackingArea, selAlloc))
+				win.trackingArea = id(objc.SendOROOO(area, selInitWithRectOptionsOwnerUserInfo, nsRect{},
 					nsTrackingMouseEnteredAndExited|nsTrackingActiveAlways|nsTrackingInVisibleRect, uintptr(self), 0))
-				sendVO(self, selector("addTrackingArea:"), uintptr(win.trackingArea))
+				objc.SendVO(self, selAddTrackingArea, uintptr(win.trackingArea))
 			}
-			superSendV(self, classNamed("NSView"), selector("updateTrackingAreas"))
+			objc.SuperSendV(self, classNSView, selUpdateTrackingAreas)
 		}},
-		method{"mouseEntered:", "v:o", crossing(true)},
-		method{"mouseExited:", "v:o", crossing(false)},
-		method{"viewDidChangeEffectiveAppearance", "v:", func(self id) {
-			superSendV(self, classNamed("NSView"), selector("viewDidChangeEffectiveAppearance"))
+		objc.Method{Selector: "mouseEntered:", Shape: "v:o", Function: crossing(true)},
+		objc.Method{Selector: "mouseExited:", Shape: "v:o", Function: crossing(false)},
+		objc.Method{Selector: "viewDidChangeEffectiveAppearance", Shape: "v:", Function: func(self id) {
+			objc.SuperSendV(self, classNSView, selViewDidChangeEffectiveAppearance)
 			if win := window(self); win != nil {
 				win.notify(component.ThemeEvent{Theme: ui.Theme(resolvedTheme(win.window))})
 			}
 		}},
-		method{"touchesBeganWithEvent:", "v:o", touches(nsTouchPhaseBegan, ui.PhaseBegan)},
-		method{"touchesMovedWithEvent:", "v:o", touches(nsTouchPhaseMoved, ui.PhaseMoved)},
-		method{"touchesEndedWithEvent:", "v:o", touches(nsTouchPhaseEnded, ui.PhaseEnded)},
-		method{"touchesCancelledWithEvent:", "v:o", touches(nsTouchPhaseCancelled, ui.PhaseCancelled)},
-		method{"draggingEntered:", "o:o", dragEntered},
-		method{"draggingUpdated:", "o:o", dragEntered},
-		method{"performDragOperation:", "b:o", func(self id, info uintptr) bool {
+		objc.Method{Selector: "touchesBeganWithEvent:", Shape: "v:o", Function: touches(nsTouchPhaseBegan, ui.PhaseBegan)},
+		objc.Method{Selector: "touchesMovedWithEvent:", Shape: "v:o", Function: touches(nsTouchPhaseMoved, ui.PhaseMoved)},
+		objc.Method{Selector: "touchesEndedWithEvent:", Shape: "v:o", Function: touches(nsTouchPhaseEnded, ui.PhaseEnded)},
+		objc.Method{Selector: "touchesCancelledWithEvent:", Shape: "v:o", Function: touches(nsTouchPhaseCancelled, ui.PhaseCancelled)},
+		objc.Method{Selector: "draggingEntered:", Shape: "o:o", Function: dragEntered},
+		objc.Method{Selector: "draggingUpdated:", Shape: "o:o", Function: dragEntered},
+		objc.Method{Selector: "performDragOperation:", Shape: "b:o", Function: func(self id, info uintptr) bool {
 			win := window(self)
 			paths := droppedFiles(info)
 			if win == nil || len(paths) == 0 {
@@ -169,13 +170,13 @@ var contentViewClass = sync.OnceValue(func() id {
 			win.notify(component.FileDropEvent{Paths: paths})
 			return true
 		}},
-		method{"keyDown:", "v:o", func(self id, event uintptr) {
-			sendVO(self, selector("interpretKeyEvents:"), uintptr(newArray(id(event)).id))
+		objc.Method{Selector: "keyDown:", Shape: "v:o", Function: func(self id, event uintptr) {
+			objc.SendVO(self, selInterpretKeyEvents, uintptr(newArray(id(event)).id))
 		}},
-		method{"keyUp:", "v:o", func(id, uintptr) {}},
-		method{"flagsChanged:", "v:o", func(id, uintptr) {}},
-		method{"doCommandBySelector:", "v:o", func(id, uintptr) {}},
-		method{"insertText:replacementRange:", "v:on", func(self id, text uintptr, _ nsRange) {
+		objc.Method{Selector: "keyUp:", Shape: "v:o", Function: func(id, uintptr) {}},
+		objc.Method{Selector: "flagsChanged:", Shape: "v:o", Function: func(id, uintptr) {}},
+		objc.Method{Selector: "doCommandBySelector:", Shape: "v:o", Function: func(id, uintptr) {}},
+		objc.Method{Selector: "insertText:replacementRange:", Shape: "v:on", Function: func(self id, text uintptr, _ nsRange) {
 			win := window(self)
 			if win == nil {
 				return
@@ -183,84 +184,83 @@ var contentViewClass = sync.OnceValue(func() id {
 			value := stringOfText(id(text))
 			if win.markedText != "" {
 				win.markedText = ""
-				win.reportIME(ui.IMECompositionCommit, value, nsRange{location: uint(utf16Length(value))})
+				win.reportIME(ui.IMECompositionCommit, value, nsRange{Location: uint(utf16Length(value))})
 			}
 			win.emitText(value)
 		}},
-		method{"setMarkedText:selectedRange:replacementRange:", "v:onn",
-			func(self id, text uintptr, selection, _ nsRange) {
-				win := window(self)
-				if win == nil {
-					return
+		objc.Method{Selector: "setMarkedText:selectedRange:replacementRange:", Shape: "v:onn", Function: func(self id, text uintptr, selection, _ nsRange) {
+			win := window(self)
+			if win == nil {
+				return
+			}
+			value := stringOfText(id(text))
+			isComposing := win.markedText != ""
+			if value == "" {
+				win.markedText = ""
+				if isComposing {
+					win.reportIME(ui.IMECompositionCancel, "", nsRange{})
 				}
-				value := stringOfText(id(text))
-				isComposing := win.markedText != ""
-				if value == "" {
-					win.markedText = ""
-					if isComposing {
-						win.reportIME(ui.IMECompositionCancel, "", nsRange{})
-					}
-					return
-				}
-				if !isComposing {
-					win.reportIME(ui.IMECompositionStart, "", nsRange{})
-				}
-				win.markedText = value
-				win.reportIME(ui.IMECompositionUpdate, value, selection)
-			}},
-		method{"unmarkText", "v:", func(self id) {
+				return
+			}
+			if !isComposing {
+				win.reportIME(ui.IMECompositionStart, "", nsRange{})
+			}
+			win.markedText = value
+			win.reportIME(ui.IMECompositionUpdate, value, selection)
+		}},
+		objc.Method{Selector: "unmarkText", Shape: "v:", Function: func(self id) {
 			win := window(self)
 			if win == nil || win.markedText == "" {
 				return
 			}
 			text := win.markedText
 			win.markedText = ""
-			win.reportIME(ui.IMECompositionCommit, text, nsRange{location: uint(utf16Length(text))})
+			win.reportIME(ui.IMECompositionCommit, text, nsRange{Location: uint(utf16Length(text))})
 			win.emitText(text)
 		}},
-		method{"hasMarkedText", "b:", func(self id) bool {
+		objc.Method{Selector: "hasMarkedText", Shape: "b:", Function: func(self id) bool {
 			win := window(self)
 			return win != nil && win.markedText != ""
 		}},
-		method{"markedRange", "n:", func(self id) nsRange {
+		objc.Method{Selector: "markedRange", Shape: "n:", Function: func(self id) nsRange {
 			if win := window(self); win != nil && win.markedText != "" {
-				return nsRange{length: uint(utf16Length(win.markedText))}
+				return nsRange{Length: uint(utf16Length(win.markedText))}
 			}
-			return nsRange{location: nsNotFound}
+			return nsRange{Location: nsNotFound}
 		}},
-		method{"selectedRange", "n:", func(self id) nsRange {
+		objc.Method{Selector: "selectedRange", Shape: "n:", Function: func(self id) nsRange {
 			if win := window(self); win != nil {
-				return nsRange{location: uint(utf16Length(win.markedText))}
+				return nsRange{Location: uint(utf16Length(win.markedText))}
 			}
 			return nsRange{}
 		}},
-		method{"validAttributesForMarkedText", "o:", func(id) uintptr {
+		objc.Method{Selector: "validAttributesForMarkedText", Shape: "o:", Function: func(id) uintptr {
 			return uintptr(newArray().id)
 		}},
-		method{"attributedSubstringForProposedRange:actualRange:", "o:no", func(id, nsRange, uintptr) uintptr {
+		objc.Method{Selector: "attributedSubstringForProposedRange:actualRange:", Shape: "o:no", Function: func(id, nsRange, uintptr) uintptr {
 			return 0
 		}},
-		method{"characterIndexForPoint:", "o:p", func(id, nsPoint) uintptr {
+		objc.Method{Selector: "characterIndexForPoint:", Shape: "o:p", Function: func(id, nsPoint) uintptr {
 			return nsNotFound
 		}},
 		// The candidates of an input method show at the pointer.
-		method{"firstRectForCharacterRange:actualRange:", "r:no", func(self id, _ nsRange, _ uintptr) nsRect {
+		objc.Method{Selector: "firstRectForCharacterRange:actualRange:", Shape: "r:no", Function: func(self id, _ nsRange, _ uintptr) nsRect {
 			view := asView(self)
 			window := view.window()
 			mouse := view.convertPointFromView(window.mouseLocation(), nsView{})
-			rect := sendRRO(self, selector("convertRect:toView:"), makeRect(mouse.x, mouse.y-20, 0, 20), 0)
-			return sendRR(window.id, selector("convertRectToScreen:"), rect)
+			rect := objc.SendRRO(self, selConvertRectToView, objc.MakeRect(mouse.X, mouse.Y-20, 0, 20), 0)
+			return objc.SendRR(window.id, selConvertRectToScreen, rect)
 		}},
 	)
 })
 
 // ---- Keys ----
 
-// handleKeyEvent reports a key of an event. A key down also reports its
-// text when the content view does not have the focus: what a key produces
-// depends on the layout, the modifiers and a pending dead key, which the key
-// does not carry. With the focus, the input system gives the content view the
-// text, and input methods can compose it.
+// handleKeyEvent reports a key of an event. When the content view does not have
+// the focus, a key down also reports its text. The text of a key depends on the
+// layout, the modifiers and a pending dead key, which the key does not carry.
+// With the focus, the input system gives the text to the content view, and
+// input methods can compose it.
 func (win *nativeWindow) handleKeyEvent(event nsEvent) {
 	eventType := event.eventType()
 	if eventType != nsEventTypeKeyDown && eventType != nsEventTypeKeyUp && eventType != nsEventTypeFlagsChanged {
@@ -384,15 +384,15 @@ func (win *nativeWindow) gesture(event nsEvent) ui.GestureEvent {
 }
 
 // CursorPosition returns the position of the pointer in the content of the
-// window, or the position that the motion adds up to while the cursor is
-// disabled.
+// window. While the cursor is disabled, it returns the sum of the motion
+// instead.
 func (win *nativeWindow) CursorPosition() (x, y float64) {
 	if win.cursorMode == pointer.Disabled {
 		return win.virtualX, win.virtualY
 	}
 	content := win.window.contentView()
 	point := content.convertPointFromView(win.window.mouseLocation(), nsView{})
-	return point.x, content.bounds().size.height - point.y
+	return point.X, content.bounds().Size.Height - point.Y
 }
 
 // ScrollTotal returns the sum of all scrolling since the window opened.
@@ -407,7 +407,7 @@ func (win *nativeWindow) SetCursorMode(mode pointer.Mode) {
 	if win.cursorMode == mode {
 		return
 	}
-	defer autoreleasePool()()
+	defer objc.AutoreleasePool()()
 	if mode == pointer.Disabled {
 		win.virtualX, win.virtualY = win.CursorPosition()
 		activate()
@@ -424,24 +424,24 @@ func (win *nativeWindow) CursorMode() pointer.Mode {
 }
 
 // warpToCenter moves the cursor into the center of the content before a
-// disabled cursor detaches from the mouse. macOS sends the motion of the
-// mouse to the window under the cursor, so a window that starts with the
-// cursor elsewhere would get no motion. The position in Quartz comes from
-// the difference of the positions in AppKit, which also works for secondary
-// displays, whose origins need not match the main display.
+// disabled cursor detaches from the mouse. macOS sends the motion of the mouse
+// to the window under the cursor. Without the move, a window that starts with
+// the cursor elsewhere gets no motion. The position in Quartz comes from the
+// difference of the positions in AppKit. This also works for secondary
+// displays, whose origins can differ from the main display.
 func (win *nativeWindow) warpToCenter() {
 	content := win.window.contentView()
 	bounds := content.bounds()
-	center := nsPoint{x: bounds.origin.x + bounds.size.width/2, y: bounds.origin.y + bounds.size.height/2}
-	target := win.window.convertPointToScreen(sendPPO(content.id, selector("convertPoint:toView:"), center, 0))
-	current := sendP(classNamed("NSEvent"), selector("mouseLocation"))
+	center := nsPoint{X: bounds.Origin.X + bounds.Size.Width/2, Y: bounds.Origin.Y + bounds.Size.Height/2}
+	target := win.window.convertPointToScreen(objc.SendPPO(content.id, selConvertPointToView, center, 0))
+	current := objc.SendP(classNSEvent, selMouseLocation)
 	event := cgEventCreate()
 	if event == 0 {
 		return
 	}
 	quartz := cgEventGetLocation(event)
 	cfRelease(event)
-	cgWarpMouseCursorPosition(nsPoint{x: quartz.x + target.x - current.x, y: quartz.y - (target.y - current.y)})
+	cgWarpMouseCursorPosition(nsPoint{X: quartz.X + target.X - current.X, Y: quartz.Y - (target.Y - current.Y)})
 }
 
 // isCursorHidden is true while the package hides the cursor. AppKit counts
@@ -449,9 +449,9 @@ func (win *nativeWindow) warpToCenter() {
 var isCursorHidden bool
 
 // applyCursorMode hides the cursor unless its mode is normal, and detaches a
-// disabled cursor from the mouse. A detached cursor stays still, and the
-// events keep reporting the motion of the mouse, so there are no motions of
-// a warp to filter out and no jitter in a slow frame.
+// disabled cursor from the mouse. A detached cursor stays still, and the events
+// keep reporting the motion of the mouse. So there are no motions of a warp to
+// filter out, and no jitter in a slow frame.
 func (win *nativeWindow) applyCursorMode() {
 	wantsHidden := win.cursorMode != pointer.Normal
 	if wantsHidden != isCursorHidden {
@@ -459,7 +459,7 @@ func (win *nativeWindow) applyCursorMode() {
 		if wantsHidden {
 			name = "hide"
 		}
-		sendV(classNamed("NSCursor"), selector(name))
+		objc.SendV(classNSCursor, objc.Selector(name))
 		isCursorHidden = wantsHidden
 	}
 	cgAssociateMouseAndMouseCursorPosition(win.cursorMode != pointer.Disabled)
@@ -477,14 +477,14 @@ func (win *nativeWindow) handlePenEvent(event nsEvent) {
 	)
 	eventType := event.eventType()
 	if eventType == nsEventTypeTabletProximity {
-		win.isPenEraser = sendO(event.id, selector("pointingDeviceType")) == nsPointingDeviceTypeEraser
+		win.isPenEraser = objc.SendO(event.id, selPointingDeviceType) == nsPointingDeviceTypeEraser
 		win.notify(ui.DeviceChangeEvent{Kind: ui.DevicePen, DeviceID: event.deviceID(),
-			Connected: sendB(event.id, selector("isEnteringProximity")), Name: "Pen"})
+			Connected: objc.SendB(event.id, selIsEnteringProximity), Name: "Pen"})
 		return
 	}
 	// Only mouse events have a subtype; AppKit raises for the others.
 	isTabletPoint := func() bool {
-		return sendO(event.id, selector("subtype"))&0xffff == nsEventSubtypeTabletPoint
+		return objc.SendO(event.id, selSubtype)&0xffff == nsEventSubtypeTabletPoint
 	}
 	phase := ui.PhaseMoved
 	switch eventType {
@@ -510,9 +510,9 @@ func (win *nativeWindow) handlePenEvent(event nsEvent) {
 	tilt := event.tilt()
 	win.notify(ui.PenEvent{
 		Phase: phase, X: x, Y: y, Pressure: event.pressure(), Rotation: event.rotation() * math.Pi / 180,
-		TiltX: tilt.x * math.Pi / 2, TiltY: tilt.y * math.Pi / 2,
+		TiltX: tilt.X * math.Pi / 2, TiltY: tilt.Y * math.Pi / 2,
 		Eraser:       win.isPenEraser,
-		BarrelButton: sendO(event.id, selector("buttonMask"))&nsEventButtonMaskPenLowerSide != 0,
+		BarrelButton: objc.SendO(event.id, selButtonMask)&nsEventButtonMaskPenLowerSide != 0,
 		DeviceID:     event.deviceID(),
 	})
 }

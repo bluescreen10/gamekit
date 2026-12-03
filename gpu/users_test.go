@@ -2,10 +2,11 @@ package gpu_test
 
 import "testing"
 
-// TestDeviceOutlivesAnotherUser: the backend is one instance shared by everything that
-// uses it, so one user's Destroy must leave the device working for the rest — two
-// renderers in one process, one of them closed. Afterwards the shared backend still
-// runs a compute pipeline and reads back what it wrote.
+// TestDeviceOutlivesAnotherUser: the backend is one instance that all its users
+// share. So the Destroy of one user must leave the device working for the
+// others. An example is two renderers in one process, with one of them closed.
+// After that, the shared backend still runs a compute pipeline and reads back
+// what it wrote.
 func TestDeviceOutlivesAnotherUser(t *testing.T) {
 	b := testBackend(t)
 	if err := b.Init(); err != nil {

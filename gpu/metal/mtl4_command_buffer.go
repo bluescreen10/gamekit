@@ -2,8 +2,10 @@
 
 package metal
 
-// mtl4CommandBuffer is a Metal command buffer. Its methods dispatch through the native
-// binding functions in objc.go.
+import "github.com/bluescreen10/gamekit/internal/objc"
+
+// mtl4CommandBuffer is a Metal command buffer. Its methods send
+// their messages through package objc.
 type mtl4CommandBuffer id
 
 func (b mtl4CommandBuffer) release() {
@@ -11,17 +13,17 @@ func (b mtl4CommandBuffer) release() {
 }
 
 func (b mtl4CommandBuffer) beginCommandBufferWithAllocator(allocator mtl4CommandAllocator) {
-	commandBufferBeginCommandBufferWithAllocator(b, allocator)
+	objc.SendVO(objc.ID(b), selBeginCommandBufferWithAllocator, uintptr(allocator))
 }
 
 func (b mtl4CommandBuffer) endCommandBuffer() {
-	commandBufferEndCommandBuffer(b)
+	objc.SendV(objc.ID(b), selEndCommandBuffer)
 }
 
 func (b mtl4CommandBuffer) computeCommandEncoder() mtl4ComputeCommandEncoder {
-	return commandBufferComputeCommandEncoder(b)
+	return mtl4ComputeCommandEncoder(objc.SendO(objc.ID(b), selComputeCommandEncoder))
 }
 
 func (b mtl4CommandBuffer) renderCommandEncoder(descriptor mtl4RenderPassDescriptor) mtl4RenderCommandEncoder {
-	return commandBufferRenderCommandEncoderWithDescriptor(b, descriptor)
+	return mtl4RenderCommandEncoder(objc.SendOO(objc.ID(b), selRenderCommandEncoderWithDescriptor, uintptr(descriptor)))
 }

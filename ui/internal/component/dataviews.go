@@ -8,15 +8,6 @@ import (
 	"github.com/bluescreen10/gamekit/ui"
 )
 
-// imageIcons converts images to icon sources.
-func imageIcons(count int, image func(int) ui.IconSource) []ui.IconSource {
-	sources := make([]ui.IconSource, count)
-	for i := range sources {
-		sources[i] = image(i)
-	}
-	return sources
-}
-
 // ---- Table and list ----
 
 // table is the native list of list views, table views, and the command
@@ -258,6 +249,9 @@ func (t *tableView) PreferredSize() ui.Size {
 
 // ---- Outline ----
 
+// OutlineNode is a row of an outline, in the order that the outline shows it.
+// It has its depth, whether it has children, whether it is a group, its
+// identifier and its text.
 type OutlineNode struct {
 	Depth       int
 	HasChildren bool

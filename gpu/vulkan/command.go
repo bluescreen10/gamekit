@@ -19,7 +19,7 @@ func (b *Backend) initCommands() error {
 	r := vkCreateCommandPool(b.device, &ci, nil, &pool)
 	b.cmdPool = pool
 	if r != vkSuccess {
-		return fmt.Errorf("vulkan: command pool creation failed (%d)", int(r))
+		return fmt.Errorf("gpu/vulkan: command pool creation failed (%d)", int(r))
 	}
 	return nil
 }
@@ -52,7 +52,7 @@ func (b *Backend) Begin() gpu.CommandBuffer {
 		commandBufferCount: 1,
 	}
 	if r := vkAllocateCommandBuffers(b.device, &ai, &cb); r != vkSuccess {
-		panic(fmt.Sprintf("vulkan: allocate command buffer failed (%d)", int(r)))
+		panic(fmt.Sprintf("gpu/vulkan: allocate command buffer failed (%d)", int(r)))
 	}
 	c.cb = cb
 	bi := vkCommandBufferBeginInfo{
@@ -60,7 +60,7 @@ func (b *Backend) Begin() gpu.CommandBuffer {
 		flags: vkCommandBufferUsageOneTimeSubmitBit,
 	}
 	if r := vkBeginCommandBuffer(c.cb, &bi); r != vkSuccess {
-		panic(fmt.Sprintf("vulkan: begin command buffer failed (%d)", int(r)))
+		panic(fmt.Sprintf("gpu/vulkan: begin command buffer failed (%d)", int(r)))
 	}
 	// Bind the global bindless set at both bind points for the whole recording.
 	sets := &b.scratch.sets
@@ -78,10 +78,10 @@ func (b *Backend) Submit(cmd gpu.CommandBuffer) gpu.Fence {
 	fi := vkFenceCreateInfo{sType: vkStructureTypeFenceCreateInfo}
 	var nativeFence vkFence
 	if r := vkCreateFence(b.device, &fi, nil, &nativeFence); r != vkSuccess {
-		panic(fmt.Sprintf("vulkan: create fence failed (%d)", int(r)))
+		panic(fmt.Sprintf("gpu/vulkan: create fence failed (%d)", int(r)))
 	}
 	if r := b.submit(c.cb, nil, nil, nativeFence); r != vkSuccess {
-		panic(fmt.Sprintf("vulkan: submit failed (%d)", int(r)))
+		panic(fmt.Sprintf("gpu/vulkan: submit failed (%d)", int(r)))
 	}
 	return &fence{reference: reference{backend: b}, cb: c.cb, native: nativeFence}
 }
@@ -139,10 +139,10 @@ func aspectOf(e *texture) vkImageAspectFlags {
 	return vkImageAspectColorBit
 }
 
-// initializeImages moves every texture still in UNDEFINED to GENERAL, where it then
-// stays for its whole life. It runs before anything that could be a texture's first use
-// outside a render pass — a pass, a dispatch, a copy, a barrier — so a texture created
-// while this command buffer records is ready before it is used.
+// initializeImages moves every texture that is still in UNDEFINED to GENERAL,
+// where it stays for its whole life. It runs before any first use of a texture
+// outside a render pass: a pass, a dispatch, a copy or a barrier. So a texture created while this command buffer records is ready
+// before its use.
 func (c *cmdBuffer) initializeImages() {
 	if c.inRenderPass {
 		return
@@ -157,11 +157,12 @@ func (c *cmdBuffer) initializeImages() {
 	c.backend.uninitialized = c.backend.uninitialized[:0]
 }
 
-// imageBarrier records a barrier moving img from layout old to new. initializeImages
-// uses it to move a new image, or a freshly acquired backbuffer, out of UNDEFINED into
-// GENERAL, where it stays; its contents are discarded, and the source scope is every
-// stage, so the barrier also chains with an acquire semaphore's wait. Present uses it
-// to move a backbuffer into PRESENT_SRC.
+// imageBarrier records a barrier that moves img from layout old to new.
+// initializeImages uses it to move a new image, or a new acquired backbuffer,
+// from UNDEFINED to GENERAL. The image stays in GENERAL, and its contents are
+// discarded. The source scope is every stage, so the barrier also chains with
+// the wait of an acquire semaphore. Present uses it to move a backbuffer into
+// PRESENT_SRC.
 func (c *cmdBuffer) imageBarrier(img vkImage, aspect vkImageAspectFlags,
 	srcStage vkPipelineStageFlags2, srcAccess vkAccessFlags2,
 	dstStage vkPipelineStageFlags2, dstAccess vkAccessFlags2,
@@ -198,14 +199,16 @@ const maxColorAttachments = 4
 // an earlier command wrote needs a Barrier before it.
 func (c *cmdBuffer) BeginRenderPass(rt gpu.RenderTargets) {
 	if len(rt.Color) > maxColorAttachments {
-		panic("vulkan: BeginRenderPass: too many color attachments")
+		panic("gpu/vulkan: BeginRenderPass: too many color attachments")
 	}
 	c.initializeImages()
-	// Up to 4 color attachments (0 for a depth-only pass, e.g. a shadow map; up to 4 for
-	// MRT, e.g. the G-buffer fill) and an optional depth attachment. A resolve view
-	// receives its multisampled attachment's samples when the pass ends: averaged for
-	// colour, sample zero's for depth, the one depth resolve every device supports.
-	// Every attachment is in VK_IMAGE_LAYOUT_GENERAL, as every image is.
+	// Up to 4 color attachments and an optional depth attachment. A depth-only
+	// pass, such as a shadow map, has 0 color attachments. MRT, such as the
+	// G-buffer fill, has up to 4. A resolve view receives the samples of its
+	// multisampled attachment when the pass ends. Colour is the average. Depth
+	// is the depth of sample zero, the one depth resolve that every device
+	// supports. Every attachment is in VK_IMAGE_LAYOUT_GENERAL, as every image
+	// is.
 	s := c.backend.scratch
 	var w, h uint32
 	for i, ca := range rt.Color {
@@ -222,7 +225,7 @@ func (c *cmdBuffer) BeginRenderPass(rt gpu.RenderTargets) {
 		}
 		if ca.ResolveTexture != nil && ca.ResolveTexture.IsValid() {
 			if ca.Store != gpu.StoreDontCare {
-				panic("vulkan: BeginRenderPass: a resolved color attachment cannot also store its samples")
+				panic("gpu/vulkan: BeginRenderPass: a resolved color attachment cannot also store its samples")
 			}
 			a.resolveMode = vkResolveModeAverageBit
 			a.resolveImageView = c.backend.tex(ca.ResolveTexture).view
@@ -253,7 +256,7 @@ func (c *cmdBuffer) BeginRenderPass(rt gpu.RenderTargets) {
 		}
 		if rt.Depth.ResolveTexture != nil && rt.Depth.ResolveTexture.IsValid() {
 			if rt.Depth.Store != gpu.StoreDontCare {
-				panic("vulkan: BeginRenderPass: a resolved depth attachment cannot also store its samples")
+				panic("gpu/vulkan: BeginRenderPass: a resolved depth attachment cannot also store its samples")
 			}
 			d.resolveMode = vkResolveModeSampleZeroBit
 			d.resolveImageView = c.backend.tex(rt.Depth.ResolveTexture).view
@@ -292,7 +295,7 @@ func attachmentOps(clear, transient bool) (vkAttachmentLoadOp, vkAttachmentStore
 // (see gpu.TextureTransient).
 func checkTransientAttachment(load gpu.LoadOp, store gpu.StoreOp) {
 	if load == gpu.LoadKeep || store == gpu.StoreKeep {
-		panic("vulkan: BeginRenderPass: a transient attachment can only be cleared or not cared about, and never stored")
+		panic("gpu/vulkan: BeginRenderPass: a transient attachment can only be cleared or not cared about, and never stored")
 	}
 }
 
@@ -307,9 +310,10 @@ func (c *cmdBuffer) SetPipeline(p gpu.Pipeline) {
 	e := resourceOf[*pipeline](c.backend, p)
 	vkCmdBindPipeline(c.cb, e.bindPoint, e.pipe)
 	if e.bindPoint == vkPipelineBindPointGraphics {
-		// Depth bias is always a dynamic pipeline state (see CreateGraphicsPipeline); Vulkan
-		// requires it be set at least once before a draw uses it, so bind a
-		// no-bias default here and let SetDepthBias override it.
+		// Depth bias is always a dynamic pipeline state (see
+		// CreateGraphicsPipeline). Vulkan requires that it is set at least once
+		// before a draw uses it. So set a default with no bias here, and let
+		// SetDepthBias override it.
 		vkCmdSetDepthBias(c.cb, 0, 0, 0)
 	}
 }
@@ -378,7 +382,7 @@ func (c *cmdBuffer) Dispatch(data []byte, x, y, z uint32) {
 func (c *cmdBuffer) DispatchIndirect(data []byte, args gpu.Buffer, offset uint64) {
 	// The workgroup counts are three uint32s, at a multiple of 4 inside the buffer.
 	if size := resourceOf[*buffer](c.backend, args).size; offset%4 != 0 || offset+12 > size {
-		panic(fmt.Sprintf("vulkan: DispatchIndirect: offset %d does not hold 12 aligned bytes in a %d-byte buffer", offset, size))
+		panic(fmt.Sprintf("gpu/vulkan: DispatchIndirect: offset %d does not hold 12 aligned bytes in a %d-byte buffer", offset, size))
 	}
 	c.initializeImages()
 	c.push(data)
@@ -469,10 +473,11 @@ func mipExtent(e *texture, level uint32) (width, height, depth uint32) {
 	return max(e.width>>level, 1), max(e.height>>level, 1), max(e.depth>>level, 1)
 }
 
-// stageAccess maps an gpu.Stage bitmask to a coarse (stage, access) pair. Each stage
-// carries both the reads and the writes it can make, so the same pair serves as a
-// barrier's source and its destination: blending reads the color attachment, a depth
-// test reads depth, and a vertex or fragment shader can write storage.
+// stageAccess maps a gpu.Stage bitmask to a coarse pair of stage and access.
+// Each stage has both the reads and the writes that it can make. So the same
+// pair serves as the source and the destination of a barrier. For example,
+// blending reads the color attachment, a depth test reads depth, and a vertex
+// or fragment shader can write storage.
 func stageAccess(s gpu.Stage) (vkPipelineStageFlags2, vkAccessFlags2) {
 	var stage vkPipelineStageFlags2
 	var access vkAccessFlags2

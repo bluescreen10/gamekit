@@ -3,6 +3,7 @@
 package defaultgpu_test
 
 import (
+	"fmt"
 	"runtime"
 	"testing"
 
@@ -10,30 +11,18 @@ import (
 	_ "github.com/bluescreen10/gamekit/gpu/default"
 )
 
+// The default is Metal on macOS and Vulkan elsewhere. The gamekit_vulkan tag
+// makes Vulkan the default on macOS, and that test build expects Vulkan.
 func TestRegistersPlatformDefault(t *testing.T) {
-	name := "vulkan"
-	if runtime.GOOS == "darwin" {
-		name = "metal"
+	want := "*vulkan.Backend"
+	if runtime.GOOS == "darwin" && !vulkanTag {
+		want = "*metal.Backend"
 	}
-
-	want, ok := gpu.Lookup(name)
-	if !ok {
-		t.Fatalf("platform backend %q is not registered", name)
+	backend, err := gpu.New(nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	// The macOS gamekit_vulkan opt-in preserves Vulkan's higher registry priority.
-	if runtime.GOOS == "darwin" {
-		if vulkan, ok := gpu.Lookup("vulkan"); ok {
-			name, want = "vulkan", vulkan
-		}
-	}
-
-	if got := gpu.Instance(nil); got != want {
-		t.Fatalf("Instance(nil) = %T, want the registered %s backend %T", got, name, want)
-	}
-
-	empty := ""
-	if got := gpu.Instance(&empty); got != want {
-		t.Fatalf("Instance(empty name) = %T, want the registered %s backend %T", got, name, want)
+	if got := fmt.Sprintf("%T", backend); got != want {
+		t.Errorf("New(nil) = %s, want %s", got, want)
 	}
 }

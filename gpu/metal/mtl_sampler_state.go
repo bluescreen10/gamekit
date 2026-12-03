@@ -2,12 +2,10 @@
 
 package metal
 
+import "github.com/bluescreen10/gamekit/internal/objc"
+
 type mtlSamplerState id
 
-func (s mtlSamplerState) release() {
-	release(s)
-}
-
 func (s mtlSamplerState) gpuResourceID() uint64 {
-	return samplerStateGPUResourceID(s)
+	return uint64(objc.SendO(objc.ID(s), selGPUResourceID))
 }
