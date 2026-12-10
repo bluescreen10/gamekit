@@ -47,7 +47,8 @@ affects pipeline compilation:
 - Per-target blending.
 
 Viewport, scissor, depth bias, and similar frequently changed values are
-dynamic command state.
+dynamic command state. Every render pass starts with a viewport and scissor
+that cover its attachments.
 
 Shaders load vertex data from addresses. GameKit therefore has no vertex input
 layout or vertex-buffer binding. Indexed drawing still supplies an index buffer

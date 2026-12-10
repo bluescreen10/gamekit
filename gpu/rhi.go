@@ -724,7 +724,10 @@ type CommandBuffer interface {
 	// pipeline's own kind (no separate bind-point call).
 	SetPipeline(Pipeline)
 
-	// Dynamic state.
+	// Dynamic state. Each render pass starts with a viewport and a scissor
+	// that cover its whole attachments, with depths from 0 to 1, so a pass
+	// that draws to every pixel needs neither call. A value set in one pass
+	// does not carry over to the next.
 	SetViewport(x, y, width, height, minDepth, maxDepth float32)
 	SetScissor(x, y, width, height int32)
 

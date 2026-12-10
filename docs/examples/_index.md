@@ -3,94 +3,84 @@ title: Examples
 weight: 8
 ---
 
-Examples are complete programs that can be built, changed, and debugged. They
-are the preferred place for end-to-end GameKit code; concept pages use shorter
-fragments only to explain one idea.
+Examples are complete programs that you can run, read, and change. Each one is
+a short `main` package in the `examples` directory of the repository, with a
+README that explains what it shows.
 
-## Native UI examples
+Run an example from the root of a clone of the repository:
 
-### Calculator
+```sh
+git clone https://github.com/bluescreen10/gamekit
+cd gamekit
+go run ./examples/ui/calculator
+```
 
-Run:
+The examples need the same tools as any GameKit program: Go, cgo, and a C
+compiler, plus the GTK 4 development files on Linux. See
+[Getting started](../getting-started/_index.md).
+
+## Calculator
 
 ```sh
 go run ./examples/ui/calculator
 ```
 
-The calculator demonstrates:
+A pocket calculator made of native buttons and a label, in one file. It is the
+best first example to read for the `ui` package.
 
-- Creating a native window.
-- Nested row and column layouts.
-- Growth, padding, gaps, and minimum sizes.
-- Button and keyboard input.
-- Widget styling.
-- Live accessibility output.
+It shows how to:
 
-Source: `examples/ui/calculator`
+- Create a window and set its theme.
+- Build a keypad with a loop: a column of rows, where every row and button
+  grows to fill the window.
+- Handle button clicks, typed text, and keys such as Return and Escape.
+- Style widgets with a font, a corner radius, and colors.
+- Make the result a live region that screen readers announce.
 
-### Widget gallery
+Source: [`examples/ui/calculator`](https://github.com/bluescreen10/gamekit/tree/main/examples/ui/calculator)
 
-Run:
+## Triangle
+
+```sh
+go run ./examples/gpu/triangle
+```
+
+The smallest complete GPU program: one `main` function that opens a window and
+draws a colored triangle into it with Metal on macOS, or Vulkan on Windows and
+Linux. Read it before the [GPU](../gpu/_index.md) section, or alongside it.
+
+It shows how to:
+
+- Create the default GPU backend.
+- Make a surface and a swapchain from a window, and resize the swapchain with
+  the window.
+- Create a graphics pipeline with no vertex layout: the vertex shader reads the
+  vertices through a buffer address.
+- Pass that address as the draw's root data.
+- Acquire a backbuffer, record a render pass, and present it.
+
+Its shaders are written once in GLSL and compiled for both backends; the README
+explains how to regenerate them.
+
+Source: [`examples/gpu/triangle`](https://github.com/bluescreen10/gamekit/tree/main/examples/gpu/triangle)
+
+## Widget gallery
 
 ```sh
 go run ./examples/ui/widget_gallery
 ```
 
-The gallery shows every component of the `ui` package on the current
-platform, grouped into pages such as buttons, layouts, and dialogs, with
-controls that change the state of each component. Use `-page dialogs` to open
-a page first, and `-smoke` to build every page and report the components that
-the backend does not support.
+Every component of the `ui` package on the current platform, grouped into
+pages such as buttons, layouts, data, and dialogs. Each component has controls
+that change its state, so you can see how the native toolkit draws and behaves
+in each case. A status bar and an event log show the events that the components
+send.
 
-Source: `examples/ui/widget_gallery`
+Use it to find a component and see it working before you read its API. It is
+also a tool for checking a backend:
 
-## Example set to provide
+- `-page dialogs` opens a page first. The README lists the page IDs.
+- `-smoke` builds every page, prints each event, and exits with status 1 when
+  the backend does not support a component.
 
-The documentation should grow alongside these focused, runnable examples:
-
-### Fundamentals
-
-- Empty window and lifecycle events.
-- Keyboard, text, and pointer input.
-- Multiple windows and a utility window.
-
-### UI
-
-- Layout gallery.
-- Form and validation.
-- Menus, commands, and dialogs.
-- List, table, and tree data.
-- Drag and drop.
-- System tray and notifications.
-
-### GPU
-
-- Triangle.
-- Indexed geometry.
-- Textured quad.
-- Depth buffering and MSAA.
-- Compute dispatch.
-- Compute followed by rendering with a barrier.
-- Indirect drawing.
-- Texture upload and screenshot readback.
-- GPU timestamp queries.
-
-### UI and GPU
-
-- Full-window rendering.
-- GPU canvas inside a native layout.
-- Tool panel beside a viewport.
-- Multiple canvases sharing GPU resources.
-
-## Expectations for every example
-
-Every example should include a short README covering:
-
-- What it demonstrates.
-- How to run it.
-- Platform requirements.
-- The important concepts in the source.
-- A screenshot when the visual result matters.
-
-Examples should favor clarity over framework-like abstraction. Shared helpers
-are useful only when they do not hide the GameKit operations being taught.
+Source: [`examples/ui/widget_gallery`](https://github.com/bluescreen10/gamekit/tree/main/examples/ui/widget_gallery)

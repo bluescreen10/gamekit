@@ -31,6 +31,11 @@ locale = "en-US"
 [markup.goldmark.renderer]
   unsafe = true
 
+# Emit CSS classes instead of inline colors, so the theme's stylesheet (and
+# assets/css/custom.css) decides how code looks in light and dark mode.
+[markup.highlight]
+  noClasses = false
+
 [params.navbar]
   displayTitle = false
   displayLogo = true
@@ -79,3 +84,10 @@ locale = "en-US"
   weight = 5
   [menu.main.params]
     icon = "github"
+
+[params.theme]
+  default = "dark"
+  displayToggle = true
+
+[params.footer]
+  displayPoweredBy = false

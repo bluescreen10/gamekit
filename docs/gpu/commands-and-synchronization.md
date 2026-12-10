@@ -13,9 +13,13 @@ There are no persistent render-pass objects. A typical pass:
 
 1. Begins with its attachment set.
 2. Binds a graphics pipeline.
-3. Sets viewport and scissor state.
-4. Records draws.
-5. Ends the pass.
+3. Records draws.
+4. Ends the pass.
+
+Each pass starts with a viewport and a scissor that cover its whole
+attachments. Call `SetViewport` and `SetScissor` only to draw into part of
+them, such as one view of a split screen. Values set in one pass do not carry
+over to the next.
 
 Attachment load operations decide whether prior contents are kept, cleared, or
 ignored. Store operations decide whether pass results survive afterward.

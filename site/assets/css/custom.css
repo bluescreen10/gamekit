@@ -1,0 +1,402 @@
+/*
+ * GameKit palette and type on top of Hextra.
+ *
+ * Hextra derives its whole primary scale from three variables and draws its
+ * surfaces from Tailwind's neutral and gray scales, so the redesign is done by
+ * redefining those variables. Dark mode is the default and follows the design
+ * tokens closely; light mode keeps Hextra's surfaces with a darker lime that
+ * stays legible on white.
+ */
+
+:root {
+  --gk-accent: #b6f23e;
+  --gk-on-accent: #0b0d10;
+
+  --gk-bg: #0b0d10;
+  --gk-bg-raised: #101318;
+  --gk-bg-subtle: #0e1014;
+  --gk-input-bg: #13161b;
+  --gk-border: #1f242b;
+  --gk-border-strong: #2e343c;
+  --gk-divider: #1c2026;
+  --gk-text-strong: #ffffff;
+  --gk-text: #c9cdd3;
+  --gk-text-muted: #a3aab4;
+  --gk-text-faint: #8a919b;
+
+  --gk-font-heading: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --hx-font-sans: Inter, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --hx-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Light mode: a deep lime, readable as link and text color on white. */
+  --primary-hue: 82deg;
+  --primary-saturation: 80%;
+  --primary-lightness: 34%;
+}
+
+.dark {
+  /* #B6F23E */
+  --primary-hue: 80deg;
+  --primary-saturation: 87%;
+  --primary-lightness: 60%;
+
+  --hx-color-dark: var(--gk-bg);
+
+  --hx-color-neutral-50: #f5f6f7;
+  --hx-color-neutral-100: #e8eaed;
+  --hx-color-neutral-200: #c9cdd3;
+  --hx-color-neutral-300: #a3aab4;
+  --hx-color-neutral-400: #8a919b;
+  --hx-color-neutral-500: #6b7380;
+  --hx-color-neutral-600: #3a414a;
+  --hx-color-neutral-700: #2e343c;
+  --hx-color-neutral-800: #1f242b;
+  --hx-color-neutral-900: #101318;
+
+  --hx-color-gray-50: #f5f6f7;
+  --hx-color-gray-100: #c9cdd3;
+  --hx-color-gray-200: #c9cdd3;
+  --hx-color-gray-300: #a3aab4;
+  --hx-color-gray-400: #8a919b;
+  --hx-color-gray-500: #6b7380;
+  --hx-color-gray-600: #3a414a;
+  --hx-color-gray-700: #2e343c;
+  --hx-color-gray-800: #1f242b;
+  --hx-color-gray-900: #101318;
+}
+
+/* Type */
+
+body {
+  font-family: var(--hx-font-sans);
+}
+
+.dark body {
+  color: var(--gk-text);
+}
+
+.content :where(h1, h2, h3, h4),
+main h1,
+.gk-home h2 {
+  font-family: var(--gk-font-heading);
+  letter-spacing: -0.02em;
+}
+
+.dark .content :where(h1, h2, h3, h4),
+.dark main h1 {
+  color: var(--gk-text-strong);
+}
+
+/* Header and footer rules */
+
+.dark .hextra-nav-container-blur {
+  background-color: rgb(11 13 16 / 0.85);
+  box-shadow: 0 1px 0 var(--gk-divider);
+}
+
+.dark .hextra-footer {
+  background-color: var(--gk-bg);
+  border-top: 1px solid var(--gk-divider);
+}
+
+/* Code: raised panels instead of Hextra's tint of the primary color, which
+   would turn lime. */
+
+.dark .hextra-code-block pre,
+.dark .hextra-code-block .hextra-code-filename {
+  background-color: var(--gk-bg-raised);
+}
+
+.dark .hextra-code-block pre {
+  border: 1px solid var(--gk-border);
+}
+
+.dark .hextra-code-block .hextra-code-filename {
+  border: 1px solid var(--gk-border);
+  border-bottom-color: var(--gk-divider);
+  color: var(--gk-text-faint);
+  font-family: var(--hx-font-mono);
+}
+
+.dark .content :where(code):not(pre code) {
+  background-color: var(--gk-input-bg);
+  border-color: var(--gk-border);
+  color: #e8eaed;
+}
+
+html.dark .highlight .chroma { color: var(--gk-text); }
+html.dark .highlight .chroma :is(.k, .kc, .kd, .kn, .kp, .kr) { color: #ff8a65; }
+html.dark .highlight .chroma :is(.nf, .fm, .nb, .bp) { color: #82aaff; font-weight: inherit; }
+html.dark .highlight .chroma :is(.s, .sa, .sb, .sc, .dl, .sd, .s1, .s2, .se, .sh, .si, .sx, .sr, .ss) { color: #c3e88d; }
+html.dark .highlight .chroma :is(.m, .mb, .mf, .mh, .mi, .il, .mo) { color: #f78c6c; }
+html.dark .highlight .chroma :is(.c, .ch, .cm, .c1, .cs, .cp, .cpf) { color: #6b7380; font-style: normal; }
+html.dark .highlight .chroma :is(.n, .nx, .nn, .na, .nv, .nt, .o, .ow, .p, .kt) { color: var(--gk-text); font-weight: inherit; }
+html.dark .highlight .chroma :is(.k, .kc, .kd, .kn, .kp, .kr) { font-weight: inherit; }
+
+/* Home page */
+
+.gk-home {
+  --gk-max: 75rem;
+  color: var(--gk-text);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.gk-home a { text-decoration: none; }
+
+.gk-wrap {
+  max-width: var(--gk-max);
+  margin: 0 auto;
+  padding-left: max(env(safe-area-inset-left), 2rem);
+  padding-right: max(env(safe-area-inset-right), 2rem);
+}
+
+.gk-hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3.5rem;
+  align-items: center;
+  padding-top: 6rem;
+  padding-bottom: 5rem;
+}
+
+.gk-hero-text { flex: 1 1 460px; min-width: 0; }
+.gk-hero-code { flex: 1 1 520px; min-width: 0; }
+
+.gk-pill {
+  display: inline-flex;
+  margin: 0 0 1.25rem;
+  padding: 4px 12px;
+  border: 1px solid #2a3320;
+  border-radius: 999px;
+  background: #12160e;
+  color: var(--gk-accent);
+  font: 500 13px var(--hx-font-mono);
+}
+
+.gk-title {
+  margin: 0;
+  font-family: var(--gk-font-heading);
+  font-weight: 700;
+  font-size: clamp(3.5rem, 9vw, 6rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  color: var(--gk-text-strong);
+}
+
+.gk-lede {
+  margin: 1.5rem 0 0;
+  max-width: 540px;
+  font-size: 1.375rem;
+  line-height: 1.5;
+}
+
+.gk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 2.25rem;
+}
+
+.gk-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 10px;
+  font-weight: 600;
+  transition: filter 0.15s, border-color 0.15s;
+}
+
+.gk-btn-primary { background: var(--gk-accent); color: var(--gk-on-accent); }
+.gk-btn-primary:hover { filter: brightness(1.08); }
+.gk-btn-outline { border: 1px solid var(--gk-border-strong); color: #e8eaed; }
+.gk-btn-outline:hover { border-color: var(--gk-text-faint); }
+
+.gk-install {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 520px;
+  margin-top: 1.75rem;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--gk-border);
+  border-radius: 10px;
+  background: var(--gk-input-bg);
+  font: 13px var(--hx-font-mono);
+}
+
+.gk-install .gk-prompt { color: #5f6772; user-select: none; }
+.gk-install code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; color: #e8eaed; }
+
+.gk-copy {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 6px;
+  color: var(--gk-text-faint);
+  cursor: pointer;
+}
+
+.gk-copy:hover { color: var(--gk-text-strong); }
+.gk-copy[data-copied] { color: var(--gk-accent); }
+
+.gk-window {
+  overflow: hidden;
+  border: 1px solid var(--gk-border);
+  border-radius: 14px;
+  background: var(--gk-bg-raised);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.45);
+}
+
+.gk-window-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--gk-border);
+  color: var(--gk-text-faint);
+  font: 13px var(--hx-font-mono);
+}
+
+.gk-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gk-border-strong); }
+.gk-window-bar .gk-dot:last-of-type { margin-right: 8px; }
+
+.gk-window pre,
+.gk-window .highlight pre {
+  margin: 0;
+  padding: 20px 22px;
+  overflow-x: auto;
+  background: transparent !important;
+  font: 13.5px/1.7 var(--hx-font-mono);
+  tab-size: 4;
+}
+
+.gk-band {
+  border-top: 1px solid var(--gk-divider);
+  border-bottom: 1px solid var(--gk-divider);
+  background: var(--gk-bg-subtle);
+}
+
+.gk-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 24px;
+  padding-top: 4.5rem;
+  padding-bottom: 4.5rem;
+}
+
+.gk-card {
+  padding: 28px;
+  border: 1px solid var(--gk-border);
+  border-radius: 12px;
+  background: var(--gk-bg);
+}
+
+.gk-card svg { color: var(--gk-accent); }
+
+.gk-card h2 {
+  margin: 18px 0 8px;
+  font-size: 21px;
+  font-weight: 600;
+  color: var(--gk-text-strong);
+}
+
+.gk-card p { margin: 0; font-size: 15px; color: var(--gk-text-muted); }
+
+.gk-link {
+  display: inline-block;
+  margin-top: 16px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--gk-accent);
+}
+
+.gk-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.gk-platforms-section { padding-top: 5rem; padding-bottom: 5rem; }
+
+.gk-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 32px 36px;
+  border: 1px solid var(--gk-border);
+  border-radius: 14px;
+  background: var(--gk-bg-raised);
+}
+
+.gk-platforms > div:first-child { flex: 1 1 360px; }
+
+.gk-platforms h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--gk-text-strong);
+}
+
+.gk-platforms p { margin: 6px 0 0; font-size: 15px; color: var(--gk-text-muted); }
+
+.gk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font: 500 13px var(--hx-font-mono);
+}
+
+.gk-chips span {
+  padding: 8px 14px;
+  border: 1px solid var(--gk-border-strong);
+  border-radius: 8px;
+  color: #e8eaed;
+}
+
+/* Home page in light mode: same layout, Hextra's light surfaces. */
+
+html:not(.dark) .gk-home {
+  --gk-accent: hsl(82deg 80% 34%);
+  --gk-on-accent: #ffffff;
+  --gk-bg: #ffffff;
+  --gk-bg-raised: #f6f7f9;
+  --gk-bg-subtle: #f6f7f9;
+  --gk-input-bg: #f1f3f5;
+  --gk-border: #e3e6ea;
+  --gk-border-strong: #cfd4da;
+  --gk-divider: #e3e6ea;
+  --gk-text-strong: #0b0d10;
+  --gk-text: #2e343c;
+  --gk-text-muted: #4f5761;
+  --gk-text-faint: #6b7380;
+}
+
+html:not(.dark) .gk-pill { background: #f3f9e6; border-color: #d6e8b0; }
+html:not(.dark) .gk-btn-outline,
+html:not(.dark) .gk-install code,
+html:not(.dark) .gk-chips span { color: var(--gk-text-strong); }
+html:not(.dark) .gk-window { box-shadow: 0 20px 50px rgb(15 23 42 / 0.08); }
+
+/* Footer */
+
+.gk-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  justify-content: space-between;
+  padding: 28px 0;
+  font-size: 14px;
+}
+
+.gk-footer nav { display: flex; gap: 24px; }
+.gk-footer a:hover { color: var(--gk-accent); }
+.dark .gk-footer { color: var(--gk-text-faint); }
+.dark .gk-footer a { color: var(--gk-text-muted); }
+
+/* Show Go operators as typed: JetBrains Mono would draw != as ≠. */
+code, pre, kbd { font-variant-ligatures: none; }
+.hextra-code-block pre { font-weight: 400; }
+html:not(.dark) .hextra-code-block pre,
+html:not(.dark) .hextra-code-block .hextra-code-filename { background-color: #f6f7f9; }

@@ -272,6 +272,13 @@ func (c *cmdBuffer) BeginRenderPass(rt gpu.RenderTargets) {
 	s.rendering.renderArea.extent = vkExtent2D{width: cUint32(w), height: cUint32(h)}
 	vkCmdBeginRendering(c.cb, &s.rendering)
 	c.inRenderPass = true
+
+	// Viewport and scissor are dynamic pipeline state, which Vulkan leaves
+	// undefined until it is set. Start each pass covering the whole render
+	// area, as a Metal render pass does, so that a draw needs SetViewport and
+	// SetScissor only to cover less.
+	c.SetViewport(0, 0, float32(w), float32(h), 0, 1)
+	c.SetScissor(0, 0, int32(w), int32(h))
 }
 
 // attachmentOps returns an attachment's load and store ops. A transient attachment is

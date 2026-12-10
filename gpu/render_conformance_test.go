@@ -116,6 +116,38 @@ func TestDynamicViewportAndScissor(t *testing.T) {
 	}
 }
 
+// TestDefaultViewportAndScissor checks that each pass starts with a viewport
+// and a scissor that cover the whole attachment: the second pass sets neither,
+// after the first pass drew into a corner.
+func TestDefaultViewportAndScissor(t *testing.T) {
+	b := testBackend(t)
+	corner := colorTarget(t, b)
+	full := colorTarget(t, b)
+	p := graphicsPipeline(t, b, gpu.PipelineDescriptor{
+		VertexShader: constantsVert, FragmentShader: constantsFrag,
+		ColorFormats: []gpu.Format{gpu.FormatRGBA8Unorm},
+	})
+
+	cmd := b.Begin()
+	cmd.BeginRenderPass(gpu.RenderTargets{
+		Color: []gpu.ColorAttachment{{Texture: corner, Load: gpu.LoadClear, Store: gpu.StoreKeep, Clear: [4]float32{0, 0, 0, 1}}},
+	})
+	cmd.SetPipeline(p)
+	cmd.SetViewport(0, 0, 4, 4, 0, 1)
+	cmd.SetScissor(0, 0, 4, 4)
+	cmd.Draw(nil, 6, 1, 0, 0)
+	cmd.EndRenderPass()
+
+	cmd.BeginRenderPass(gpu.RenderTargets{
+		Color: []gpu.ColorAttachment{{Texture: full, Load: gpu.LoadClear, Store: gpu.StoreKeep, Clear: [4]float32{0, 0, 0, 1}}},
+	})
+	cmd.SetPipeline(p)
+	cmd.Draw(nil, 6, 1, 0, 0)
+	cmd.EndRenderPass()
+
+	wantPixels(t, readColor(t, b, cmd, full), [4]byte{0, 0, 255, 255}, 0)
+}
+
 func TestRenderStateChangesBetweenDraws(t *testing.T) {
 	b := testBackend(t)
 	target := colorTarget(t, b)

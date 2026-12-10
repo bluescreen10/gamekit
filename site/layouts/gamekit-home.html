@@ -1,0 +1,96 @@
+{{ define "main" }}
+{{- $docs := site.GetPage "/docs" -}}
+{{- $start := site.GetPage "/docs/getting-started" -}}
+{{- $api := "https://pkg.go.dev/github.com/bluescreen10/gamekit" -}}
+{{- $module := "github.com/bluescreen10/gamekit" -}}
+<main id="content" class="gk-home">
+  <section class="gk-wrap gk-hero">
+    <div class="gk-hero-text">
+      <p class="gk-pill">Go library · Vulkan · Metal</p>
+      <h1 class="gk-title">GameKit</h1>
+      <p class="gk-lede">{{ .Params.lede }}</p>
+      <div class="gk-actions">
+        <a class="gk-btn gk-btn-primary" href="{{ $start.RelPermalink }}">Get started <span aria-hidden="true">→</span></a>
+        <a class="gk-btn gk-btn-outline" href="{{ $api }}">API reference</a>
+      </div>
+      <div class="gk-install">
+        <span class="gk-prompt" aria-hidden="true">$</span>
+        <code id="gk-install-cmd">go get {{ $module }}@latest</code>
+        <button type="button" class="gk-copy" aria-label="Copy install command" data-copy="gk-install-cmd">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="gk-hero-code gk-window">
+      <div class="gk-window-bar" aria-hidden="true">
+        <span class="gk-dot"></span><span class="gk-dot"></span><span class="gk-dot"></span>
+        <span>main.go</span>
+      </div>
+      {{- $code := `func main() {
+	runtime.LockOSThread()
+
+	backend, _ := ui.New(nil)
+	window, _ := backend.CreateWindow(ui.WindowOptions{
+		Title: "Hello, GameKit",
+		Size:  ui.Size{Width: 480, Height: 240},
+	})
+
+	label, _ := window.CreateLabel("Ready")
+	button, _ := window.CreateButton("Say hello")
+	button.OnClick(func() {
+		label.SetText("Hello from GameKit")
+	})
+
+	content, _ := window.CreateLayout(
+		ui.Column(ui.Item(label), ui.Item(button)),
+	)
+	window.SetContent(content)
+
+	for !window.ShouldClose() {
+		window.PollEvents()
+	}
+}` }}
+      {{ transform.Highlight $code "go" "noClasses=false" }}
+    </div>
+  </section>
+
+  <section class="gk-band">
+    <div class="gk-wrap gk-cards">
+      {{- range .Params.features }}
+      {{- $page := site.GetPage .page }}
+      <div class="gk-card">
+        {{ partial "gamekit/feature-icon.html" .icon }}
+        <h2>{{ .title }}</h2>
+        <p>{{ .text }}</p>
+        <a class="gk-link" href="{{ $page.RelPermalink }}">{{ .link }} <span aria-hidden="true">→</span></a>
+      </div>
+      {{- end }}
+    </div>
+  </section>
+
+  <section class="gk-wrap gk-platforms-section">
+    <div class="gk-platforms">
+      <div>
+        <h2>Platforms</h2>
+        <p>{{ .Params.requirements }}</p>
+      </div>
+      <div class="gk-chips">
+        {{- range .Params.platforms }}
+        <span>{{ . }}</span>
+        {{- end }}
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+  document.querySelectorAll(".gk-copy").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const text = document.getElementById(button.dataset.copy).textContent;
+      await navigator.clipboard.writeText(text);
+      button.dataset.copied = "";
+      setTimeout(() => delete button.dataset.copied, 1500);
+    });
+  });
+</script>
+{{ end }}

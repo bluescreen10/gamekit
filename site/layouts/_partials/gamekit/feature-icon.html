@@ -1,0 +1,6 @@
+{{- $paths := dict
+  "window" `<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>`
+  "gamepad" `<rect x="2" y="7" width="20" height="11" rx="3"/><path d="M7 11v3M5.5 12.5h3M15 12h.01M18 13h.01"/>`
+  "chip" `<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/>`
+-}}
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">{{ index $paths . | safeHTML }}</svg>
