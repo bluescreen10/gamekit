@@ -72,9 +72,14 @@ jobs:
             build_site site latest
           fi
 
+          # Browsers ask for /favicon.ico at the root of the domain. Only the
+          # versions are below the root, so copy the icon there.
+          cp public/latest/favicon.ico public/favicon.ico
+
           cat > public/index.html <<EOF
           <!doctype html>
           <meta charset="utf-8">
+          <link rel="icon" href="latest/favicon.svg" type="image/svg+xml">
           <meta http-equiv="refresh" content="0; url=latest/">
           <link rel="canonical" href="$BASE_URL/latest/">
           <a href="latest/">GameKit documentation</a>
