@@ -7,6 +7,11 @@
 //
 // # Packages
 //
+// Platform selection:
+//
+//   - [github.com/bluescreen10/gamekit/default] selects the default backends
+//     of all subsystems. It imports ui/default and gpu/default.
+//
 // Native user interface:
 //
 //   - [github.com/bluescreen10/gamekit/ui] defines windows, widgets, layout,
@@ -38,7 +43,9 @@
 // # Getting started
 //
 // A program imports ui and gpu for their interfaces, and the default packages
-// for the platform backends. Native UI must run on the thread where main
+// for the platform backends. A program that uses only native UI imports
+// ui/default. A program that also renders imports default, which selects the
+// backends of all subsystems. Native UI must run on the thread where main
 // began, so main locks it first:
 //
 //	import (

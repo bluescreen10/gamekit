@@ -8,10 +8,9 @@ import (
 	"runtime"
 	"time"
 
+	_ "github.com/bluescreen10/gamekit/default"
 	"github.com/bluescreen10/gamekit/gpu"
-	_ "github.com/bluescreen10/gamekit/gpu/default"
 	"github.com/bluescreen10/gamekit/ui"
-	_ "github.com/bluescreen10/gamekit/ui/default"
 	"github.com/bluescreen10/gamekit/utils"
 )
 
