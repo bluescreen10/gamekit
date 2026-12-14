@@ -39,6 +39,26 @@ It shows how to:
 
 Source: [`examples/ui/calculator`](https://github.com/bluescreen10/gamekit/tree/main/examples/ui/calculator)
 
+## Tone
+
+```sh
+go run ./examples/audio/tone
+```
+
+A short program that plays generated beeps and tones, to check the audio
+output by listening. It needs no audio files. Read it with the
+[Audio](../audio/_index.md) section.
+
+It shows how to:
+
+- Open a Mixer with the default audio backend.
+- Make a Sound from generated samples and play it many times with
+  `mixer.Play`.
+- Play two Players at the same time.
+- Write a Stream that generates a tone, and pan it while it plays.
+
+Source: [`examples/audio/tone`](https://github.com/bluescreen10/gamekit/tree/main/examples/audio/tone)
+
 ## Triangle
 
 ```sh

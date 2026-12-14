@@ -14,6 +14,7 @@ asset format.
 - Native controls through Cocoa on macOS, Win32 on Windows, and GTK on Linux.
 - Portable keyboard, text, pointer, touch, pen, and gesture input.
 - GPU rendering and compute through Vulkan and Metal.
+- Audio playback that mixes sounds, music, and generated audio.
 - Native dialogs and services such as the clipboard, notifications, menus,
   printing, and the system tray.
 - A canvas that embeds GPU-rendered content in a native interface.
@@ -28,6 +29,8 @@ The public API is divided by responsibility:
 - `pointer` defines portable pointer buttons and pointer modes.
 - `gpu` defines the backend-neutral rendering hardware interface.
 - `gpu/vulkan` and `gpu/metal` provide the GPU implementations.
+- `audio` plays and mixes sound; `audio/default` selects the audio backend for
+  the current platform.
 
 Most applications should import `ui/default` and should not need to know how UI
 backends are registered.

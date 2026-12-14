@@ -8,7 +8,8 @@
 </p>
 
 GameKit is a low-level, cross-platform Go library for games and graphical tools.
-It supplies native windows, input, UI controls, and a bindless GPU interface.
+It supplies native windows, input, UI controls, a bindless GPU interface, and
+audio playback.
 
 ## Features
 
@@ -17,6 +18,7 @@ It supplies native windows, input, UI controls, and a bindless GPU interface.
 - Use one UI interface on all supported platforms.
 - Send graphics work to Vulkan 1.3 or Metal 4.
 - Use GPU addresses and a global bindless texture heap.
+- Play and mix sounds, music, and generated audio.
 
 The GPU design follows Sebastian Aaltonen's
 [No Graphics API](https://www.sebastianaaltonen.com/blog/no-graphics-api)
@@ -91,11 +93,13 @@ import (
 backend, err := ui.New(&ui.Config{Backend: "gtk"})
 ```
 
-Run the native UI examples:
+Run the examples:
 
 ```sh
-go run ./examples/ui/widget_gallery
 go run ./examples/ui/calculator
+go run ./examples/gpu/triangle
+go run ./examples/ui/widget_gallery
+go run ./examples/audio/tone
 ```
 
 Linux requires the GTK 4 development package.
@@ -104,6 +108,13 @@ Linux requires the GTK 4 development package.
 
 | Package | Purpose |
 | --- | --- |
+| [`default`](https://pkg.go.dev/github.com/bluescreen10/gamekit/default) | Registers the default UI, GPU, and audio backends for the target platform. |
+| [`audio`](https://pkg.go.dev/github.com/bluescreen10/gamekit/audio) | Plays and mixes sounds and streams. |
+| [`audio/default`](https://pkg.go.dev/github.com/bluescreen10/gamekit/audio/default) | Registers the default audio backend for the target platform. |
+| [`audio/coreaudio`](https://pkg.go.dev/github.com/bluescreen10/gamekit/audio/coreaudio) | Implements the CoreAudio backend on macOS. |
+| [`audio/pulse`](https://pkg.go.dev/github.com/bluescreen10/gamekit/audio/pulse) | Implements the PulseAudio protocol backend on Linux, for PulseAudio and PipeWire. |
+| [`audio/wasapi`](https://pkg.go.dev/github.com/bluescreen10/gamekit/audio/wasapi) | Implements the WASAPI backend on Windows. |
+| [`audio/null`](https://pkg.go.dev/github.com/bluescreen10/gamekit/audio/null) | Implements a backend that plays no sound, for tests. |
 | [`gpu`](https://pkg.go.dev/github.com/bluescreen10/gamekit/gpu) | Provides the bindless GPU interface. |
 | [`gpu/vulkan`](https://pkg.go.dev/github.com/bluescreen10/gamekit/gpu/vulkan) | Implements the Vulkan backend. |
 | [`gpu/metal`](https://pkg.go.dev/github.com/bluescreen10/gamekit/gpu/metal) | Implements the Metal backend. |
@@ -155,3 +166,7 @@ Install `clang-format` with `brew install clang-format` on macOS or
 the same code differently; the files are formatted with clang-format 23. To use
 a different binary, set `CLANG_FORMAT`, for example
 `make fmt CLANG_FORMAT=clang-format-23`.
+
+## License
+
+GameKit is released under the MIT License. See [LICENSE](LICENSE).

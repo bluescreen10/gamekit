@@ -79,7 +79,7 @@ n:
 // calls are the shapes of the C functions that Go calls through a pointer.
 const calls = `
 v:o v:oo v:ooo v:odd v:oro
-o: o:o o:oo o:p o:u o:uooo o:uoooooo
+o: o:o o:oo o:ooo o:oooo o:oou o:ouoouu o:p o:u o:uo o:uooo o:uoooooo o:uuooo
 d: d:o
 u:o
 s:o

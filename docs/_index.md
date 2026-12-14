@@ -3,8 +3,8 @@ title: Documentation
 ---
 
 GameKit is a low-level, cross-platform Go library for games and graphical
-tools. It provides native windows and controls, portable input, and a
-bindless GPU interface over Vulkan and Metal.
+tools. It provides native windows and controls, portable input, a bindless
+GPU interface over Vulkan and Metal, and audio playback.
 
 These guides explain the concepts and workflows needed to build with GameKit.
 For the complete list of types, methods, and options, use the
@@ -21,6 +21,7 @@ For the complete list of types, methods, and options, use the
 - [GPU](gpu/_index.md) introduces GameKit's bindless rendering model.
 - [UI and GPU together](ui-and-gpu/_index.md) explains how to put native tools around a
   rendered viewport.
+- [Audio](audio/_index.md) covers playing sounds, music, and generated audio.
 - [Examples](examples/_index.md) contains complete programs to read and run.
 
 ## Other resources
