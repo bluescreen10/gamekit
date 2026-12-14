@@ -1,3 +1,5 @@
+//go:build linux
+
 // Package pulse registers the audio backend of Linux. It speaks the protocol
 // of PulseAudio over its Unix socket, in Go, with no C library. PipeWire
 // serves the same protocol through pipewire-pulse, so the backend works on

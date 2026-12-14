@@ -1,3 +1,5 @@
+//go:build linux
+
 package pulse_test
 
 import (
@@ -158,8 +160,8 @@ type fakeServer struct {
 
 func startFakeServer(t *testing.T) *fakeServer {
 	t.Helper()
-	// A Unix socket path is limited to about 100 bytes, and the test
-	// directory of macOS is long.
+	// A Unix socket path is limited to about 100 bytes, so the socket
+	// goes in a short directory.
 	dir, err := os.MkdirTemp("/tmp", "pulse")
 	if err != nil {
 		t.Fatal(err)
