@@ -169,6 +169,12 @@ func (s *fakeSystem) SampleRate() int {
 	return sampleRate
 }
 
+func (s *fakeSystem) FrameCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.samples) / 2
+}
+
 func (s *fakeSystem) Samples() []float32 {
 	s.mu.Lock()
 	defer s.mu.Unlock()

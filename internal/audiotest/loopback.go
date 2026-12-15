@@ -20,6 +20,12 @@ const (
 	// signal in the capture. It includes the latency of the capture.
 	MaximumLatency = 500 * time.Millisecond
 
+	// playbackLatency is the latency of the mixer. The test checks that the
+	// backend plays the right samples, not that a computer keeps a short
+	// buffer full. At 30ms, PulseAudio in a virtual machine missed samples
+	// in 1 of 40 runs, and its own client pacat did too.
+	playbackLatency = 100 * time.Millisecond
+
 	// minimumCorrelation is the lowest correlation of the sweep that counts
 	// as a match.
 	minimumCorrelation = 0.9
@@ -58,6 +64,11 @@ type Capture interface {
 	// SampleRate returns the number of frames in one second of the
 	// capture.
 	SampleRate() int
+
+	// FrameCount returns the number of frames that the capture recorded
+	// since it started. The test calls it while the signal plays, so it
+	// must not copy the samples.
+	FrameCount() int
 
 	// Samples returns a copy of the interleaved stereo samples that the
 	// capture recorded since it started.
@@ -108,7 +119,7 @@ func openCapture(t *testing.T, startCapture func() (Capture, error)) Capture {
 // openMixer opens a Mixer on the backend at the native rate of the device.
 func openMixer(t *testing.T, backendName string) *audio.Mixer {
 	t.Helper()
-	mixer, err := audio.New(&audio.Config{Backend: backendName})
+	mixer, err := audio.New(&audio.Config{Backend: backendName, Latency: playbackLatency})
 	if err != nil {
 		t.Fatalf("audio.New(%q): %v", backendName, err)
 	}
@@ -126,7 +137,7 @@ func playSignal(t *testing.T, mixer *audio.Mixer, capture Capture) (playStart in
 	sound := audio.NewSound(audio.Format{SampleRate: rate, Channels: 2}, Signal(rate))
 	t.Logf("mixer rate %d Hz, capture rate %d Hz", rate, capture.SampleRate())
 
-	playStart = len(capture.Samples()) / 2
+	playStart = capture.FrameCount()
 	mixer.Play(sound)
 	return playStart
 }
@@ -137,22 +148,23 @@ func waitForSignal(t *testing.T, capture Capture, playStart int) []float32 {
 	t.Helper()
 	rate := capture.SampleRate()
 	latencyFrames := int(int64(rate) * int64(MaximumLatency) / int64(time.Second))
-	samples := waitForFrames(t, capture, playStart+latencyFrames+NewLayout(rate).FrameCount())
-	return samples[playStart*2:]
+	waitForFrames(t, capture, playStart+latencyFrames+NewLayout(rate).FrameCount())
+	return capture.Samples()[playStart*2:]
 }
 
-// waitForFrames waits until the capture has a number of frames, and returns
-// its samples.
-func waitForFrames(t *testing.T, capture Capture, frameCount int) []float32 {
+// waitForFrames waits until the capture has a number of frames. It polls
+// FrameCount: a copy of the samples at each poll makes enough garbage to delay
+// the device, and a device that is late misses samples.
+func waitForFrames(t *testing.T, capture Capture, frameCount int) {
 	t.Helper()
 	deadline := time.Now().Add(waitTimeout)
 	for {
-		samples := capture.Samples()
-		if len(samples)/2 >= frameCount {
-			return samples
+		recorded := capture.FrameCount()
+		if recorded >= frameCount {
+			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("capture has %d frames after %v, want %d", len(samples)/2, waitTimeout, frameCount)
+			t.Fatalf("capture has %d frames after %v, want %d", recorded, waitTimeout, frameCount)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

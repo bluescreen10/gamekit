@@ -74,14 +74,18 @@ jobs:
 
       # The runner has no sound card. A null sink plays nowhere, and its monitor gives
       # back what was played, which the audio loopback tests record. -n skips the
-      # default configuration, so no module looks for hardware. The daemon runs until
-      # the job ends, and its socket is $XDG_RUNTIME_DIR/pulse/native.
+      # default configuration, so no module looks for hardware. PulseAudio refuses a
+      # runtime directory that another user owns, such as /tmp, so it gets its own,
+      # and PULSE_SERVER tells the tests where its socket is. The daemon runs until
+      # the job ends.
       - name: Start PulseAudio with a null sink
         run: |
-          pulseaudio -n --daemonize=yes --exit-idle-time=-1 \
+          pulse_runtime=$(mktemp -d)
+          XDG_RUNTIME_DIR="$pulse_runtime" pulseaudio -n --daemonize=yes --exit-idle-time=-1 \
             --load="module-native-protocol-unix" \
             --load="module-null-sink sink_name=loopback"
-          test -S "$XDG_RUNTIME_DIR/pulse/native"
+          test -S "$pulse_runtime/pulse/native"
+          echo "PULSE_SERVER=unix:$pulse_runtime/pulse/native" >> "$GITHUB_ENV"
 
       - name: Check formatting
         run: |

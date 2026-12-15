@@ -130,6 +130,14 @@ func (r *Recorder) SampleRate() int {
 	return r.sampleRate
 }
 
+// FrameCount returns the number of frames that the Recorder recorded since it
+// started.
+func (r *Recorder) FrameCount() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.samples) / channelCount
+}
+
 // Samples returns a copy of the interleaved stereo samples that the Recorder
 // recorded since it started.
 func (r *Recorder) Samples() []float32 {
