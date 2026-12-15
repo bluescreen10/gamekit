@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"sync"
 )
 
@@ -60,18 +61,14 @@ var errConnectionClosed = errors.New("audio/pulse: connection closed")
 
 // connection is a client connection to a PulseAudio or PipeWire server. One
 // goroutine reads all packets. It sends a reply to the caller that waits for
-// it, and it calls onRequest when the server asks for samples.
+// it, and it gives the events of the streams to the stream handlers.
 type connection struct {
 	socket  net.Conn
 	version uint32
 
 	writeMu sync.Mutex
 
-	// onRequest runs on the read goroutine when the server asks for a
-	// number of bytes of a stream. onKilled runs there when the server
-	// removes a stream.
-	onRequest func(channel, sizeBytes uint32)
-	onKilled  func(channel uint32)
+	handlers streamHandlers
 
 	mu        sync.Mutex
 	nextTag   uint32
@@ -79,6 +76,22 @@ type connection struct {
 	readError error
 
 	readerDone chan struct{}
+}
+
+// streamHandlers receive the events of the streams of a connection. They run
+// on the read goroutine. A nil handler ignores its event.
+type streamHandlers struct {
+	// request runs when the server asks for a number of bytes of a
+	// playback stream.
+	request func(channel, sizeBytes uint32)
+
+	// killed runs when the server removes a playback stream, for example
+	// when its sink disappears.
+	killed func(channel uint32)
+
+	// samples runs when the server sends the samples of a record stream.
+	// The handler must not keep samples after it returns.
+	samples func(channel uint32, samples []byte)
 }
 
 // reply is the answer of the server to a command.
@@ -94,13 +107,12 @@ func (e serverError) Error() string {
 	return fmt.Sprintf("audio/pulse: server error %d", uint32(e))
 }
 
-// newConnection starts the read goroutine on a socket. The goroutine calls
-// onRequest and onKilled for the streams of the connection.
-func newConnection(socket net.Conn, onRequest func(channel, sizeBytes uint32), onKilled func(channel uint32)) *connection {
+// newConnection starts the read goroutine on a socket. The goroutine gives
+// the events of the streams to handlers.
+func newConnection(socket net.Conn, handlers streamHandlers) *connection {
 	c := &connection{
 		socket:     socket,
-		onRequest:  onRequest,
-		onKilled:   onKilled,
+		handlers:   handlers,
 		replies:    map[uint32]chan reply{},
 		readerDone: make(chan struct{}),
 	}
@@ -113,6 +125,70 @@ func (c *connection) close() error {
 	err := c.socket.Close()
 	<-c.readerDone
 	return err
+}
+
+// startSession authenticates and names the client. A new connection must
+// start a session before other commands.
+func (c *connection) startSession() error {
+	if err := c.authenticate(); err != nil {
+		return err
+	}
+	return c.setClientName()
+}
+
+// authenticate sends the protocol version and the cookie, with the
+// credentials of the process, and keeps the version of the connection.
+func (c *connection) authenticate() error {
+	arguments := &tagWriter{}
+	arguments.putU32(protocolVersion)
+	arguments.putArbitrary(readCookie())
+
+	answer, err := c.commandWithCredentials(commandAuth, arguments, true)
+	if err != nil {
+		return fmt.Errorf("audio/pulse: authentication failed: %w", err)
+	}
+	serverVersion := answer.u32() & protocolVersionMask
+	if answer.err != nil {
+		return answer.err
+	}
+	if serverVersion < minimumProtocolVersion {
+		return fmt.Errorf("audio/pulse: server protocol version %d is older than %d", serverVersion,
+			minimumProtocolVersion)
+	}
+	c.version = min(serverVersion, protocolVersion)
+	return nil
+}
+
+// setClientName gives the server the name of the application, which the
+// volume control of the desktop shows.
+func (c *connection) setClientName() error {
+	arguments := &tagWriter{}
+	arguments.putPropertyMap(map[string]string{
+		"application.name":       applicationName(),
+		"application.process.id": fmt.Sprint(os.Getpid()),
+	})
+	_, err := c.command(commandSetClientName, arguments)
+	return err
+}
+
+// serverSampleRate returns the default sample rate of the server.
+func (c *connection) serverSampleRate() (int, error) {
+	answer, err := c.command(commandGetServerInfo, &tagWriter{})
+	if err != nil {
+		return 0, err
+	}
+	answer.string() // user name
+	answer.string() // host name
+	answer.string() // server version
+	answer.string() // server name
+	spec := answer.sampleSpec()
+	if answer.err != nil {
+		return 0, answer.err
+	}
+	if spec.rate == 0 {
+		return 0, errors.New("audio/pulse: server has no default sample rate")
+	}
+	return int(spec.rate), nil
 }
 
 // command sends a command with its arguments and waits for the reply.
@@ -208,8 +284,10 @@ func (c *connection) readPacket() error {
 		return err
 	}
 
-	// The client plays only, so it ignores packets of samples.
 	if channel != controlChannel {
+		if c.handlers.samples != nil {
+			c.handlers.samples(channel, payload)
+		}
 		return nil
 	}
 	return c.handleCommand(&tagReader{bytes: payload})
@@ -231,13 +309,13 @@ func (c *connection) handleCommand(packet *tagReader) error {
 	case commandRequest:
 		channel := packet.u32()
 		sizeBytes := packet.u32()
-		if packet.err == nil {
-			c.onRequest(channel, sizeBytes)
+		if packet.err == nil && c.handlers.request != nil {
+			c.handlers.request(channel, sizeBytes)
 		}
 	case commandPlaybackStreamKilled:
 		channel := packet.u32()
-		if packet.err == nil {
-			c.onKilled(channel)
+		if packet.err == nil && c.handlers.killed != nil {
+			c.handlers.killed(channel)
 		}
 	}
 	// The client ignores the other commands, such as stream events.
