@@ -467,6 +467,22 @@ static inline uintptr_t gk_call_o_oo(uintptr_t f, uintptr_t a0, uintptr_t a1) {
     return ((uintptr_t (*)(uintptr_t, uintptr_t))f)(a0, a1);
 }
 
+static inline uintptr_t gk_call_o_ooo(uintptr_t f, uintptr_t a0, uintptr_t a1, uintptr_t a2) {
+    return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))f)(a0, a1, a2);
+}
+
+static inline uintptr_t gk_call_o_oooo(uintptr_t f, uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3) {
+    return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))f)(a0, a1, a2, a3);
+}
+
+static inline uintptr_t gk_call_o_oou(uintptr_t f, uintptr_t a0, uintptr_t a1, void * a2) {
+    return ((uintptr_t (*)(uintptr_t, uintptr_t, void *))f)(a0, a1, a2);
+}
+
+static inline uintptr_t gk_call_o_ouoouu(uintptr_t f, uintptr_t a0, void * a1, uintptr_t a2, uintptr_t a3, void * a4, void * a5) {
+    return ((uintptr_t (*)(uintptr_t, void *, uintptr_t, uintptr_t, void *, void *))f)(a0, a1, a2, a3, a4, a5);
+}
+
 static inline uintptr_t gk_call_o_p(uintptr_t f, CGPoint a0) {
     return ((uintptr_t (*)(CGPoint))f)(a0);
 }
@@ -475,12 +491,20 @@ static inline uintptr_t gk_call_o_u(uintptr_t f, void * a0) {
     return ((uintptr_t (*)(void *))f)(a0);
 }
 
+static inline uintptr_t gk_call_o_uo(uintptr_t f, void * a0, uintptr_t a1) {
+    return ((uintptr_t (*)(void *, uintptr_t))f)(a0, a1);
+}
+
 static inline uintptr_t gk_call_o_uooo(uintptr_t f, void * a0, uintptr_t a1, uintptr_t a2, uintptr_t a3) {
     return ((uintptr_t (*)(void *, uintptr_t, uintptr_t, uintptr_t))f)(a0, a1, a2, a3);
 }
 
 static inline uintptr_t gk_call_o_uoooooo(uintptr_t f, void * a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t a4, uintptr_t a5, uintptr_t a6) {
     return ((uintptr_t (*)(void *, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))f)(a0, a1, a2, a3, a4, a5, a6);
+}
+
+static inline uintptr_t gk_call_o_uuooo(uintptr_t f, void * a0, void * a1, uintptr_t a2, uintptr_t a3, uintptr_t a4) {
+    return ((uintptr_t (*)(void *, void *, uintptr_t, uintptr_t, uintptr_t))f)(a0, a1, a2, a3, a4);
 }
 
 static inline double gk_call_d(uintptr_t f) {

@@ -434,6 +434,22 @@ func CallOOO(function Function, a0 uintptr, a1 uintptr) uintptr {
 	return uintptr(C.gk_call_o_oo(C.uintptr_t(function), C.uintptr_t(a0), C.uintptr_t(a1)))
 }
 
+func CallOOOO(function Function, a0 uintptr, a1 uintptr, a2 uintptr) uintptr {
+	return uintptr(C.gk_call_o_ooo(C.uintptr_t(function), C.uintptr_t(a0), C.uintptr_t(a1), C.uintptr_t(a2)))
+}
+
+func CallOOOOO(function Function, a0 uintptr, a1 uintptr, a2 uintptr, a3 uintptr) uintptr {
+	return uintptr(C.gk_call_o_oooo(C.uintptr_t(function), C.uintptr_t(a0), C.uintptr_t(a1), C.uintptr_t(a2), C.uintptr_t(a3)))
+}
+
+func CallOOOU(function Function, a0 uintptr, a1 uintptr, a2 unsafe.Pointer) uintptr {
+	return uintptr(C.gk_call_o_oou(C.uintptr_t(function), C.uintptr_t(a0), C.uintptr_t(a1), a2))
+}
+
+func CallOOUOOUU(function Function, a0 uintptr, a1 unsafe.Pointer, a2 uintptr, a3 uintptr, a4 unsafe.Pointer, a5 unsafe.Pointer) uintptr {
+	return uintptr(C.gk_call_o_ouoouu(C.uintptr_t(function), C.uintptr_t(a0), a1, C.uintptr_t(a2), C.uintptr_t(a3), a4, a5))
+}
+
 func CallOP(function Function, a0 Point) uintptr {
 	return uintptr(C.gk_call_o_p(C.uintptr_t(function), a0.c()))
 }
@@ -442,12 +458,20 @@ func CallOU(function Function, a0 unsafe.Pointer) uintptr {
 	return uintptr(C.gk_call_o_u(C.uintptr_t(function), a0))
 }
 
+func CallOUO(function Function, a0 unsafe.Pointer, a1 uintptr) uintptr {
+	return uintptr(C.gk_call_o_uo(C.uintptr_t(function), a0, C.uintptr_t(a1)))
+}
+
 func CallOUOOO(function Function, a0 unsafe.Pointer, a1 uintptr, a2 uintptr, a3 uintptr) uintptr {
 	return uintptr(C.gk_call_o_uooo(C.uintptr_t(function), a0, C.uintptr_t(a1), C.uintptr_t(a2), C.uintptr_t(a3)))
 }
 
 func CallOUOOOOOO(function Function, a0 unsafe.Pointer, a1 uintptr, a2 uintptr, a3 uintptr, a4 uintptr, a5 uintptr, a6 uintptr) uintptr {
 	return uintptr(C.gk_call_o_uoooooo(C.uintptr_t(function), a0, C.uintptr_t(a1), C.uintptr_t(a2), C.uintptr_t(a3), C.uintptr_t(a4), C.uintptr_t(a5), C.uintptr_t(a6)))
+}
+
+func CallOUUOOO(function Function, a0 unsafe.Pointer, a1 unsafe.Pointer, a2 uintptr, a3 uintptr, a4 uintptr) uintptr {
+	return uintptr(C.gk_call_o_uuooo(C.uintptr_t(function), a0, a1, C.uintptr_t(a2), C.uintptr_t(a3), C.uintptr_t(a4)))
 }
 
 func CallD(function Function) float64 {
