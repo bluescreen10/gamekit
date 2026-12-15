@@ -443,10 +443,15 @@ func TestRealServer(t *testing.T) {
 	defer device.Close()
 	t.Logf("sample rate %d", device.SampleRate())
 
-	deadline := time.Now().Add(2 * time.Second)
+	// The null sink of PulseAudio, which CI uses, renders blocks of up to
+	// 2s while it has no streams. It asks a new stream for samples only at
+	// the end of the current block: in a test, the first request came 1.5s
+	// after Open.
+	const timeout = 5 * time.Second
+	deadline := time.Now().Add(timeout)
 	for fillCalls.Load() < 10 {
 		if time.Now().After(deadline) {
-			t.Fatalf("fill ran %d times in 2s, want 10 or more", fillCalls.Load())
+			t.Fatalf("fill ran %d times in %v, want 10 or more", fillCalls.Load(), timeout)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

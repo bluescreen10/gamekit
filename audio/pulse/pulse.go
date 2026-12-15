@@ -106,7 +106,7 @@ func (d *Device) Open(sampleRate int, latency time.Duration, fill func(out []flo
 		return err
 	}
 	d.fill = fill
-	d.connection = newConnection(socket, d.handleRequest, d.handleKilled)
+	d.connection = newConnection(socket, streamHandlers{request: d.handleRequest, killed: d.handleKilled})
 
 	if err := d.openStream(sampleRate, latency); err != nil {
 		d.connection.close()
@@ -120,16 +120,13 @@ func (d *Device) Open(sampleRate int, latency time.Duration, fill func(out []flo
 // openStream authenticates, names the client and creates the stream. The
 // caller holds mu.
 func (d *Device) openStream(sampleRate int, latency time.Duration) error {
-	if err := d.authenticate(); err != nil {
-		return err
-	}
-	if err := d.setClientName(); err != nil {
+	if err := d.connection.startSession(); err != nil {
 		return err
 	}
 
 	if sampleRate <= 0 {
 		var err error
-		sampleRate, err = d.serverSampleRate()
+		sampleRate, err = d.connection.serverSampleRate()
 		if err != nil {
 			return err
 		}
@@ -137,61 +134,6 @@ func (d *Device) openStream(sampleRate int, latency time.Duration) error {
 	d.sampleRate = sampleRate
 
 	return d.createStream(latency)
-}
-
-// authenticate sends the protocol version and the cookie, with the
-// credentials of the process, and keeps the version of the connection.
-func (d *Device) authenticate() error {
-	arguments := &tagWriter{}
-	arguments.putU32(protocolVersion)
-	arguments.putArbitrary(readCookie())
-
-	answer, err := d.connection.commandWithCredentials(commandAuth, arguments, true)
-	if err != nil {
-		return fmt.Errorf("audio/pulse: authentication failed: %w", err)
-	}
-	serverVersion := answer.u32() & protocolVersionMask
-	if answer.err != nil {
-		return answer.err
-	}
-	if serverVersion < minimumProtocolVersion {
-		return fmt.Errorf("audio/pulse: server protocol version %d is older than %d", serverVersion,
-			minimumProtocolVersion)
-	}
-	d.connection.version = min(serverVersion, protocolVersion)
-	return nil
-}
-
-// setClientName gives the server the name of the application, which the
-// volume control of the desktop shows.
-func (d *Device) setClientName() error {
-	arguments := &tagWriter{}
-	arguments.putPropertyMap(map[string]string{
-		"application.name":       applicationName(),
-		"application.process.id": fmt.Sprint(os.Getpid()),
-	})
-	_, err := d.connection.command(commandSetClientName, arguments)
-	return err
-}
-
-// serverSampleRate returns the default sample rate of the server.
-func (d *Device) serverSampleRate() (int, error) {
-	answer, err := d.connection.command(commandGetServerInfo, &tagWriter{})
-	if err != nil {
-		return 0, err
-	}
-	answer.string() // user name
-	answer.string() // host name
-	answer.string() // server version
-	answer.string() // server name
-	spec := answer.sampleSpec()
-	if answer.err != nil {
-		return 0, answer.err
-	}
-	if spec.rate == 0 {
-		return 0, errors.New("audio/pulse: server has no default sample rate")
-	}
-	return int(spec.rate), nil
 }
 
 // createStream creates a stereo float32 playback stream on the default sink,

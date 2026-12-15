@@ -25,6 +25,9 @@ jobs:
       # falls back to lavapipe and is flaky. Cairo renders on the CPU and is stable.
       GDK_BACKEND: x11
       GSK_RENDERER: cairo
+      # The audio loopback tests play through the PulseAudio null sink that a step
+      # below starts, and record its monitor.
+      GAMEKIT_AUDIO_LOOPBACK: "1"
 
     steps:
       - name: Check out repository
@@ -39,8 +42,8 @@ jobs:
       # libgtk-4-dev is what ui/gtk compiles against. The conformance suite also
       # exercises GTK's optional media and WebKit backends plus notifications.
       # openbox is a window manager, without which Xvfb ignores maximize, minimize
-      # and fullscreen requests.
-      - name: Install Mesa Vulkan software renderer and GTK 4 test runtime
+      # and fullscreen requests. pulseaudio is the sound server of the audio tests.
+      - name: Install Mesa Vulkan software renderer, GTK 4 and audio test runtime
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends \
@@ -54,6 +57,7 @@ jobs:
             mesa-vulkan-drivers \
             notification-daemon \
             openbox \
+            pulseaudio \
             vulkan-tools \
             xauth \
             xvfb
@@ -67,6 +71,21 @@ jobs:
 
       - name: Verify lavapipe
         run: vulkaninfo --summary
+
+      # The runner has no sound card. A null sink plays nowhere, and its monitor gives
+      # back what was played, which the audio loopback tests record. -n skips the
+      # default configuration, so no module looks for hardware. PulseAudio refuses a
+      # runtime directory that another user owns, such as /tmp, so it gets its own,
+      # and PULSE_SERVER tells the tests where its socket is. The daemon runs until
+      # the job ends.
+      - name: Start PulseAudio with a null sink
+        run: |
+          pulse_runtime=$(mktemp -d)
+          XDG_RUNTIME_DIR="$pulse_runtime" pulseaudio -n --daemonize=yes --exit-idle-time=-1 \
+            --load="module-native-protocol-unix" \
+            --load="module-null-sink sink_name=loopback"
+          test -S "$pulse_runtime/pulse/native"
+          echo "PULSE_SERVER=unix:$pulse_runtime/pulse/native" >> "$GITHUB_ENV"
 
       - name: Check formatting
         run: |
