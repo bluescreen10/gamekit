@@ -59,6 +59,31 @@ It shows how to:
 
 Source: [`examples/audio/tone`](https://github.com/bluescreen10/gamekit/tree/main/examples/audio/tone)
 
+## Music
+
+```sh
+cd examples/audio/music
+go run .
+```
+
+Plays a music track from an Ogg Vorbis file. The intro plays once and the rest
+repeats, and commands on the standard input pause, restart, and change the
+volume. GameKit made the track from generated waves, so it has no third-party
+rights. Read it with [Playing music files](../audio/music-files.md).
+
+The example is a separate Go module, so its decoder is not a dependency of
+GameKit. For this reason, run it from its own directory.
+
+It shows how to:
+
+- Connect a pure-Go Ogg Vorbis decoder to GameKit, and decode the file while
+  it plays.
+- Implement `io.Seeker` on a Stream, so that the Player can loop and seek.
+- Implement `io.Closer`, so that `player.Close` closes the file.
+- Loop music after an intro with `SetLoopStart`.
+
+Source: [`examples/audio/music`](https://github.com/bluescreen10/gamekit/tree/main/examples/audio/music)
+
 ## Triangle
 
 ```sh

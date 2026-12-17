@@ -36,6 +36,8 @@ mixer.Play(jump) // jump is an *audio.Sound
 - [Playing sound](playing-sound.md) covers the Mixer, Sounds, and Players.
 - [Streams](streams.md) covers streamed and generated audio, seeking, loops,
   and how to connect a decoder.
+- [Playing music files](music-files.md) plays Ogg Vorbis files with a pure-Go
+  decoder.
 
 ## Backends
 

@@ -69,6 +69,19 @@
     </div>
   </section>
 
+  {{- with .Params.extend }}
+  {{- $page := site.GetPage .page }}
+  <section class="gk-wrap gk-platforms-section gk-extend-section">
+    <div class="gk-platforms">
+      <div>
+        <h2>{{ .title }}</h2>
+        <p>{{ .text }}</p>
+      </div>
+      <a class="gk-btn gk-btn-outline" href="{{ $page.RelPermalink }}">{{ .link }} <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+  {{- end }}
+
   <section class="gk-wrap gk-platforms-section">
     <div class="gk-platforms">
       <div>

@@ -109,21 +109,21 @@ Play it with `mixer.NewPlayer(&sine{frequency: 440, lastFrame: 48000})`.
 ## Connecting a decoder
 
 GameKit does not decode file formats. Use a Go decoder, such as a WAV, Ogg
-Vorbis, or MP3 package, and connect it in one of two ways.
+Vorbis, or MP3 package, and connect it in one of two ways:
 
-For short audio, decode the whole file, convert the samples to `float32`, and
-make a Sound:
+- For short audio, decode the whole file, convert the samples to `float32`,
+  and make a Sound with `audio.NewSound`.
+- For long audio, wrap the decoder in a Stream that converts the samples in
+  `Read`. If the decoder can seek, add a `Seek` method that converts frames to
+  the unit of the decoder.
 
-```go
-// pcm holds 16-bit samples from a decoder.
-samples := make([]float32, len(pcm))
-for i, value := range pcm {
-	samples[i] = float32(value) / 32768
-}
-sound := audio.NewSound(audio.Format{SampleRate: rate, Channels: channels}, samples)
-```
+The divisor for a signed integer sample of `n` bits is `1 << (n - 1)`.
+[Playing music files](music-files.md) shows both ways, with complete code for
+Ogg Vorbis.
 
-For long audio, wrap the decoder in a Stream. The wrapper reads integer samples
-from the decoder and converts them in `Read`. If the decoder can seek, add a
-`Seek` method that converts frames to the unit of the decoder. The divisor for
-a signed integer sample of `n` bits is `1 << (n - 1)`.
+## Effects
+
+A Stream can wrap another Stream and change its samples. This makes simple
+effects, such as a filter, a fade, or a change of volume over time. See
+[Extending GameKit](../extending/_index.md#change-sound-with-a-stream) for an
+example.

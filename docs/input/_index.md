@@ -72,6 +72,62 @@ Gesture events describe platform-recognized magnification, rotation, swipes,
 smart magnification, and panning. Prefer them over inventing gesture
 recognition from raw pointer input when native behavior is desired.
 
+## Gamepads
+
+The `input/gamepad` package reads game controllers. Its buttons, axes, and
+their numbering follow the gamepad API of GLFW, so the same code works with
+Xbox, PlayStation, and other controllers on every platform:
+
+| Platform | Backend |
+| --- | --- |
+| macOS | `input/gamepad/gamecontroller`, with rumble through Core Haptics |
+| Windows | `input/gamepad/xinput` |
+| Linux | `input/gamepad/evdev` |
+| Any | `input/gamepad/null`, with no gamepads, for tests |
+
+A window gives the gamepads that are connected now. Read their state once in
+each frame:
+
+```go
+for _, pad := range window.Gamepads() {
+	state := pad.State()
+	if state.Buttons[gamepad.ButtonA] == gamepad.Pressed {
+		jump()
+	}
+	steer(state.Axes[gamepad.AxisLeftX])
+}
+```
+
+- Buttons are positional: `ButtonA` is the bottom face button, which is Cross
+  on a PlayStation controller. `ButtonCross`, `ButtonCircle`, `ButtonSquare`,
+  and `ButtonTriangle` are aliases.
+- Axes go from -1 to 1. On the sticks, Y is positive down. The triggers rest
+  at -1 and go to 1 when fully pressed.
+- `State` is a value. Keep the State of the previous frame and compare it with
+  the new one to find presses and releases.
+- `pad.Rumble(low, high, duration)` turns the motors. It returns
+  `gamepad.ErrNotSupported` if the gamepad has no motors.
+- The state stays current while another application is active.
+- A connected or disconnected gamepad sends a device-change event with
+  `ui.DeviceGamepad`. Its device ID is the `ID` of the gamepad.
+
+A program without a window, such as a tool or a test, opens the gamepads
+directly:
+
+```go
+import (
+	"github.com/bluescreen10/gamekit/input/gamepad"
+	_ "github.com/bluescreen10/gamekit/input/gamepad/default"
+)
+
+input, err := gamepad.New(nil)
+if err != nil {
+	return err
+}
+defer input.Close()
+pads := input.Gamepads()
+```
+
 ## Device changes
 
 Device-change events report keyboards, pointers, touch devices, pens, and game

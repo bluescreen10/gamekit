@@ -15,10 +15,13 @@ audio playback.
 
 - Create native windows and controls with Cocoa, Win32, or GTK 4.
 - Receive portable keyboard, pointer, text, and scroll input.
+- Read gamepads with one button layout on every platform, with rumble.
 - Use one UI interface on all supported platforms.
 - Send graphics work to Vulkan 1.3 or Metal 4.
 - Use GPU addresses and a global bindless texture heap.
 - Play and mix sounds, music, and generated audio.
+- Extend it with your own packages: file decoders, drawing libraries, and
+  backends build on the public API.
 
 The GPU design follows Sebastian Aaltonen's
 [No Graphics API](https://www.sebastianaaltonen.com/blog/no-graphics-api)
@@ -104,6 +107,13 @@ go run ./examples/input
 go run ./examples/snake
 ```
 
+The music example plays an Ogg Vorbis file. It is a separate module, so that its
+decoder is not a dependency of GameKit. Run it from its directory:
+
+```sh
+cd examples/audio/music && go run .
+```
+
 Linux requires the GTK 4 development package.
 
 ## Packages
@@ -136,7 +146,9 @@ Linux requires the GTK 4 development package.
 | [`input/gamepad/null`](https://pkg.go.dev/github.com/bluescreen10/gamekit/input/gamepad/null) | Implements a backend without gamepads, for tests. |
 
 See the [API reference](https://pkg.go.dev/github.com/bluescreen10/gamekit) for
-all public types and functions.
+all public types and functions, and
+[Extending GameKit](https://game-kit.dev/latest/docs/extending/) to write your
+own libraries and backends.
 
 ## Test
 

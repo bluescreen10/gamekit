@@ -1,6 +1,6 @@
 ---
 title: Help and troubleshooting
-weight: 10
+weight: 11
 ---
 
 ## No UI backend is registered

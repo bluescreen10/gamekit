@@ -282,7 +282,7 @@ html.dark .highlight .chroma :is(.k, .kc, .kd, .kn, .kp, .kr) { font-weight: inh
 
 .gk-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 24px;
   padding-top: 4.5rem;
   padding-bottom: 4.5rem;
@@ -317,6 +317,7 @@ html.dark .highlight .chroma :is(.k, .kc, .kd, .kn, .kp, .kr) { font-weight: inh
 .gk-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .gk-platforms-section { padding-top: 5rem; padding-bottom: 5rem; }
+.gk-extend-section { padding-bottom: 0; }
 
 .gk-platforms {
   display: flex;

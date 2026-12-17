@@ -13,6 +13,7 @@ asset format.
 - Native application windows and utility windows.
 - Native controls through Cocoa on macOS, Win32 on Windows, and GTK on Linux.
 - Portable keyboard, text, pointer, touch, pen, and gesture input.
+- Gamepads with one button and axis layout on every platform, and rumble.
 - GPU rendering and compute through Vulkan and Metal.
 - Audio playback that mixes sounds, music, and generated audio.
 - Native dialogs and services such as the clipboard, notifications, menus,
@@ -25,8 +26,11 @@ The public API is divided by responsibility:
 
 - `ui` defines windows, controls, layout, events, and platform services.
 - `ui/default` selects the native UI backend for the current platform.
-- `keyboard` defines portable physical keys and keyboard state.
-- `pointer` defines portable pointer buttons and pointer modes.
+- `input/keyboard` defines portable physical keys and keyboard state.
+- `input/pointer` defines portable pointer buttons and pointer modes.
+- `input/gamepad` reads gamepads, with or without a window;
+  `input/gamepad/default` selects the gamepad backend for the current
+  platform.
 - `gpu` defines the backend-neutral rendering hardware interface.
 - `gpu/vulkan` and `gpu/metal` provide the GPU implementations.
 - `audio` plays and mixes sound; `audio/default` selects the audio backend for
@@ -54,6 +58,10 @@ GameKit exposes explicit lifetimes, event polling, command recording, GPU
 synchronization, and native platform behavior. Applications remain responsible
 for their update loop, renderer architecture, application state, and asset
 pipeline.
+
+Features above this level, such as file decoders, 2D drawing, and text, go in
+separate packages that use the public API. See
+[Extending GameKit](../extending/_index.md).
 
 Continue with [Getting started](../getting-started/_index.md) to create a window and a
 small native UI.
