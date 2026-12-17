@@ -1,0 +1,4 @@
+# The examples are programs to run and look at, not library code, so they do
+# not count toward coverage.
+ignore:
+  - "examples"

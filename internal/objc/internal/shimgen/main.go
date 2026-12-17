@@ -68,9 +68,10 @@ r:r r:oro
 // implementations are the shapes of the methods that Go implements.
 const implementations = `
 v: v:o v:oo v:ooo v:r v:s v:ro v:oro v:roooo v:rooooo v:on v:onn
-b: b:u b:o b:oo b:ooo b:ono
+b: b:u b:o b:oo b:ooo b:ono b:do
 o: o:o o:oo o:ooo o:no o:p
 d:odo
+f:
 s:
 r:r r:o r:oro r:no
 n:

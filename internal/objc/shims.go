@@ -613,6 +613,14 @@ func gkObjCIMPBONO(self, cmd C.uintptr_t, a0 C.uintptr_t, a1 C.NSRange, a2 C.uin
 	return 0
 }
 
+//export gkObjCIMPBDO
+func gkObjCIMPBDO(self, cmd C.uintptr_t, a0 C.double, a1 C.uintptr_t) C.schar {
+	if implementation(ID(self), Sel(cmd)).(func(ID, float64, uintptr) bool)(ID(self), float64(a0), uintptr(a1)) {
+		return 1
+	}
+	return 0
+}
+
 //export gkObjCIMPO
 func gkObjCIMPO(self, cmd C.uintptr_t) C.uintptr_t {
 	return C.uintptr_t(implementation(ID(self), Sel(cmd)).(func(ID) uintptr)(ID(self)))
@@ -646,6 +654,11 @@ func gkObjCIMPOP(self, cmd C.uintptr_t, a0 C.CGPoint) C.uintptr_t {
 //export gkObjCIMPDODO
 func gkObjCIMPDODO(self, cmd C.uintptr_t, a0 C.uintptr_t, a1 C.double, a2 C.uintptr_t) C.double {
 	return C.double(implementation(ID(self), Sel(cmd)).(func(ID, uintptr, float64, uintptr) float64)(ID(self), uintptr(a0), float64(a1), uintptr(a2)))
+}
+
+//export gkObjCIMPF
+func gkObjCIMPF(self, cmd C.uintptr_t) C.float {
+	return C.float(implementation(ID(self), Sel(cmd)).(func(ID) float32)(ID(self)))
 }
 
 //export gkObjCIMPS
@@ -734,6 +747,9 @@ var implementationShapes = map[string]func() uintptr{
 	"b:ono": func() uintptr {
 		return uintptr(C.gk_imp_b_ono())
 	},
+	"b:do": func() uintptr {
+		return uintptr(C.gk_imp_b_do())
+	},
 	"o:": func() uintptr {
 		return uintptr(C.gk_imp_o())
 	},
@@ -754,6 +770,9 @@ var implementationShapes = map[string]func() uintptr{
 	},
 	"d:odo": func() uintptr {
 		return uintptr(C.gk_imp_d_odo())
+	},
+	"f:": func() uintptr {
+		return uintptr(C.gk_imp_f())
 	},
 	"s:": func() uintptr {
 		return uintptr(C.gk_imp_s())

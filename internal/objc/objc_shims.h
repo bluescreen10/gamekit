@@ -627,6 +627,11 @@ static inline uintptr_t gk_imp_b_ono(void) {
     return (uintptr_t)gkObjCIMPBONO;
 }
 
+extern signed char gkObjCIMPBDO(uintptr_t, uintptr_t, double, uintptr_t);
+static inline uintptr_t gk_imp_b_do(void) {
+    return (uintptr_t)gkObjCIMPBDO;
+}
+
 extern uintptr_t gkObjCIMPO(uintptr_t, uintptr_t);
 static inline uintptr_t gk_imp_o(void) {
     return (uintptr_t)gkObjCIMPO;
@@ -660,6 +665,11 @@ static inline uintptr_t gk_imp_o_p(void) {
 extern double gkObjCIMPDODO(uintptr_t, uintptr_t, uintptr_t, double, uintptr_t);
 static inline uintptr_t gk_imp_d_odo(void) {
     return (uintptr_t)gkObjCIMPDODO;
+}
+
+extern float gkObjCIMPF(uintptr_t, uintptr_t);
+static inline uintptr_t gk_imp_f(void) {
+    return (uintptr_t)gkObjCIMPF;
 }
 
 extern CGSize gkObjCIMPS(uintptr_t, uintptr_t);

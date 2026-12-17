@@ -25,11 +25,15 @@ var gamepads struct {
 	known map[int]string
 }
 
+// gamepadConfig selects the backend of the shared gamepad input. It is nil,
+// the platform default, except in tests.
+var gamepadConfig *gamepad.Config
+
 // openGamepads opens the shared gamepad input and returns it, or nil when the
 // platform has no gamepad backend.
 func openGamepads() *gamepad.Input {
 	gamepads.once.Do(func() {
-		input, err := gamepad.New(nil)
+		input, err := gamepad.New(gamepadConfig)
 		if err != nil {
 			return
 		}
