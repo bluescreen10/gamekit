@@ -49,8 +49,10 @@ var appObserverClass = sync.OnceValue(func() id {
 		objc.Method{Selector: "device:", Shape: "v:o", Function: func(_ id, notification uintptr) {
 			name := nsString{nsObject{id(objc.SendO(id(notification), selName))}}
 			device := id(objc.SendO(id(notification), selObject))
-			event := ui.DeviceChangeEvent{Kind: ui.DeviceGamepad, DeviceID: int(objc.SendO(device, selHash) & 0x7fffffff)}
-			fallback := "Controller"
+			// Gamepads are not here: package component reports them on every
+			// platform from package gamepad.
+			event := ui.DeviceChangeEvent{DeviceID: int(objc.SendO(device, selHash) & 0x7fffffff)}
+			var fallback string
 			switch {
 			case name.isEqualToString(constantString("GCKeyboardDidConnectNotification")):
 				event.Kind, event.Connected, fallback = ui.DeviceKeyboard, true, "Keyboard"
@@ -58,10 +60,8 @@ var appObserverClass = sync.OnceValue(func() id {
 				event.Kind, fallback = ui.DeviceKeyboard, "Keyboard"
 			case name.isEqualToString(constantString("GCMouseDidConnectNotification")):
 				event.Kind, event.Connected, fallback = ui.DevicePointer, true, "Mouse"
-			case name.isEqualToString(constantString("GCMouseDidDisconnectNotification")):
-				event.Kind, fallback = ui.DevicePointer, "Mouse"
 			default:
-				event.Connected = name.isEqualToString(constantString("GCControllerDidConnectNotification"))
+				event.Kind, fallback = ui.DevicePointer, "Mouse"
 			}
 			event.Name = nsString{nsObject{id(objc.SendO(device, selVendorName))}}.goString()
 			if event.Name == "" {
@@ -120,8 +120,7 @@ func (platform) SetAppReceiver(receiver component.EventReceiver) {
 		selAddObserverSelectorNameObject, uintptr(appObserver), uintptr(selPreferences),
 		uintptr(newString("AppleInterfaceThemeChangedNotification").id), 0)
 	observe(center, "device:", "GCKeyboardDidConnectNotification", "GCKeyboardDidDisconnectNotification",
-		"GCMouseDidConnectNotification", "GCMouseDidDisconnectNotification", "GCControllerDidConnectNotification",
-		"GCControllerDidDisconnectNotification")
+		"GCMouseDidConnectNotification", "GCMouseDidDisconnectNotification")
 	app := sharedApplication()
 	if delegate := id(objc.SendO(app.id, selDelegate)); delegate != appObserver {
 		(nsObject{delegate}).retain()

@@ -3,8 +3,8 @@ package component
 import (
 	"sync"
 
-	"github.com/bluescreen10/gamekit/keyboard"
-	"github.com/bluescreen10/gamekit/pointer"
+	"github.com/bluescreen10/gamekit/input/keyboard"
+	"github.com/bluescreen10/gamekit/input/pointer"
 	"github.com/bluescreen10/gamekit/ui"
 )
 

@@ -3,8 +3,8 @@
 package window
 
 import (
-	"github.com/bluescreen10/gamekit/keyboard"
-	"github.com/bluescreen10/gamekit/pointer"
+	"github.com/bluescreen10/gamekit/input/keyboard"
+	"github.com/bluescreen10/gamekit/input/pointer"
 )
 
 // Callback types and registration exist on every platform so that code compiles

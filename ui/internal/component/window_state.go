@@ -7,8 +7,8 @@ import (
 	"math"
 	"sync"
 
-	"github.com/bluescreen10/gamekit/keyboard"
-	"github.com/bluescreen10/gamekit/pointer"
+	"github.com/bluescreen10/gamekit/input/keyboard"
+	"github.com/bluescreen10/gamekit/input/pointer"
 	"github.com/bluescreen10/gamekit/ui"
 	"github.com/bluescreen10/gamekit/ui/internal/unsupported"
 )
@@ -434,8 +434,10 @@ func (w *Window) OnGesture(handler ui.GestureHandler) ui.Unsubscribe {
 	return subscribe(&w.events.gestures, handler, handler == nil)
 }
 
-// OnDeviceChange implements ui.Window.OnDeviceChange.
+// OnDeviceChange implements ui.Window.OnDeviceChange. It opens the shared
+// gamepad input, so that gamepads report their connections.
 func (w *Window) OnDeviceChange(handler ui.DeviceChangeHandler) ui.Unsubscribe {
+	openGamepads()
 	return subscribe(&w.events.devices, handler, handler == nil)
 }
 

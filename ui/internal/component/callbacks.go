@@ -1,8 +1,8 @@
 package component
 
 import (
-	"github.com/bluescreen10/gamekit/keyboard"
-	"github.com/bluescreen10/gamekit/pointer"
+	"github.com/bluescreen10/gamekit/input/keyboard"
+	"github.com/bluescreen10/gamekit/input/pointer"
 )
 
 // Event callbacks, in the shape of GLFW. Register one for each window.

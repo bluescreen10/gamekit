@@ -259,6 +259,14 @@ static inline uintptr_t gk_send_o_ou(gk_obj o, gk_sel s, uintptr_t a0, void * a1
     return ((uintptr_t (*)(id, SEL, uintptr_t, void *))objc_msgSend)((id)o, (SEL)s, a0, a1);
 }
 
+static inline uintptr_t gk_send_o_of(gk_obj o, gk_sel s, uintptr_t a0, float a1) {
+    return ((uintptr_t (*)(id, SEL, uintptr_t, float))objc_msgSend)((id)o, (SEL)s, a0, a1);
+}
+
+static inline uintptr_t gk_send_o_oodd(gk_obj o, gk_sel s, uintptr_t a0, uintptr_t a1, double a2, double a3) {
+    return ((uintptr_t (*)(id, SEL, uintptr_t, uintptr_t, double, double))objc_msgSend)((id)o, (SEL)s, a0, a1, a2, a3);
+}
+
 static inline int gk_send_b(gk_obj o, gk_sel s) {
     return ((BOOL (*)(id, SEL))objc_msgSend)((id)o, (SEL)s);
 }

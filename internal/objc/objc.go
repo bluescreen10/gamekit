@@ -222,6 +222,13 @@ func SendOCatching(object ID, selector Sel) uintptr {
 	return uintptr(C.gk_send_o_catching(C.gk_obj(object), C.gk_sel(selector)))
 }
 
+// SendBDOCatching sends a message that takes a float64 and an object and
+// returns a BOOL. It returns false when the method raises an Objective-C
+// exception.
+func SendBDOCatching(object ID, selector Sel, a float64, b uintptr) bool {
+	return C.gk_send_b_do_catching(C.gk_obj(object), C.gk_sel(selector), C.double(a), C.gk_obj(b)) != 0
+}
+
 // Symbol returns the address of a symbol of the loaded libraries, such as a
 // C function, or 0.
 func Symbol(name string) uintptr {

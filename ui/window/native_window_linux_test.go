@@ -9,7 +9,7 @@ import (
 
 	"github.com/bluescreen10/gamekit/gpu"
 	"github.com/bluescreen10/gamekit/gpu/vulkan"
-	"github.com/bluescreen10/gamekit/keyboard"
+	"github.com/bluescreen10/gamekit/input/keyboard"
 	"github.com/bluescreen10/gamekit/ui/window"
 )
 

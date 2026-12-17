@@ -5,7 +5,7 @@ package gtk_test
 import (
 	"testing"
 
-	"github.com/bluescreen10/gamekit/pointer"
+	"github.com/bluescreen10/gamekit/input/pointer"
 	"github.com/bluescreen10/gamekit/ui/gtk"
 )
 

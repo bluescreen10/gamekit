@@ -2,7 +2,7 @@
 
 package cocoa
 
-import "github.com/bluescreen10/gamekit/keyboard"
+import "github.com/bluescreen10/gamekit/input/keyboard"
 
 // macKeys are the keys of the virtual key codes of a Mac keyboard.
 var macKeys = map[int]keyboard.Key{

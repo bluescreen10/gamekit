@@ -270,6 +270,14 @@ func SendOOU(object ID, selector Sel, a0 uintptr, a1 unsafe.Pointer) uintptr {
 	return uintptr(C.gk_send_o_ou(C.gk_obj(object), C.gk_sel(selector), C.uintptr_t(a0), a1))
 }
 
+func SendOOF(object ID, selector Sel, a0 uintptr, a1 float32) uintptr {
+	return uintptr(C.gk_send_o_of(C.gk_obj(object), C.gk_sel(selector), C.uintptr_t(a0), C.float(a1)))
+}
+
+func SendOOODD(object ID, selector Sel, a0 uintptr, a1 uintptr, a2 float64, a3 float64) uintptr {
+	return uintptr(C.gk_send_o_oodd(C.gk_obj(object), C.gk_sel(selector), C.uintptr_t(a0), C.uintptr_t(a1), C.double(a2), C.double(a3)))
+}
+
 func SendB(object ID, selector Sel) bool {
 	return C.gk_send_b(C.gk_obj(object), C.gk_sel(selector)) != 0
 }

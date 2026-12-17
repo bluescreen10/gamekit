@@ -1,8 +1,9 @@
 package ui
 
 import (
-	"github.com/bluescreen10/gamekit/keyboard"
-	"github.com/bluescreen10/gamekit/pointer"
+	"github.com/bluescreen10/gamekit/input/gamepad"
+	"github.com/bluescreen10/gamekit/input/keyboard"
+	"github.com/bluescreen10/gamekit/input/pointer"
 )
 
 // KeyEvent is one physical-key transition. Scancode is platform-specific and
@@ -114,8 +115,8 @@ type KeyInput interface {
 	OnText(handler TextHandler) Unsubscribe
 }
 
-// Input provides polling and event callbacks for keyboard and pointing
-// devices across a whole window.
+// Input provides polling and event callbacks for keyboards, pointing devices
+// and gamepads across a whole window.
 type Input interface {
 	PointerInput
 
@@ -143,8 +144,14 @@ type Input interface {
 	// OnGesture receives trackpad and touch gestures.
 	OnGesture(handler GestureHandler) Unsubscribe
 
-	// OnDeviceChange receives input devices that connect or disconnect.
+	// OnDeviceChange receives input devices that connect or disconnect. A
+	// gamepad has the same DeviceID as its gamepad.Gamepad.ID.
 	OnDeviceChange(handler DeviceChangeHandler) Unsubscribe
+
+	// Gamepads returns the gamepads that are connected now. All windows of
+	// the application return the same gamepads. The state of a gamepad stays
+	// current while another application is active.
+	Gamepads() []gamepad.Gamepad
 }
 
 // PointerMoveEvent reports pointer motion in logical pixels from the surface's
