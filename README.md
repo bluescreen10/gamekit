@@ -100,6 +100,8 @@ go run ./examples/ui/calculator
 go run ./examples/gpu/triangle
 go run ./examples/ui/widget_gallery
 go run ./examples/audio/tone
+go run ./examples/input
+go run ./examples/snake
 ```
 
 Linux requires the GTK 4 development package.
@@ -124,8 +126,14 @@ Linux requires the GTK 4 development package.
 | [`ui/win32`](https://pkg.go.dev/github.com/bluescreen10/gamekit/ui/win32) | Implements Win32 windows and native controls on Windows. |
 | [`ui/window`](https://pkg.go.dev/github.com/bluescreen10/gamekit/ui/window) | Implements basic X11 windows. |
 | [`ui/gtk`](https://pkg.go.dev/github.com/bluescreen10/gamekit/ui/gtk) | Implements GTK 4 controls on Linux. |
-| [`keyboard`](https://pkg.go.dev/github.com/bluescreen10/gamekit/keyboard) | Defines portable keys and keyboard events. |
-| [`pointer`](https://pkg.go.dev/github.com/bluescreen10/gamekit/pointer) | Defines portable pointer buttons and actions. |
+| [`input/keyboard`](https://pkg.go.dev/github.com/bluescreen10/gamekit/input/keyboard) | Defines portable keys and keyboard events. |
+| [`input/pointer`](https://pkg.go.dev/github.com/bluescreen10/gamekit/input/pointer) | Defines portable pointer buttons and actions. |
+| [`input/gamepad`](https://pkg.go.dev/github.com/bluescreen10/gamekit/input/gamepad) | Reads gamepads with the GLFW gamepad layout, without a window. |
+| [`input/gamepad/default`](https://pkg.go.dev/github.com/bluescreen10/gamekit/input/gamepad/default) | Registers the default gamepad backend for the target platform. |
+| [`input/gamepad/gamecontroller`](https://pkg.go.dev/github.com/bluescreen10/gamekit/input/gamepad/gamecontroller) | Implements the GameController backend on macOS, with rumble through Core Haptics. |
+| [`input/gamepad/xinput`](https://pkg.go.dev/github.com/bluescreen10/gamekit/input/gamepad/xinput) | Implements the XInput backend on Windows. |
+| [`input/gamepad/evdev`](https://pkg.go.dev/github.com/bluescreen10/gamekit/input/gamepad/evdev) | Implements the evdev backend on Linux. |
+| [`input/gamepad/null`](https://pkg.go.dev/github.com/bluescreen10/gamekit/input/gamepad/null) | Implements a backend without gamepads, for tests. |
 
 See the [API reference](https://pkg.go.dev/github.com/bluescreen10/gamekit) for
 all public types and functions.

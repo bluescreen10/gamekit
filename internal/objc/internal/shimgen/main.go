@@ -44,7 +44,7 @@ const sends = `
 v: v:o v:oo v:ooo v:oooo v:d v:dd v:do v:oon v:fo v:r v:ro v:rrodoo v:roo v:p v:po v:s v:n v:e v:ttt
 v:c v:fff v:mm v:om v:ooogmooog v:ooogmoooo v:oooomooog v:ooooo v:oooooooo v:uoo v:uu v:w v:x
 o: o:o o:oo o:ooo o:oou o:oooo o:ooooo o:d o:dd o:ddd o:dddd o:od o:oood o:do o:doo o:uo o:uuo o:uoo o:opodooooo
-o:uoooooooooo o:r o:ro o:rdd o:rooo o:p o:op o:s o:n o:oonn o:ou
+o:uoooooooooo o:r o:ro o:rdd o:rooo o:p o:op o:s o:n o:oonn o:ou o:of o:oodd
 b: b:o b:ou b:oo b:opo
 d:
 f:
@@ -68,9 +68,10 @@ r:r r:oro
 // implementations are the shapes of the methods that Go implements.
 const implementations = `
 v: v:o v:oo v:ooo v:r v:s v:ro v:oro v:roooo v:rooooo v:on v:onn
-b: b:u b:o b:oo b:ooo b:ono
+b: b:u b:o b:oo b:ooo b:ono b:do
 o: o:o o:oo o:ooo o:no o:p
 d:odo
+f:
 s:
 r:r r:o r:oro r:no
 n:

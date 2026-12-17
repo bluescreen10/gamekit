@@ -2,7 +2,9 @@ package ui_test
 
 import (
 	"errors"
+	"fmt"
 
+	"github.com/bluescreen10/gamekit/input/gamepad"
 	"github.com/bluescreen10/gamekit/ui"
 )
 
@@ -36,6 +38,37 @@ func checkExpectedInput(r *recorder, window ui.Window) {
 			}
 			unsubscribe()
 			unsubscribe()
+		}
+		return nil
+	})
+
+	r.check("input/complete/gamepads", func() error {
+		// A test machine usually has no gamepad, so the check needs none.
+		// With a gamepad, it checks the state of each one.
+		for _, pad := range window.Gamepads() {
+			if pad.Name() == "" {
+				return fmt.Errorf("gamepad %d has no name", pad.ID())
+			}
+			state := pad.State()
+			for axis, value := range state.Axes {
+				if value < -1 || value > 1 {
+					return fmt.Errorf("gamepad %q axis %d is %v, outside -1 through 1", pad.Name(), axis, value)
+				}
+			}
+			for button, action := range state.Buttons {
+				if action != gamepad.Released && action != gamepad.Pressed {
+					return fmt.Errorf("gamepad %q button %d has action %d", pad.Name(), button, action)
+				}
+			}
+			err := pad.Rumble(0, 0, 0)
+			if err != nil && !errors.Is(err, gamepad.ErrNotSupported) {
+				return fmt.Errorf("gamepad %q: stop rumble: %w", pad.Name(), err)
+			}
+		}
+		first := window.Gamepads()
+		second := window.Gamepads()
+		if len(first) != len(second) {
+			return fmt.Errorf("two calls of Gamepads returned %d and %d gamepads", len(first), len(second))
 		}
 		return nil
 	})

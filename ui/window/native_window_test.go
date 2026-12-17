@@ -3,7 +3,7 @@ package window_test
 import (
 	"testing"
 
-	"github.com/bluescreen10/gamekit/keyboard"
+	"github.com/bluescreen10/gamekit/input/keyboard"
 	"github.com/bluescreen10/gamekit/ui/window"
 )
 

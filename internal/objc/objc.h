@@ -74,6 +74,17 @@ static inline gk_obj gk_send_o_catching(gk_obj object, gk_sel selector) {
     }
 }
 
+// gk_send_b_do_catching sends a message that takes a double and an object
+// and returns a BOOL, and returns NO when the method raises an exception.
+static inline int gk_send_b_do_catching(gk_obj object, gk_sel selector, double a, gk_obj b) {
+    @try {
+        return ((BOOL(*)(id, SEL, double, id))objc_msgSend)((id)object, (SEL)selector, a, (id)b);
+    } @catch (NSException *exception) {
+        (void)exception;
+        return 0;
+    }
+}
+
 static inline gk_obj gk_superclass(gk_obj class) {
     return (gk_obj)class_getSuperclass((Class)class);
 }

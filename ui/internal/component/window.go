@@ -6,8 +6,8 @@ import (
 	"unsafe"
 
 	"github.com/bluescreen10/gamekit/gpu"
-	"github.com/bluescreen10/gamekit/keyboard"
-	"github.com/bluescreen10/gamekit/pointer"
+	"github.com/bluescreen10/gamekit/input/keyboard"
+	"github.com/bluescreen10/gamekit/input/pointer"
 	"github.com/bluescreen10/gamekit/ui"
 )
 
@@ -219,6 +219,7 @@ func (w *Window) PollEvents() {
 		native.Poll()
 	}
 	pollClipboard()
+	pollGamepads()
 	if w.content != nil {
 		bounds := ui.Rect{Size: w.Size()}
 		if w.content.Bounds() != bounds {

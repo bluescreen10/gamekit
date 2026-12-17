@@ -4,7 +4,7 @@ package pointerstate
 import (
 	"sync"
 
-	"github.com/bluescreen10/gamekit/pointer"
+	"github.com/bluescreen10/gamekit/input/pointer"
 	"github.com/bluescreen10/gamekit/ui"
 )
 

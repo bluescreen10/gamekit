@@ -7,7 +7,7 @@ package window
 */
 import "C"
 
-import "github.com/bluescreen10/gamekit/pointer"
+import "github.com/bluescreen10/gamekit/input/pointer"
 
 // ScrollOffset returns the scroll offsets accumulated since the window was created.
 //

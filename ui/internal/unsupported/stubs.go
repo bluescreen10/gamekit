@@ -3,6 +3,7 @@ package unsupported
 import (
 	"context"
 
+	"github.com/bluescreen10/gamekit/input/gamepad"
 	"github.com/bluescreen10/gamekit/ui"
 )
 
@@ -508,6 +509,11 @@ func (Window) OnFocus(_ ui.FocusHandler) (_ ui.Unsubscribe) {
 
 func (Window) OnGesture(_ ui.GestureHandler) (_ ui.Unsubscribe) {
 	Panic("ui.Window.OnGesture")
+	return
+}
+
+func (Window) Gamepads() (_ []gamepad.Gamepad) {
+	Panic("ui.Window.Gamepads")
 	return
 }
 
