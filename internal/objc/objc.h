@@ -106,12 +106,15 @@ static inline int gk_add_protocol(gk_obj class, const char *name) {
     return protocol ? class_addProtocol((Class)class, protocol) : 0;
 }
 
-static inline void *gk_autorelease_pool_push(void) {
-    return objc_autoreleasePoolPush();
+// The result of a push is a token, not always an address: for an empty pool it
+// can be 0x1. It crosses as a uintptr_t, because Go stops the program if it
+// finds an invalid pointer on a stack that it moves.
+static inline uintptr_t gk_autorelease_pool_push(void) {
+    return (uintptr_t)objc_autoreleasePoolPush();
 }
 
-static inline void gk_autorelease_pool_pop(void *pool) {
-    objc_autoreleasePoolPop(pool);
+static inline void gk_autorelease_pool_pop(uintptr_t pool) {
+    objc_autoreleasePoolPop((void *)pool);
 }
 
 // gk_symbol returns the address of a symbol of the loaded libraries, such as
