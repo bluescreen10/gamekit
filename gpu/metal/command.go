@@ -603,6 +603,56 @@ func (c *command) CopyBuffer(dst, src gpu.Buffer, dstOffset, srcOffset, size uin
 	c.computeEncoder().copyFromBufferSourceOffsetToBufferDestinationOffsetSize(s.mtlBuffer, uint(srcOffset), d.mtlBuffer, uint(dstOffset), uint(size))
 }
 
+// texelBlock is the smallest unit that a texture copy moves: one texel, or one block of
+// a compressed format.
+type texelBlock struct {
+	width, height uint64
+	bytes         uint64
+}
+
+// texelBlockOf returns the block of format. It panics if a copy of format is not
+// supported, because a wrong size corrupts the texture with no error.
+func texelBlockOf(format mtlPixelFormat) texelBlock {
+	switch format {
+	case mtlPixelFormatR8Unorm, mtlPixelFormatR8Snorm, mtlPixelFormatR8Uint, mtlPixelFormatR8Sint:
+		return texelBlock{width: 1, height: 1, bytes: 1}
+	case mtlPixelFormatRG8Unorm, mtlPixelFormatRG8Snorm, mtlPixelFormatRG8Uint, mtlPixelFormatRG8Sint,
+		mtlPixelFormatR16Unorm, mtlPixelFormatR16Snorm, mtlPixelFormatR16Uint, mtlPixelFormatR16Sint,
+		mtlPixelFormatR16Float, mtlPixelFormatDepth16Unorm:
+		return texelBlock{width: 1, height: 1, bytes: 2}
+	case mtlPixelFormatRGBA8Unorm, mtlPixelFormatRGBA8Unorm_sRGB, mtlPixelFormatBGRA8Unorm, mtlPixelFormatBGRA8Unorm_sRGB,
+		mtlPixelFormatRGBA8Snorm, mtlPixelFormatRGBA8Uint, mtlPixelFormatRGBA8Sint,
+		mtlPixelFormatRG16Unorm, mtlPixelFormatRG16Snorm, mtlPixelFormatRG16Uint, mtlPixelFormatRG16Sint, mtlPixelFormatRG16Float,
+		mtlPixelFormatR32Uint, mtlPixelFormatR32Sint, mtlPixelFormatR32Float, mtlPixelFormatDepth32Float,
+		mtlPixelFormatRGB10A2Unorm, mtlPixelFormatRGB10A2Uint, mtlPixelFormatRG11B10Float, mtlPixelFormatRGB9E5Float:
+		return texelBlock{width: 1, height: 1, bytes: 4}
+	case mtlPixelFormatRGBA16Unorm, mtlPixelFormatRGBA16Snorm, mtlPixelFormatRGBA16Uint, mtlPixelFormatRGBA16Sint, mtlPixelFormatRGBA16Float,
+		mtlPixelFormatRG32Uint, mtlPixelFormatRG32Sint, mtlPixelFormatRG32Float:
+		return texelBlock{width: 1, height: 1, bytes: 8}
+	case mtlPixelFormatRGBA32Uint, mtlPixelFormatRGBA32Sint, mtlPixelFormatRGBA32Float:
+		return texelBlock{width: 1, height: 1, bytes: 16}
+
+	case mtlPixelFormatBC1_RGBA, mtlPixelFormatBC1_RGBA_sRGB, mtlPixelFormatBC4_RUnorm, mtlPixelFormatBC4_RSnorm:
+		return texelBlock{width: 4, height: 4, bytes: 8}
+	case mtlPixelFormatBC3_RGBA, mtlPixelFormatBC3_RGBA_sRGB, mtlPixelFormatBC5_RGUnorm, mtlPixelFormatBC5_RGSnorm,
+		mtlPixelFormatBC6H_RGBFloat, mtlPixelFormatBC6H_RGBUfloat, mtlPixelFormatBC7_RGBAUnorm, mtlPixelFormatBC7_RGBAUnorm_sRGB,
+		mtlPixelFormatASTC_4x4_LDR, mtlPixelFormatASTC_4x4_sRGB:
+		return texelBlock{width: 4, height: 4, bytes: 16}
+	case mtlPixelFormatASTC_5x5_LDR, mtlPixelFormatASTC_5x5_sRGB:
+		return texelBlock{width: 5, height: 5, bytes: 16}
+	case mtlPixelFormatASTC_6x6_LDR, mtlPixelFormatASTC_6x6_sRGB:
+		return texelBlock{width: 6, height: 6, bytes: 16}
+	case mtlPixelFormatASTC_8x8_LDR, mtlPixelFormatASTC_8x8_sRGB:
+		return texelBlock{width: 8, height: 8, bytes: 16}
+	case mtlPixelFormatASTC_10x10_LDR, mtlPixelFormatASTC_10x10_sRGB:
+		return texelBlock{width: 10, height: 10, bytes: 16}
+	case mtlPixelFormatASTC_12x12_LDR, mtlPixelFormatASTC_12x12_sRGB:
+		return texelBlock{width: 12, height: 12, bytes: 16}
+	}
+
+	panic("gpu/metal: texture copy does not support this format")
+}
+
 func (c *command) copyTexture(image gpu.Texture, mip, layer uint32, transferBuffer gpu.Buffer, offset uint64, upload bool) {
 	c.ready()
 	c.outside()
@@ -613,32 +663,21 @@ func (c *command) copyTexture(image gpu.Texture, mip, layer uint32, transferBuff
 	check(uint64(mip) < t.mips && t.samples == 1, "invalid copy mip or multisampled texture")
 	check(uint64(layer) < t.layers, "copy layer out of bounds")
 
-	var bytes uint64
-	switch t.format {
-	case mtlPixelFormatR8Unorm:
-		bytes = 1
-	case mtlPixelFormatRG8Unorm:
-		bytes = 2
-	case mtlPixelFormatRGBA16Float:
-		bytes = 8
-	case mtlPixelFormatRGBA32Float:
-		bytes = 16
-	default:
-		bytes = 4
-	}
-
+	block := texelBlockOf(t.format)
 	w, h, d := max(t.width>>mip, 1), max(t.height>>mip, 1), max(t.depth>>mip, 1)
-	row := w * bytes
-	img := row * h
+	row := (w + block.width - 1) / block.width * block.bytes
+	rows := (h + block.height - 1) / block.height
+	img := row * rows
 	check(offset <= buf.size && img*d <= buf.size-offset, "texture copy buffer too small")
 
-	// One row per blit permits tightly packed RHI buffers without Metal row-pitch padding.
+	// One row of blocks per blit permits tightly packed RHI buffers without Metal row-pitch padding.
 	e := c.computeEncoder()
-	line := [3]uint{uint(w), 1, 1}
 	for z := range d {
-		for y := range h {
-			at := uint(offset + z*img + y*row)
+		for r := range rows {
+			at := uint(offset + z*img + r*row)
+			y := r * block.height
 			origin := [3]uint{0, uint(y), uint(z)}
+			line := [3]uint{uint(w), uint(min(block.height, h-y)), 1}
 
 			if upload {
 				e.copyFromBufferSourceOffsetSourceBytesPerRowSourceBytesPerImageSourceSizeToTextureDestinationSliceDestinationLevelDestinationOrigin(buf.mtlBuffer, at, uint(row), uint(row), line, t.mtlTexture, uint(layer), uint(mip), origin)

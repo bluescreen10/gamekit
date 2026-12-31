@@ -65,6 +65,10 @@ func TestTextureFormatCopies(t *testing.T) {
 		{"BGRA8-sRGB", gpu.FormatBGRA8Srgb, 4},
 		{"RGBA16F", gpu.FormatRGBA16F, 8},
 		{"RGBA32F", gpu.FormatRGBA32F, 16},
+		{"R16F", gpu.FormatR16F, 2},
+		{"R8-uint", gpu.FormatR8Uint, 1},
+		{"RG32F", gpu.FormatRG32F, 8},
+		{"RGBA16", gpu.FormatRGBA16Unorm, 8},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if !slices.Contains(b.SupportedFormats(), tc.format) {
