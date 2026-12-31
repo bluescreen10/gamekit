@@ -36,6 +36,9 @@ such as `KeyA` does not always produce the character `a`.
 several stages. An editor should display marked text during composition and
 commit only the final result.
 
+On macOS, a held letter key repeats in a window and in a canvas. In a native text
+field, it opens the menu of accented letters, as in other Mac applications.
+
 ## Pointer input
 
 Pointer events cover mouse, trackpad, trackball, stylus-emulated pointer, and

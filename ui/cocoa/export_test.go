@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"sync"
 
 	"github.com/bluescreen10/gamekit/internal/objc"
 	"github.com/bluescreen10/gamekit/ui"
@@ -16,6 +17,74 @@ import (
 func CanBecomeKey(window ui.Window) bool {
 	native, ok := window.(*component.Window)
 	return ok && component.CanBecomeKey(native)
+}
+
+// KeyDown is a key press that a test sends to the content view of a window.
+type KeyDown struct {
+	Characters string
+	IsRepeat   bool
+	// IsCommandHeld is true if the user holds the Command key.
+	IsCommandHeld bool
+	// MarkedText is the text that an input method composes during the press.
+	MarkedText string
+}
+
+// keyDownEventClass is GKTestKeyDownEvent, which has the methods of NSEvent that
+// the content view uses. Its bound value is a KeyDown.
+var keyDownEventClass = sync.OnceValue(func() id {
+	return objc.DefineClass("GKTestKeyDownEvent", "NSObject", nil,
+		objc.Method{Selector: "isARepeat", Shape: "b:", Function: func(self id) bool {
+			return objc.Bound(self).(KeyDown).IsRepeat
+		}},
+		objc.Method{Selector: "characters", Shape: "o:", Function: func(self id) uintptr {
+			return uintptr(newString(objc.Bound(self).(KeyDown).Characters).id)
+		}},
+		objc.Method{Selector: "modifierFlags", Shape: "o:", Function: func(self id) uintptr {
+			if objc.Bound(self).(KeyDown).IsCommandHeld {
+				return nsEventModifierFlagCommand
+			}
+			return 0
+		}},
+	)
+})
+
+// interpretedKeyDowns counts the key presses that a GKTestContentView sent to the
+// input system.
+var interpretedKeyDowns int
+
+// testContentViewClass is GKTestContentView, a content view that counts the key
+// presses for the input system and does not send them.
+var testContentViewClass = sync.OnceValue(func() id {
+	contentViewClass()
+	return objc.DefineClass("GKTestContentView", "GKContentView", nil,
+		objc.Method{Selector: "interpretKeyEvents:", Shape: "v:o", Function: func(id, uintptr) {
+			interpretedKeyDowns++
+		}},
+	)
+})
+
+// SendKeyDown sends a key press to a content view of a window. It reports whether
+// the view gave the press to the input system, which can open the accent menu.
+func SendKeyDown(window ui.Window, keyDown KeyDown) (isInterpreted bool) {
+	win := component.NativeWindowOf(window.(*component.Window)).(*nativeWindow)
+	defer objc.AutoreleasePool()()
+	view := newObject(testContentViewClass())
+	defer (nsObject{view}).release()
+	objc.SendVO(win.window.contentView().id, selAddSubview, uintptr(view))
+	defer objc.SendV(view, selRemoveFromSuperview)
+
+	event := newObject(keyDownEventClass())
+	defer (nsObject{event}).release()
+	objc.Bind(event, keyDown)
+	defer objc.Unbind(event)
+
+	win.markedText = keyDown.MarkedText
+	defer func() {
+		win.markedText = ""
+	}()
+	before := interpretedKeyDowns
+	objc.SendVO(view, objc.Selector("keyDown:"), uintptr(event))
+	return interpretedKeyDowns > before
 }
 
 // Snapshot renders a widget as the screen shows it, at one pixel per point. A

@@ -35,6 +35,17 @@ func (win *nativeWindow) emitText(text string) {
 	}
 }
 
+// isTextRepeat reports whether a key down repeats the text of a held key. The
+// window reports this text itself. If the input system gets the repeat of a
+// letter, macOS opens the menu of accented letters, and a game holds letter keys
+// to move. In a test program, the menu opened at the first repeat. A composition
+// and a shortcut still need the input system. Native text fields handle their
+// own keys, so they keep the menu.
+func (win *nativeWindow) isTextRepeat(event nsEvent) bool {
+	const shortcutFlags = nsEventModifierFlagCommand | nsEventModifierFlagControl
+	return event.isARepeat() && win.markedText == "" && event.modifierFlags()&shortcutFlags == 0
+}
+
 // utf16Length returns the length of a text in UTF-16 code units, the unit of
 // the ranges of AppKit.
 func utf16Length(text string) int {
@@ -170,9 +181,14 @@ var contentViewClass = sync.OnceValue(func() id {
 			win.notify(component.FileDropEvent{Paths: paths})
 			return true
 		}},
-		objc.Method{Selector: "keyDown:", Shape: "v:o", Function: func(self id, event uintptr) {
+		objc.Method{Selector: "keyDown:", Shape: "v:o", Function: handle(func(win *nativeWindow, self id, event uintptr) {
+			key := nsEvent{nsObject{id(event)}}
+			if win.isTextRepeat(key) {
+				win.emitText(key.characters().goString())
+				return
+			}
 			objc.SendVO(self, selInterpretKeyEvents, uintptr(newArray(id(event)).id))
-		}},
+		})},
 		objc.Method{Selector: "keyUp:", Shape: "v:o", Function: func(id, uintptr) {}},
 		objc.Method{Selector: "flagsChanged:", Shape: "v:o", Function: func(id, uintptr) {}},
 		objc.Method{Selector: "doCommandBySelector:", Shape: "v:o", Function: func(id, uintptr) {}},
