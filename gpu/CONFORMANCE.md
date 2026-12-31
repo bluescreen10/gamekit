@@ -70,7 +70,7 @@ The suite combines the existing shader scenarios with focused contract tests.
 | Device lifetime | Multiple users, final destruction, reinitialization, empty submissions |
 | Buffers | Host/device mapping, device addresses, sizes, writes, bounds and integer overflow, guarded copies, offsets, independent lifetimes |
 | Texture copies | Tight rows, upload offsets, guard bytes, 2D/array/cube/cube-array/3D, all allocated mips and layers, texture-to-texture copies |
-| Texture formats | Advertised format list; R8, RG8, RGBA8, BGRA8, sRGB, RGBA16F and RGBA32F byte copies; depth/stencil classification |
+| Texture formats | Advertised format list; R8, RG8, RGBA8, BGRA8, sRGB, R16F, RG32F, RGBA16, RGBA16F and RGBA32F byte copies; BC block copies for each mip, and BC7 sampling; depth/stencil classification |
 | Texture views | Sampled mip/layer selection, independent bindless indices, view replacement, parent and sibling survival; storage-mip writes |
 | Samplers | Nearest, min/mag linear, mip selection and interpolation, U/V clamp/repeat/mirror, comparison operations, sRGB decode |
 | Shader pipelines | Compute and graphics, specialization by name/ID, defaults, undeclared constants, invalid values, workgroup-size requirements |
@@ -109,7 +109,7 @@ This is a headless suite, not complete coverage of every driver feature.
 
 - Native surface creation, swapchain formats, acquire/present, resize, and present-mode changes need display integration tests.
   `ui/window` has a Linux surface/swapchain creation test, but that is not a complete presentation test.
-- Compressed formats, the remaining integer/packed formats, stencil operations, anisotropic quality, and line/point rasterization need more fixtures.
+- ASTC formats, the remaining integer/packed formats, stencil operations, anisotropic quality, and line/point rasterization need more fixtures.
 - Existing 3D tests cover W coordinates, but do not check every W address mode. Cube tests copy faces; they do not sample directions.
 - The maximum-length data test reads the portable first 128 bytes. It does not verify shader access beyond that range.
 - Concurrent backend access, overlapping buffer copies, use after destruction, and destruction of in-flight resources are not supported contracts.
